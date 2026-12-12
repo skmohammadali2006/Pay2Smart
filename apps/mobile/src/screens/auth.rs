@@ -70,7 +70,6 @@ pub fn AuthPage() -> Element {
                     }
                     button {
                         class: if is_signup { "seg-item active" } else { "seg-item" },
-                        disabled: !signup_enabled,
                         onclick: move |_| {
                             mode.set("signup".into());
                             error.set(None);
