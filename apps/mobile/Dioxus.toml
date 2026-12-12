@@ -3,6 +3,7 @@ name = "RechargePay"
 default_platform = "web"
 out_dir = "dist"
 asset_dir = "assets"
+android_main_activity = "android/MainActivity.kt"
 
 [bundle]
 identifier = "in.rechargepay.app"
