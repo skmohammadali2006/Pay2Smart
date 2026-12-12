@@ -53,7 +53,7 @@ pub extern "system" fn Java_dev_dioxus_main_MainActivity_onBack(
 pub fn GlobalBackHandler() -> Element {
     let app = use_context::<App>();
 
-    use_effect(move || {
+    use_hook(move || {
         let (tx, mut rx) = mpsc::unbounded_channel::<()>();
         register_back_handler(tx);
 
