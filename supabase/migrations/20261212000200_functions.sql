@@ -7,7 +7,7 @@
 -- ---------------------------------------------------------------------------
 create or replace function public.is_staff(p_roles text[] default null)
 returns boolean
-language sql stable security definer set search_path = public
+language sql stable security definer set search_path = public, extensions
 as $$
   select exists (
     select 1 from public.staff s
@@ -28,7 +28,7 @@ create or replace function public.log_audit(
   p_entity_id text default '',
   p_details jsonb default '{}'::jsonb
 ) returns void
-language sql security definer set search_path = public
+language sql security definer set search_path = public, extensions
 as $$
   insert into public.audit_log (actor_id, actor_email, action, entity, entity_id, details)
   values (p_actor, p_email, p_action, p_entity, p_entity_id, p_details);
@@ -41,7 +41,7 @@ revoke all on function public.log_audit(uuid, text, text, text, text, jsonb) fro
 -- ---------------------------------------------------------------------------
 create or replace function public.make_referral_code(p_seed text)
 returns text
-language plpgsql volatile security definer set search_path = public
+language plpgsql volatile security definer set search_path = public, extensions
 as $$
 declare
   v_code text;
@@ -63,7 +63,7 @@ revoke all on function public.make_referral_code(text) from public, anon, authen
 
 create or replace function public.handle_new_user()
 returns trigger
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_name text;
@@ -121,7 +121,7 @@ create trigger on_auth_user_created
 
 create or replace function public.get_my_profile()
 returns jsonb
-language sql stable security definer set search_path = public
+language sql stable security definer set search_path = public, extensions
 as $$
   select jsonb_build_object(
     'id', p.id,
@@ -154,7 +154,7 @@ create or replace function public.wallet_apply(
   p_note text default null,
   p_created_by uuid default null
 ) returns bigint
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_balance bigint;
@@ -213,7 +213,7 @@ grant execute on function public.wallet_apply(uuid, bigint, text, text, text, te
 -- ---------------------------------------------------------------------------
 create or replace function public.verify_tpin(p_user uuid, p_pin text)
 returns boolean
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_hash text;
@@ -230,7 +230,7 @@ grant execute on function public.verify_tpin(uuid, text) to service_role;
 
 create or replace function public.set_tpin(p_pin text, p_old_pin text default null)
 returns void
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_user uuid := auth.uid();
@@ -273,7 +273,7 @@ create or replace function public.coupon_discount(
   p_amount bigint,
   p_category text
 ) returns bigint
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   c public.coupons%rowtype;
@@ -332,7 +332,7 @@ create or replace function public.validate_coupon(
   p_amount bigint,
   p_category text
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_user uuid := auth.uid();
@@ -367,7 +367,7 @@ create or replace function public.start_recharge(
   p_idempotency text,
   p_meta jsonb default '{}'::jsonb
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_settings public.app_settings%rowtype;
@@ -498,7 +498,7 @@ create or replace function public.finish_recharge(
   p_provider_ref text default null,
   p_failure text default null
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_order public.orders%rowtype;
@@ -559,7 +559,7 @@ grant execute on function public.finish_recharge(uuid, boolean, text, text) to s
 -- What the user sees on a receipt / history row.
 create or replace function public.my_order(p_order uuid)
 returns jsonb
-language sql stable security definer set search_path = public
+language sql stable security definer set search_path = public, extensions
 as $$
   select to_jsonb(o) || jsonb_build_object(
     'category_name', c.name,
@@ -590,7 +590,7 @@ create or replace function public.submit_topup_proof(
   p_screenshot_url text default null
 )
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_user uuid := auth.uid();
@@ -629,7 +629,7 @@ grant execute on function public.submit_topup_proof(uuid, text, text) to authent
 -- Backwards-compatible wrapper for older app builds.
 create or replace function public.submit_topup_utr(p_topup uuid, p_utr text)
 returns jsonb
-language sql security definer set search_path = public
+language sql security definer set search_path = public, extensions
 as $$ select public.submit_topup_proof(p_topup, p_utr, null); $$;
 
 revoke all on function public.submit_topup_utr(uuid, text) from public, anon;
@@ -640,7 +640,7 @@ create or replace function public.approve_topup(
   p_actor uuid default null,
   p_note text default null
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_topup public.topups%rowtype;
@@ -689,7 +689,7 @@ grant execute on function public.approve_topup(uuid, uuid, text) to authenticate
 
 create or replace function public.reject_topup(p_topup uuid, p_reason text default null)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -724,7 +724,7 @@ create or replace function public.admin_adjust_wallet(
   p_delta bigint,
   p_note text
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -750,7 +750,7 @@ grant execute on function public.admin_adjust_wallet(uuid, bigint, text) to auth
 
 create or replace function public.admin_refund_order(p_order uuid, p_note text default null)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -787,7 +787,7 @@ grant execute on function public.admin_refund_order(uuid, text) to authenticated
 
 create or replace function public.admin_reset_tpin(p_user uuid)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -804,7 +804,7 @@ grant execute on function public.admin_reset_tpin(uuid) to authenticated;
 create or replace function public.admin_set_user_status(
   p_user uuid, p_status text, p_reason text default null
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -825,7 +825,7 @@ grant execute on function public.admin_set_user_status(uuid, text, text) to auth
 
 create or replace function public.admin_metrics(p_days integer default 30)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, extensions
 as $$
 declare
   v_since timestamptz := now() - make_interval(days => greatest(p_days, 1));

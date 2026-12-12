@@ -120,12 +120,17 @@ Never run that against production after launch.
 
 ## 3B. Apply the migrations with the dashboard SQL editor (no CLI)
 
+**Fastest path:** open `supabase/apply_all.sql`, copy the whole file into **SQL Editor → New query**, and click **Run**. It applies the four migrations in order, then backfills profiles and wallets for any Auth user created before the trigger existed. It is safe to re-run.
+
+To run the files individually instead:
+
 1. Open **SQL Editor → New query**.
 2. Open the first file in this repository: `supabase/migrations/20261212000100_schema.sql`.
 3. Copy **all** of it, paste into the editor, click **Run** (or press `Ctrl/Cmd + Enter`).
 4. Wait for “Success. No rows returned”. Some statements return a notice; that is fine.
 5. Repeat with the other three files **in order**.
 6. If a statement errors, stop and fix it before continuing. Common causes are a typo introduced while copying, or running the files out of order.
+7. If an Auth user was created before the trigger existed, also run the backfill block at the end of `supabase/apply_all.sql` so that user gets a profile and wallet.
 
 The seed file inserts the service catalogue, demo billers, six legal pages and the single `app_settings` row. Running it twice is safe.
 
