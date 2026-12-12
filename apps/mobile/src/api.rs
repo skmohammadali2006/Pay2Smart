@@ -929,6 +929,22 @@ fn auth_error_from_body(status: u16, body: &str) -> ApiError {
         raw
     };
 
+    if status == 429 {
+        let lower = raw.to_lowercase();
+        let code_lower = code.to_lowercase();
+        let email_limited = code_lower.contains("over_email_send_rate_limit")
+            || lower.contains("email rate limit")
+            || lower.contains("email rate limit exceeded");
+
+        let message = if email_limited {
+            "Supabase has temporarily blocked another confirmation or password-reset email. Stop retrying and wait for the email limit window to reset. Your account already exists, so use Sign in with the exact registered email. For production email delivery, configure custom SMTP in Supabase."
+        } else {
+            "Too many authentication requests were made from this network. Wait for the rate limit to reset, then try Sign in once. Do not repeatedly submit the form."
+        };
+
+        return ApiError::new(message, code, status);
+    }
+
     ApiError::new(friendly_auth_error(&raw, &code), code, status)
 }
 
@@ -1005,6 +1021,32 @@ mod auth_error_tests {
         assert_eq!(error.code, "invalid_grant");
         assert_eq!(error.message, "Refresh token has expired");
         assert!(!error.message.contains("Forgot?"));
+    }
+
+    #[test]
+    fn explains_supabase_email_send_rate_limit() {
+        let error = auth_error_from_body(
+            429,
+            r#"{"code":"over_email_send_rate_limit","message":"email rate limit exceeded"}"#,
+        );
+
+        assert_eq!(error.status, 429);
+        assert_eq!(error.code, "over_email_send_rate_limit");
+        assert!(error.message.contains("custom SMTP"));
+        assert!(error.message.contains("exact registered email"));
+    }
+
+    #[test]
+    fn explains_generic_auth_rate_limit_without_claiming_password_is_wrong() {
+        let error = auth_error_from_body(
+            429,
+            r#"{"code":"over_request_rate_limit","message":"too many requests"}"#,
+        );
+
+        assert_eq!(error.status, 429);
+        assert_eq!(error.code, "over_request_rate_limit");
+        assert!(error.message.contains("Wait for the rate limit to reset"));
+        assert!(!error.message.contains("password"));
     }
 
     #[test]
