@@ -98,6 +98,12 @@ pub fn AuthPage() -> Element {
                         span { "{message}" }
                     }
                 }
+                if is_signup && !signup_enabled {
+                    div { class: "alert warn mt-3",
+                        Icon { name: "info".to_string(), size: 16 }
+                        span { "New accounts are paused right now. Please try again later or contact support." }
+                    }
+                }
 
                 label { class: "field mt-3",
                     span { class: "label", "Email address" }
@@ -193,12 +199,6 @@ pub fn AuthPage() -> Element {
                                 referral.set(e.value().to_uppercase());
                                 error.set(None);
                             },
-                        }
-                    }
-                    if !signup_enabled {
-                        div { class: "alert warn",
-                            Icon { name: "info".to_string(), size: 16 }
-                            span { "New accounts are paused right now. Please try again later or contact support." }
                         }
                     }
                 }
