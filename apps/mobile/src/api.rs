@@ -935,10 +935,7 @@ fn auth_error_from_body(status: u16, body: &str) -> ApiError {
 fn friendly_auth_error(raw: &str, code: &str) -> String {
     let lower = raw.to_lowercase();
     let code_lower = code.to_lowercase();
-    if code_lower.contains("invalid_credentials")
-        || code_lower.contains("invalid_grant")
-        || lower.contains("invalid login")
-    {
+    if code_lower.contains("invalid_credentials") || lower.contains("invalid login") {
         "Email or password does not match this account. Check both fields, or use Forgot? to reset your password. Registering the same email again does not change its saved password.".to_string()
     } else if code_lower.contains("email_not_confirmed") || lower.contains("not confirmed") {
         "Please verify your email first. Check your inbox for the confirmation link.".to_string()
@@ -996,6 +993,18 @@ mod auth_error_tests {
 
         assert_eq!(error.code, "invalid_credentials");
         assert!(error.message.contains("Email or password"));
+    }
+
+    #[test]
+    fn does_not_treat_expired_refresh_tokens_as_wrong_passwords() {
+        let error = auth_error_from_body(
+            400,
+            r#"{"error":"invalid_grant","error_description":"Refresh token has expired"}"#,
+        );
+
+        assert_eq!(error.code, "invalid_grant");
+        assert_eq!(error.message, "Refresh token has expired");
+        assert!(!error.message.contains("Forgot?"));
     }
 
     #[test]
