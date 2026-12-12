@@ -206,7 +206,7 @@ pub fn AuthPage() -> Element {
                 if reset_open() {
                     div { class: "reset-box",
                         div { class: "reset-title", "Reset your password" }
-                        div { class: "hint", "We will email you a secure reset link." }
+                        div { class: "hint", "We will email you a reset link." }
                         input {
                             class: "input mt-2",
                             r#type: "email",

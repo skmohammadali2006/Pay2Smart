@@ -271,7 +271,7 @@ pub fn ProfilePage() -> Element {
             div { class: "card", style: "padding:4px 14px;",
                 div { class: "list",
                     div { class: "list-item", style: "cursor:default;",
-                        div { class: "list-icon", Icon { name: "sparkles".to_string(), size: 18 } }
+                        div { class: "list-icon", Icon { name: "info".to_string(), size: 18 } }
                         div { class: "list-body",
                             div { class: "list-title", "Version" }
                             div { class: "list-sub", "{settings.display_name()} · v{APP_VERSION}" }
@@ -283,8 +283,8 @@ pub fn ProfilePage() -> Element {
                     div { class: "list-item", style: "cursor:default;",
                         div { class: "list-icon emerald", Icon { name: "shield".to_string(), size: 18 } }
                         div { class: "list-body",
-                            div { class: "list-title", "Payments secured" }
-                            div { class: "list-sub", "TPIN protected · wallet only · instant refunds" }
+                            div { class: "list-title", "Wallet payments" }
+                            div { class: "list-sub", "TPIN protected. Wallet payments only." }
                         }
                     }
                 }

@@ -310,7 +310,7 @@ pub fn icon_for(icon: &str) -> &'static str {
         "graduation-cap" => "graduation",
         "heart-handshake" | "heart-pulse" => "heart",
         "ticket" => "ticket",
-        _ => "sparkles",
+        _ => "receipt",
     }
 }
 

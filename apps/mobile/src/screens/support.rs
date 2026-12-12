@@ -57,7 +57,7 @@ pub fn SupportPage() -> Element {
                     }
                     div { class: "list-body",
                         div { class: "list-title", "Chat on WhatsApp" }
-                        div { class: "list-sub", "Fastest for payment issues. Our team replies within minutes during working hours." }
+                        div { class: "list-sub", "For payment issues. Our team replies within minutes during working hours." }
                     }
                 }
                 button {

@@ -122,7 +122,7 @@ pub fn HomePage() -> Element {
 
             if !settings.announcement.trim().is_empty() {
                 div { class: "announce",
-                    Icon { name: "sparkles".to_string(), size: 16 }
+                    Icon { name: "info".to_string(), size: 16 }
                     span { "{settings.announcement}" }
                 }
             }
@@ -156,7 +156,7 @@ pub fn HomePage() -> Element {
                                     if let Some(_image) = image {
                                         div {
                                             class: "t",
-                                            Icon { name: "sparkles".to_string(), size: 14 }
+                                            Icon { name: "gift".to_string(), size: 14 }
                                             " {banner.title}"
                                         }
                                     } else {
