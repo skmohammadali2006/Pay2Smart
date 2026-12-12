@@ -116,10 +116,10 @@ pub fn WalletPage() -> Element {
             div { class: "hero wallet-hero",
                 div { class: "eyebrow", "Available balance" }
                 div { class: "balance", "{inr(balance)}" }
-                p { class: "hero-sub", "One wallet for every recharge and bill" }
-                div { class: "hero-chip mt-3",
+                p { class: "hero-sub", "One wallet for every recharge and bill." }
+                p { class: "hero-note",
                     Icon { name: "shield".to_string(), size: 13 }
-                    "TPIN protected · instant refunds"
+                    "TPIN protected. Failed bills are refunded to your wallet."
                 }
             }
 

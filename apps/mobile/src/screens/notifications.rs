@@ -81,9 +81,7 @@ pub fn NotificationsPage() -> Element {
                                             div { style: "display:flex;align-items:center;gap:6px;",
                                                 div { class: "list-title", "{item.title}" }
                                                 if unread {
-                                                    span {
-                                                        style: "width:6px;height:6px;border-radius:50%;background:#0E9F6E;display:inline-block;",
-                                                    }
+                                                    span { class: "notif-dot inline" }
                                                 }
                                             }
                                             div { class: "list-sub", style: "font-size:11.5px;", "{item.body}" }

@@ -51,13 +51,9 @@ pub fn SupportPage() -> Element {
         div { class: "screen",
             div {
                 class: "card pad",
-                style: "background: linear-gradient(120deg,#E9FBF2,#FFFFFF);border-color:#CDEEDD;",
                 div { style: "display:flex;align-items:center;gap:12px;",
-                    div {
-                        div {
-                            style: "width:46px;height:46px;border-radius:15px;background:#25D366;color:#073B1F;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(37,211,102,.3);",
-                            Icon { name: "whatsapp".to_string(), size: 24 }
-                        }
+                    div { class: "support-icon",
+                        Icon { name: "whatsapp".to_string(), size: 23 }
                     }
                     div { class: "list-body",
                         div { class: "list-title", "Chat on WhatsApp" }
@@ -65,7 +61,7 @@ pub fn SupportPage() -> Element {
                     }
                 }
                 button {
-                    class: "btn whatsapp-btn mt-3",
+                    class: "btn mt-3",
                     disabled: whatsapp.is_empty(),
                     onclick: move |_| {
                         let link = whatsapp_for_click.clone();

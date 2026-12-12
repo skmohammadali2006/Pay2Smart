@@ -69,7 +69,7 @@ pub fn HomePage() -> Element {
             BrandMark {}
             div { class: "grow",
                 h1 { "Hi, {first_name}" }
-                p { "{app_name} · every bill, one wallet" }
+                p { "{app_name} · {settings.display_tagline()}" }
             }
             button {
                 class: "icon-btn",
@@ -77,9 +77,7 @@ pub fn HomePage() -> Element {
                 style: "position: relative;",
                 Icon { name: "bell".to_string(), size: 19 }
                 if unread > 0 {
-                    span {
-                        style: "position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#E11D48;border:1.5px solid #fff;",
-                    }
+                    span { class: "notif-dot" }
                 }
             }
             button {
@@ -103,24 +101,18 @@ pub fn HomePage() -> Element {
                 div { class: "hero-row",
                     div {
                         div { class: "balance", "{inr(balance)}" }
-                        p { class: "hero-sub", "Pay instantly · instant refunds" }
-                    }
-                    span { class: "hero-chip",
-                        Icon { name: "shield".to_string(), size: 13 }
-                        "Secured"
+                        p { class: "hero-sub", "For recharges, bills and top-ups." }
                     }
                 }
                 div { class: "btn-row mt-4",
                     button {
-                        class: "btn emerald sm",
-                        style: "flex:1;min-height:42px;",
+                        class: "btn on-dark sm",
                         onclick: move |_| app.nav(Screen::Wallet),
                         Icon { name: "plus".to_string(), size: 16 }
                         "Add money"
                     }
                     button {
-                        class: "btn sm",
-                        style: "flex:1;min-height:42px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#fff;",
+                        class: "btn on-dark ghost sm",
                         onclick: move |_| app.reset(Screen::Orders),
                         Icon { name: "receipt".to_string(), size: 16 }
                         "History"
@@ -199,8 +191,7 @@ pub fn HomePage() -> Element {
 
             div { class: "field", style: "margin-bottom:16px;",
                 div { style: "position:relative;",
-                    span {
-                        style: "position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94A3B8;",
+                    span { class: "input-leading",
                         Icon { name: "search".to_string(), size: 17 }
                     }
                     input {

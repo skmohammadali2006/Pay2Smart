@@ -79,7 +79,7 @@ pub struct MediaUpload {
     pub key: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct PublicSettings {
     #[serde(default)]
     pub app_name: String,
@@ -121,6 +121,35 @@ pub struct PublicSettings {
     pub maintenance_message: String,
     #[serde(default)]
     pub announcement: String,
+}
+
+impl Default for PublicSettings {
+    fn default() -> Self {
+        Self {
+            app_name: "RechargePay".to_string(),
+            app_tagline: "Every bill. One wallet.".to_string(),
+            support_whatsapp: String::new(),
+            support_phone: String::new(),
+            support_email: String::new(),
+            upi_vpa: String::new(),
+            upi_name: String::new(),
+            upi_qr_url: String::new(),
+            upi_instructions: String::new(),
+            // Sign-ups stay open until the backend explicitly turns them off.
+            // A failed settings fetch must never lock the account screen.
+            signup_enabled: true,
+            provider_mode: String::new(),
+            min_topup_paise: 10_000,
+            max_topup_paise: 1_000_000,
+            min_recharge_paise: 1_000,
+            max_recharge_paise: 5_000_000,
+            cashback_percent_bps: 0,
+            referral_bonus_paise: 0,
+            maintenance_mode: false,
+            maintenance_message: String::new(),
+            announcement: String::new(),
+        }
+    }
 }
 
 impl PublicSettings {

@@ -185,7 +185,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
                         }
                     }
                     if let Some(message) = coupon_error() {
-                        div { class: "hint", style: "color:#9F1239;", "{message}" }
+                        div { class: "hint danger-text", "{message}" }
                     }
                 }
             }

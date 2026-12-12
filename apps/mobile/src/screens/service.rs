@@ -397,8 +397,7 @@ fn BillerService(category: Category) -> Element {
             if selected.is_none() {
                 div { class: "field",
                     div { style: "position:relative;",
-                        span {
-                            style: "position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94A3B8;",
+                        span { class: "input-leading",
                             Icon { name: "search".to_string(), size: 17 }
                         }
                         input {

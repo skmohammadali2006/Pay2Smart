@@ -356,12 +356,10 @@ pub fn Root() -> Element {
             style { dangerous_inner_html: "{APP_CSS}" }
             div { class: "app splash-app",
                 div { class: "splash",
-                    div { class: "splash-orb one" }
-                    div { class: "splash-orb two" }
                     div { class: "splash-mark",
                         div { class: "splash-logo",
                             svg { view_box: "0 0 64 64", width: "38", height: "38",
-                                path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "#10B981" }
+                                path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "currentColor" }
                             }
                         }
                     }
@@ -398,7 +396,7 @@ pub fn Root() -> Element {
 
     rsx! {
         style { dangerous_inner_html: "{APP_CSS}" }
-        div { class: "app",
+        div { class: if signed_in { "app with-nav" } else { "app" },
             {page}
             if signed_in && !matches!(screen, Screen::Auth) {
                 BottomNav { active: screen }

@@ -32,37 +32,32 @@ pub fn AuthPage() -> Element {
         && (!is_signup || (name().trim().len() >= 2 && signup_enabled));
 
     let brand = settings.display_name();
-    let tagline = settings.display_tagline();
 
     rsx! {
         div { class: "auth-page",
-            div { class: "auth-visual",
-                div { class: "auth-glow one" }
-                div { class: "auth-glow two" }
+            div { class: "auth-shell",
                 div { class: "auth-top",
                     div { class: "auth-logo",
-                        svg { view_box: "0 0 64 64", width: "30", height: "30",
-                            path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "#10B981" }
+                        svg { view_box: "0 0 64 64", width: "28", height: "28",
+                            path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "currentColor" }
                         }
                     }
                     span { class: "auth-brand", "{brand}" }
-                    span { class: "auth-secure",
-                        Icon { name: "shield".to_string(), size: 12 }
-                        "Secure"
+                }
+
+                div { class: "auth-intro",
+                    h1 { class: "auth-title",
+                        if is_signup { "Create your account" } else { "Welcome back" }
+                    }
+                    p { class: "auth-tagline",
+                        if is_signup {
+                            "Set up your wallet in a minute. Every recharge and bill, in one place."
+                        } else {
+                            "Sign in to pay bills, recharge, and track every order."
+                        }
                     }
                 }
-                h1 { class: "auth-title", "Pay every bill." br {} "In one tap." }
-                p { class: "auth-tagline", "{tagline}" }
-                div { class: "auth-pills",
-                    span { "Mobile" }
-                    span { "FASTag" }
-                    span { "Electricity" }
-                    span { "DTH" }
-                    span { "UPI wallet" }
-                }
-            }
 
-            div { class: "auth-sheet",
                 div { class: "seg",
                     button {
                         class: if !is_signup { "seg-item active" } else { "seg-item" },

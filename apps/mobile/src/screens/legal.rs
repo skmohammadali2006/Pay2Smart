@@ -39,9 +39,8 @@ pub fn LegalPage(slug: String, title: String) -> Element {
                     Icon { name: "shield".to_string(), size: 18 }
                 }
                 div {
-                    div { class: "legal-kicker", "RechargePay" }
                     h1 { "{headings}" }
-                    p { "Last updated December 2026 · plain language, no surprises." }
+                    p { "Last updated December 2026." }
                 }
             }
 

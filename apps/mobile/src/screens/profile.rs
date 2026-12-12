@@ -63,9 +63,7 @@ pub fn ProfilePage() -> Element {
                 style: "position:relative;",
                 Icon { name: "bell".to_string(), size: 18 }
                 if app.unread() > 0 {
-                    span {
-                        style: "position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:#E11D48;border:1.5px solid #fff;",
-                    }
+                    span { class: "notif-dot" }
                 }
             }
         }
@@ -383,7 +381,7 @@ pub fn TpinPage() -> Element {
                         },
                     }
                     if mismatch {
-                        div { class: "hint", style: "color:#9F1239;", "The two TPINs do not match." }
+                        div { class: "hint danger-text", "The two TPINs do not match." }
                     }
                 }
 
