@@ -70,7 +70,7 @@ jobs:
 
       - name: Build Android APK
         working-directory: apps/mobile
-        run: dx build --platform android
+        run: dx build --platform android --target aarch64-linux-android
 
       - name: Locate APK
         id: apk
