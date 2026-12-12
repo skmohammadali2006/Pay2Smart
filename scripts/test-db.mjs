@@ -1,0 +1,174 @@
+// Runs the migrations against an in-process Postgres (PGlite) and exercises the
+// money paths. This is the fastest way to catch SQL errors before deploying:
+//   pnpm test:db
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+
+const db = new PGlite({ extensions: { pgcrypto } });
+const sql = (f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8");
+
+const check = (name, ok, extra = "") => {
+  if (!ok) {
+    console.error(`✗ ${name}${extra ? ` — ${extra}` : ""}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`✓ ${name}`);
+  }
+};
+
+await db.exec(`
+  create schema if not exists auth;
+  create table if not exists auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    phone text,
+    raw_user_meta_data jsonb default '{}'::jsonb
+  );
+  create or replace function auth.uid() returns uuid
+  language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  do $$ begin
+    if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+    if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+    if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+  end $$;
+  create schema if not exists storage;
+  create table if not exists storage.buckets (id text primary key, name text, public boolean default false);
+  create table if not exists storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text, name text, owner uuid
+  );
+`);
+
+for (const f of [
+  "20261212000100_schema.sql",
+  "20261212000200_functions.sql",
+  "20261212000300_rls.sql",
+  "20261212000400_seed.sql",
+]) {
+  await db.exec(sql(f));
+  console.log(`  applied ${f}`);
+}
+
+const asUser = async (id) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
+const one = async (q, p) => (await db.query(q, p)).rows[0];
+const wallet = async (id) =>
+  Number((await one("select balance_paise from wallets where user_id=$1", [id])).balance_paise);
+
+// ---------------------------------------------------------------------------
+const cat = await one("select count(*)::int as n from categories");
+check("catalogue seeded", cat.n === 25, `categories=${cat.n}`);
+check("billers seeded", (await one("select count(*)::int n from billers")).n === 121);
+
+const userAuth = await one(
+  `insert into auth.users (email, raw_user_meta_data)
+   values ('asha@rechargepay.test', '{"full_name":"Asha Verma","phone":"+919000000001","referral_code":"ASHA1234"}'::jsonb)
+   returning id`
+);
+const user = await one("select id, referral_code from profiles where id=$1", [userAuth.id]);
+check("auth trigger creates profile", Boolean(user) && user.referral_code !== "");
+check("profile creates wallet", (await wallet(user.id)) === 0);
+check("legal pages seeded", (await one("select count(*)::int n from content_pages")).n >= 4);
+await asUser(user.id);
+
+// Top up ₹500 as service role would.
+let bal = await one("select wallet_apply($1, 50000, 'topup', 'topup', 't1', 'seed', null) b", [user.id]);
+check("wallet top-up", Number(bal.b) === 50000);
+
+const plan = await one("select id, amount_paise from plans where operator_code='jio' order by amount_paise limit 1");
+const orderRes = await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000001',null,$2,$3,null,$4,'{}'::jsonb) o`,
+  [user.id, plan.id, plan.amount_paise, "idem-mobile-0001"]
+);
+const order = orderRes.o;
+check("order debits wallet", Number(order.amount_paise) === Number(plan.amount_paise)
+  && (await wallet(user.id)) === 50000 - Number(plan.amount_paise));
+check("order is processing", order.status === "processing");
+
+const replay = await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000001',null,$2,$3,null,$4,'{}'::jsonb) o`,
+  [user.id, plan.id, plan.amount_paise, "idem-mobile-0001"]
+);
+check("idempotent replay does not double-debit", replay.o.id === order.id
+  && (await wallet(user.id)) === 50000 - Number(plan.amount_paise));
+
+await db.query("select finish_recharge($1, true, 'DEMO-123', null)", [order.id]);
+check("successful order", (await one("select status from orders where id=$1", [order.id])).status === "success");
+
+// Coupon + failure path
+const orderRes2 = await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000002',null,$2,$3,'WELCOME10',$4,'{}'::jsonb) o`,
+  [user.id, plan.id, plan.amount_paise, "idem-mobile-0002"]
+);
+const order2 = orderRes2.o;
+check("coupon cashback recorded", Number(order2.cashback_paise) > 0
+  && Number(order2.coupon_code === "WELCOME10" ? 1 : 0) === 1);
+const beforeFail = await wallet(user.id);
+await db.query("select finish_recharge($1, false, 'DEMO-ERR', 'Operator downtime')", [order2.id]);
+check("failed order refunds full amount", (await wallet(user.id)) === beforeFail + Number(plan.amount_paise));
+check("refund ledger written", (await one(
+  "select count(*)::int n from wallet_ledger where user_id=$1 and entry_type='refund'", [user.id]
+)).n === 1);
+
+// Second coupon use must be rejected
+let couponRejected = false;
+try {
+  await db.query(
+    `select start_recharge($1,'mobile','jio',null,'9000000003',null,$2,$3,'WELCOME10',$4,'{}'::jsonb)`,
+    [user.id, plan.id, plan.amount_paise, "idem-mobile-0003"]
+  );
+} catch (e) {
+  couponRejected = /COUPON_ALREADY_USED/.test(e.message);
+}
+check("per-user coupon limit", couponRejected);
+
+// TPIN
+await db.query("select set_tpin('1234', null)");
+check("tpin verify", (await one("select verify_tpin($1,'1234') ok", [user.id])).ok === true);
+check("wrong tpin rejected", (await one("select verify_tpin($1,'9999') ok", [user.id])).ok === false);
+
+// Top-up approval by staff
+const staffAuth = await one("insert into auth.users (email, raw_user_meta_data) values ('ops@rechargepay.test', '{\"full_name\":\"Ops\"}'::jsonb) returning id");
+await db.query("insert into staff (user_id,email,full_name,role) values ($1,'ops@rechargepay.test','Ops','ops')", [staffAuth.id]);
+const topup = await one(
+  `insert into topups (user_id, amount_paise, method) values ($1, 100000, 'manual') returning id`,
+  [user.id]
+);
+await asUser(user.id);
+await db.query("select submit_topup_proof($1, '123456789012', 'https://cdn.example.com/proof.jpg')", [topup.id]);
+const proof = await one("select utr, screenshot_url from topups where id=$1", [topup.id]);
+check("customer submits UTR + screenshot", proof.utr === "123456789012" && proof.screenshot_url !== null);
+await asUser(staffAuth.id);
+const approved = await one("select approve_topup($1, null, 'UTR verified') r", [topup.id]);
+check("staff approves top-up", approved.r.status === "paid");
+check("top-up credited once", (await wallet(user.id)) === beforeFail + Number(plan.amount_paise) + 100000);
+const approvedAgain = await one("select approve_topup($1, null, 'again') r", [topup.id]);
+check("top-up approval idempotent", approvedAgain.r.replayed === true
+  && (await wallet(user.id)) === beforeFail + Number(plan.amount_paise) + 100000);
+
+const metrics = await one("select admin_metrics(30) m");
+check("admin metrics", metrics.m.gmv_paise > 0 && Array.isArray(metrics.m.daily));
+
+// RLS: a customer can read only their own order, and cannot write wallets.
+const otherAuth = await one(
+  `insert into auth.users (email, raw_user_meta_data) values ('ravi@rechargepay.test', '{"full_name":"Ravi"}'::jsonb) returning id`
+);
+const other = await one("select id from profiles where id=$1", [otherAuth.id]);
+await db.query("insert into orders (user_id, category_id, account_ref, amount_paise, idempotency_key) values ($1,'mobile','9000000009',1000,'idem-other-1')", [other.id]);
+await asUser(user.id);
+await db.query("set role authenticated");
+const visible = await one("select count(*)::int n from orders");
+const own = await one("select count(*)::int n from orders where user_id=$1", [user.id]);
+check("RLS shows only own orders", visible.n === own.n && visible.n === 2, `visible=${visible.n} own=${own.n}`);
+let walletWriteBlocked = false;
+try {
+  await db.query("update wallets set balance_paise = 999999999");
+} catch (e) {
+  walletWriteBlocked = true;
+}
+check("wallet writes blocked for customers", walletWriteBlocked);
+await db.query("reset role");
+
+console.log("\nDatabase checks finished.");

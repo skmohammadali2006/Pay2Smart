@@ -1,0 +1,25 @@
+[application]
+name = "RechargePay"
+default_platform = "web"
+out_dir = "dist"
+asset_dir = "assets"
+
+[bundle]
+identifier = "in.rechargepay.app"
+publisher = "RechargePay"
+icon = ["assets/icon.png"]
+
+[android]
+min_sdk = 24
+target_sdk = 35
+
+[android.permissions]
+"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from RechargePay." }
+"android.permission.ACCESS_NETWORK_STATE" = { description = "Show a clear message when the phone is offline." }
+
+[web.app]
+title = "RechargePay"
+
+[web.resource]
+style = []
+script = []

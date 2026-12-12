@@ -1,0 +1,840 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import { useToast } from "../lib/toast";
+import { inr, percent, titleCase } from "../lib/format";
+import type { Biller, Category, Circle, Operator, Plan } from "../lib/types";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+  TableWrap,
+  Tabs,
+  Textarea,
+  Toggle,
+} from "../components/ui";
+
+type TabId = "categories" | "billers" | "plans" | "operators" | "circles";
+
+const TABS: Array<{ id: TabId; label: string }> = [
+  { id: "categories", label: "Categories" },
+  { id: "billers", label: "Billers" },
+  { id: "plans", label: "Plans" },
+  { id: "operators", label: "Operators" },
+  { id: "circles", label: "Circles" },
+];
+
+export function CatalogPage() {
+  const [tab, setTab] = useState<TabId>("categories");
+  return (
+    <div className="animate-fade-up">
+      <PageHeader
+        eyebrow="Catalogue"
+        title="Services, billers and plans"
+        subtitle="Everything the mobile app shows comes from these tables. Inactive rows disappear from the app."
+      />
+      <div className="mb-4">
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      </div>
+      {tab === "categories" ? <CategoriesTab /> : null}
+      {tab === "billers" ? <BillersTab /> : null}
+      {tab === "plans" ? <PlansTab /> : null}
+      {tab === "operators" ? <OperatorsTab /> : null}
+      {tab === "circles" ? <CirclesTab /> : null}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Categories                                                                 */
+/* -------------------------------------------------------------------------- */
+const emptyCategory: Category = {
+  id: "", name: "", group_name: "Recharge", kind: "biller", icon: "receipt",
+  badge: null, tagline: "", input_label: "Customer number", input_hint: "",
+  input_type: "text", commission_bps: 150, sort_order: 0, is_active: true,
+};
+
+function CategoriesTab() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState<Category | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from("categories").select("*").order("sort_order");
+    setLoading(false);
+    if (error) push({ title: "Could not load categories", description: error.message, tone: "error" });
+    setRows((data ?? []) as Category[]);
+  }, [push]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const filtered = rows.filter((r) =>
+    `${r.name} ${r.id} ${r.group_name}`.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  async function save() {
+    if (!form) return;
+    if (!form.id.trim() || !form.name.trim()) {
+      push({ title: "ID and name are required", tone: "error" });
+      return;
+    }
+    setSaving(true);
+    const payload = { ...form, id: form.id.trim().toLowerCase(), updated_at: new Date().toISOString() };
+    const exists = rows.some((r) => r.id === payload.id);
+    const { error } = exists
+      ? await supabase.from("categories").update(payload).eq("id", payload.id)
+      : await supabase.from("categories").insert(payload);
+    setSaving(false);
+    if (error) push({ title: "Could not save", description: error.message, tone: "error" });
+    else {
+      push({ title: exists ? "Category updated" : "Category created" });
+      setForm(null);
+      load();
+    }
+  }
+
+  async function toggle(row: Category) {
+    const { error } = await supabase.from("categories").update({ is_active: !row.is_active }).eq("id", row.id);
+    if (error) push({ title: "Could not update", description: error.message, tone: "error" });
+    else load();
+  }
+
+  return (
+    <>
+      <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search categories…" className="pl-9" />
+        </div>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyCategory })}>Add category</Button>
+      </Card>
+
+      <Card>
+        {loading ? <Spinner /> : filtered.length === 0 ? <EmptyState title="No categories" /> : (
+          <TableWrap>
+            <table className="w-full min-w-[880px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-5 py-3 font-semibold">Service</th>
+                  <th className="px-3 py-3 font-semibold">Group</th>
+                  <th className="px-3 py-3 font-semibold">Type</th>
+                  <th className="px-3 py-3 text-right font-semibold">Commission</th>
+                  <th className="px-3 py-3 font-semibold">Badge</th>
+                  <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((c) => (
+                  <tr key={c.id} className="border-b border-slate-50 last:border-0">
+                    <td className="px-5 py-3">
+                      <p className="text-xs font-semibold text-slate-800">{c.name}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{c.id}</p>
+                    </td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{c.group_name}</td>
+                    <td className="px-3 py-3 text-xs capitalize text-slate-600">{c.kind}</td>
+                    <td className="px-3 py-3 text-right text-xs">{percent(c.commission_bps)}</td>
+                    <td className="px-3 py-3 text-xs text-slate-500">{c.badge || "—"}</td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={() => toggle(c)} /></td>
+                    <td className="px-5 py-3 text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        title={form && rows.some((r) => r.id === form.id) ? `Edit ${form.name}` : "New category"}
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setForm(null)}>Cancel</Button>
+            <Button loading={saving} onClick={save}>Save category</Button>
+          </>
+        }
+      >
+        {form ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="ID (slug)" hint="Cannot change after creation">
+              <Input value={form.id} disabled={rows.some((r) => r.id === form.id)} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="electricity" />
+            </Field>
+            <Field label="Name">
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label="Group">
+              <Select value={form.group_name} onChange={(e) => setForm({ ...form, group_name: e.target.value })}>
+                {["Recharge", "Daily need bills", "Travel & gifts", "Housing & societies", "Others"].map((g) => <option key={g}>{g}</option>)}
+              </Select>
+            </Field>
+            <Field label="Flow type">
+              <Select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Category["kind"] })}>
+                <option value="plan">Plan based (mobile / DTH)</option>
+                <option value="biller">Biller based</option>
+                <option value="amount">Amount only</option>
+              </Select>
+            </Field>
+            <Field label="Icon (lucide name)">
+              <Input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="zap" />
+            </Field>
+            <Field label="Badge">
+              <Select value={form.badge ?? ""} onChange={(e) => setForm({ ...form, badge: e.target.value || null })}>
+                <option value="">None</option>
+                <option value="Popular">Popular</option>
+                <option value="New">New</option>
+                <option value="Trending">Trending</option>
+              </Select>
+            </Field>
+            <Field label="Commission (%)" hint="Platform margin on the bill amount">
+              <Input type="number" step="0.01" value={form.commission_bps / 100} onChange={(e) => setForm({ ...form, commission_bps: Math.round(Number(e.target.value) * 100) })} />
+            </Field>
+            <Field label="Sort order">
+              <Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Tagline">
+                <Textarea value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="min-h-16" />
+              </Field>
+            </div>
+            <Field label="Input label">
+              <Input value={form.input_label} onChange={(e) => setForm({ ...form, input_label: e.target.value })} />
+            </Field>
+            <Field label="Input hint">
+              <Input value={form.input_hint} onChange={(e) => setForm({ ...form, input_hint: e.target.value })} />
+            </Field>
+            <Field label="Input type">
+              <Select value={form.input_type} onChange={(e) => setForm({ ...form, input_type: e.target.value })}>
+                {["text", "mobile", "number", "vehicle"].map((t) => <option key={t}>{t}</option>)}
+              </Select>
+            </Field>
+            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active in app" /></div>
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Billers                                                                    */
+/* -------------------------------------------------------------------------- */
+const emptyBiller: Biller = {
+  id: "", category_id: "electricity", code: "", name: "", short_name: "", state: "All India",
+  supports_fetch: true, min_amount_paise: 1000, max_amount_paise: 5000000,
+  commission_bps: null, is_active: true, sort_order: 0,
+};
+
+function BillersTab() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Biller[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState<Biller | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [b, c] = await Promise.all([
+      supabase.from("billers").select("*").order("sort_order"),
+      supabase.from("categories").select("*").order("sort_order"),
+    ]);
+    setLoading(false);
+    if (b.error) push({ title: "Could not load billers", description: b.error.message, tone: "error" });
+    setRows((b.data ?? []) as Biller[]);
+    setCategories((c.data ?? []) as Category[]);
+  }, [push]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const catName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const filtered = rows.filter((r) =>
+    (!category || r.category_id === category) &&
+    `${r.name} ${r.code} ${r.state}`.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  async function save() {
+    if (!form) return;
+    if (!form.code.trim() || !form.name.trim()) {
+      push({ title: "Code and name are required", tone: "error" });
+      return;
+    }
+    setSaving(true);
+    const payload = { ...form, id: form.id || crypto.randomUUID(), code: form.code.trim().toLowerCase() };
+    const exists = Boolean(form.id);
+    const { error } = exists
+      ? await supabase.from("billers").update(payload).eq("id", form.id)
+      : await supabase.from("billers").insert(payload);
+    setSaving(false);
+    if (error) push({ title: "Could not save biller", description: error.message, tone: "error" });
+    else {
+      push({ title: exists ? "Biller updated" : "Biller created" });
+      setForm(null);
+      load();
+    }
+  }
+
+  async function toggle(row: Biller) {
+    const { error } = await supabase.from("billers").update({ is_active: !row.is_active }).eq("id", row.id);
+    if (error) push({ title: "Could not update", description: error.message, tone: "error" });
+    else load();
+  }
+
+  return (
+    <>
+      <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search billers…" className="pl-9" />
+        </div>
+        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto min-w-[170px]">
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyBiller, category_id: category || "electricity", id: "" })}>Add biller</Button>
+      </Card>
+
+      <Card>
+        {loading ? <Spinner /> : filtered.length === 0 ? <EmptyState title="No billers match" /> : (
+          <TableWrap>
+            <table className="w-full min-w-[980px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-5 py-3 font-semibold">Biller</th>
+                  <th className="px-3 py-3 font-semibold">Category</th>
+                  <th className="px-3 py-3 font-semibold">State</th>
+                  <th className="px-3 py-3 font-semibold">Bill fetch</th>
+                  <th className="px-3 py-3 text-right font-semibold">Commission</th>
+                  <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((b) => (
+                  <tr key={b.id} className="border-b border-slate-50 last:border-0">
+                    <td className="px-5 py-3">
+                      <p className="text-xs font-semibold text-slate-800">{b.name}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{b.code}</p>
+                    </td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{catName.get(b.category_id) ?? b.category_id}</td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{b.state}</td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{b.supports_fetch ? "Yes" : "Amount only"}</td>
+                    <td className="px-3 py-3 text-right text-xs">{b.commission_bps == null ? <span className="text-slate-400">Category</span> : percent(b.commission_bps)}</td>
+                    <td className="px-3 py-3"><Toggle checked={b.is_active} onChange={() => toggle(b)} /></td>
+                    <td className="px-5 py-3 text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setForm({ ...b })}><Pencil size={13} /></Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        title={form?.id ? `Edit ${form.name}` : "New biller"}
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setForm(null)}>Cancel</Button>
+            <Button loading={saving} onClick={save}>Save biller</Button>
+          </>
+        }
+      >
+        {form ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Category">
+              <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Biller code" hint="Provider / BBPS code">
+              <Input value={form.code} disabled={Boolean(form.id)} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            </Field>
+            <Field label="Name">
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label="Short name">
+              <Input value={form.short_name} onChange={(e) => setForm({ ...form, short_name: e.target.value })} />
+            </Field>
+            <Field label="State">
+              <Input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+            </Field>
+            <Field label="Commission override (%)" hint="Blank = use category rate">
+              <Input
+                type="number"
+                step="0.01"
+                value={form.commission_bps == null ? "" : form.commission_bps / 100}
+                onChange={(e) => setForm({ ...form, commission_bps: e.target.value === "" ? null : Math.round(Number(e.target.value) * 100) })}
+              />
+            </Field>
+            <Field label="Minimum (₹)">
+              <Input type="number" value={form.min_amount_paise / 100} onChange={(e) => setForm({ ...form, min_amount_paise: Math.round(Number(e.target.value) * 100) })} />
+            </Field>
+            <Field label="Maximum (₹)">
+              <Input type="number" value={form.max_amount_paise / 100} onChange={(e) => setForm({ ...form, max_amount_paise: Math.round(Number(e.target.value) * 100) })} />
+            </Field>
+            <Field label="Sort order">
+              <Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} />
+            </Field>
+            <div className="space-y-3 pb-2">
+              <Toggle checked={form.supports_fetch} onChange={(v) => setForm({ ...form, supports_fetch: v })} label="Bill fetch supported" />
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Plans                                                                      */
+/* -------------------------------------------------------------------------- */
+type PlanForm = {
+  id?: number;
+  operator_code: string;
+  circle_code: string;
+  amount: string;
+  plan_type: string;
+  validity_label: string;
+  data_label: string;
+  description: string;
+  is_popular: boolean;
+  is_active: boolean;
+  sort_order: string;
+};
+
+function PlansTab() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Plan[]>([]);
+  const [operators, setOperators] = useState<Operator[]>([]);
+  const [circles, setCircles] = useState<Circle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState<PlanForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [operator, setOperator] = useState("jio");
+  const [deleting, setDeleting] = useState<Plan | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [p, o, c] = await Promise.all([
+      supabase.from("plans").select("*").eq("operator_code", operator).order("amount_paise"),
+      supabase.from("operators").select("*").order("sort_order"),
+      supabase.from("circles").select("*").order("sort_order"),
+    ]);
+    setLoading(false);
+    if (p.error) push({ title: "Could not load plans", description: p.error.message, tone: "error" });
+    setRows((p.data ?? []) as Plan[]);
+    setOperators((o.data ?? []) as Operator[]);
+    setCircles((c.data ?? []) as Circle[]);
+  }, [operator, push]);
+
+  useEffect(() => { load(); }, [load]);
+
+  function startEdit(p: Plan) {
+    setForm({
+      id: p.id, operator_code: p.operator_code, circle_code: p.circle_code ?? "",
+      amount: String(p.amount_paise / 100), plan_type: p.plan_type,
+      validity_label: p.validity_label, data_label: p.data_label,
+      description: p.description, is_popular: p.is_popular, is_active: p.is_active,
+      sort_order: String(p.sort_order),
+    });
+  }
+
+  function startCreate() {
+    setForm({
+      operator_code: operator, circle_code: "", amount: "", plan_type: operator === "tata_play" ? "dth" : "prepaid",
+      validity_label: "28 days", data_label: "", description: "", is_popular: false, is_active: true, sort_order: "0",
+    });
+  }
+
+  async function save() {
+    if (!form) return;
+    const paise = Math.round(Number(form.amount) * 100);
+    if (!paise || paise <= 0) {
+      push({ title: "Enter a valid amount", tone: "error" });
+      return;
+    }
+    setSaving(true);
+    const payload = {
+      operator_code: form.operator_code,
+      circle_code: form.circle_code || null,
+      amount_paise: paise,
+      plan_type: form.plan_type,
+      validity_label: form.validity_label,
+      data_label: form.data_label,
+      description: form.description,
+      is_popular: form.is_popular,
+      is_active: form.is_active,
+      sort_order: Number(form.sort_order || 0),
+    };
+    const { error } = form.id
+      ? await supabase.from("plans").update(payload).eq("id", form.id)
+      : await supabase.from("plans").insert(payload);
+    setSaving(false);
+    if (error) push({ title: "Could not save plan", description: error.message, tone: "error" });
+    else {
+      push({ title: form.id ? "Plan updated" : "Plan added" });
+      setForm(null);
+      load();
+    }
+  }
+
+  async function toggle(row: Plan) {
+    const { error } = await supabase.from("plans").update({ is_active: !row.is_active }).eq("id", row.id);
+    if (error) push({ title: "Could not update", description: error.message, tone: "error" });
+    else load();
+  }
+
+  async function remove() {
+    if (!deleting) return;
+    const { error } = await supabase.from("plans").delete().eq("id", deleting.id);
+    if (error) push({ title: "Could not delete plan", description: error.message, tone: "error" });
+    else {
+      push({ title: "Plan deleted" });
+      setDeleting(null);
+      load();
+    }
+  }
+
+  return (
+    <>
+      <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
+        <Select value={operator} onChange={(e) => setOperator(e.target.value)} className="w-auto min-w-[180px]">
+          {operators.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
+        </Select>
+        <span className="text-xs text-slate-500">{rows.length} plans</span>
+        <Button size="sm" icon={<Plus size={14} />} onClick={startCreate} className="ml-auto">Add plan</Button>
+      </Card>
+
+      <Card>
+        {loading ? <Spinner /> : rows.length === 0 ? <EmptyState title="No plans for this operator" action={<Button size="sm" onClick={startCreate}>Add the first plan</Button>} /> : (
+          <TableWrap>
+            <table className="w-full min-w-[900px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-5 py-3 font-semibold">Amount</th>
+                  <th className="px-3 py-3 font-semibold">Type</th>
+                  <th className="px-3 py-3 font-semibold">Validity</th>
+                  <th className="px-3 py-3 font-semibold">Benefit</th>
+                  <th className="px-3 py-3 text-center font-semibold">Popular</th>
+                  <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={p.id} className="border-b border-slate-50 last:border-0">
+                    <td className="px-5 py-3 text-xs font-bold">{inr(p.amount_paise)}</td>
+                    <td className="px-3 py-3 text-xs capitalize text-slate-600">{p.plan_type}</td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{p.validity_label}</td>
+                    <td className="px-3 py-3">
+                      <p className="max-w-[300px] truncate text-xs text-slate-700">{p.data_label}</p>
+                      <p className="max-w-[300px] truncate text-[10px] text-slate-400">{p.description}</p>
+                    </td>
+                    <td className="px-3 py-3 text-center text-xs">{p.is_popular ? "★" : "—"}</td>
+                    <td className="px-3 py-3"><Toggle checked={p.is_active} onChange={() => toggle(p)} /></td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => startEdit(p)}><Pencil size={13} /></Button>
+                        <Button variant="ghost" size="sm" className="text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(p)}><Trash2 size={13} /></Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        title={form?.id ? "Edit plan" : "New plan"}
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setForm(null)}>Cancel</Button>
+            <Button loading={saving} onClick={save}>Save plan</Button>
+          </>
+        }
+      >
+        {form ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Operator">
+              <Select value={form.operator_code} onChange={(e) => setForm({ ...form, operator_code: e.target.value })}>
+                {operators.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Circle" hint="Blank = all circles">
+              <Select value={form.circle_code} onChange={(e) => setForm({ ...form, circle_code: e.target.value })}>
+                <option value="">All circles</option>
+                {circles.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Amount (₹)">
+              <Input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            </Field>
+            <Field label="Plan type">
+              <Select value={form.plan_type} onChange={(e) => setForm({ ...form, plan_type: e.target.value })}>
+                {["prepaid", "postpaid", "topup", "data", "combo", "dth"].map((t) => <option key={t}>{t}</option>)}
+              </Select>
+            </Field>
+            <Field label="Validity">
+              <Input value={form.validity_label} onChange={(e) => setForm({ ...form, validity_label: e.target.value })} placeholder="28 days" />
+            </Field>
+            <Field label="Benefit label">
+              <Input value={form.data_label} onChange={(e) => setForm({ ...form, data_label: e.target.value })} placeholder="2 GB/day" />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Description">
+                <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-16" placeholder="2 GB/day · unlimited calls · 100 SMS/day" />
+              </Field>
+            </div>
+            <Field label="Sort order">
+              <Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} />
+            </Field>
+            <div className="flex items-end gap-5 pb-2">
+              <Toggle checked={form.is_popular} onChange={(v) => setForm({ ...form, is_popular: v })} label="Popular" />
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        title="Delete plan?"
+        description="Customers can no longer pick it. Existing orders are unaffected."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="danger" onClick={remove}>Delete plan</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600">{deleting ? `${inr(deleting.amount_paise)} · ${deleting.validity_label}` : ""}</p>
+      </Modal>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Operators                                                                  */
+/* -------------------------------------------------------------------------- */
+const emptyOperator: Operator = {
+  code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
+  logo_text: "", is_active: true, sort_order: 0,
+};
+
+function OperatorsTab() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Operator[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [form, setForm] = useState<Operator | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [o, c] = await Promise.all([
+      supabase.from("operators").select("*").order("sort_order"),
+      supabase.from("categories").select("*").order("sort_order"),
+    ]);
+    setLoading(false);
+    if (o.error) push({ title: "Could not load operators", description: o.error.message, tone: "error" });
+    setRows((o.data ?? []) as Operator[]);
+    setCategories((c.data ?? []) as Category[]);
+  }, [push]);
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    if (!form) return;
+    if (!form.code.trim() || !form.name.trim()) {
+      push({ title: "Code and name are required", tone: "error" });
+      return;
+    }
+    setSaving(true);
+    const exists = rows.some((r) => r.code === form.code);
+    const payload = { ...form, code: form.code.trim().toLowerCase() };
+    const { error } = exists
+      ? await supabase.from("operators").update(payload).eq("code", payload.code)
+      : await supabase.from("operators").insert(payload);
+    setSaving(false);
+    if (error) push({ title: "Could not save", description: error.message, tone: "error" });
+    else {
+      push({ title: "Operator saved" });
+      setForm(null);
+      load();
+    }
+  }
+
+  return (
+    <>
+      <Card className="mb-3 flex items-center justify-between gap-2 p-3">
+        <p className="text-xs text-slate-500">Operators appear in mobile and DTH recharge.</p>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyOperator })}>Add operator</Button>
+      </Card>
+      <Card>
+        {loading ? <Spinner /> : (
+          <TableWrap>
+            <table className="w-full min-w-[760px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-5 py-3 font-semibold">Operator</th>
+                  <th className="px-3 py-3 font-semibold">Category</th>
+                  <th className="px-3 py-3 font-semibold">Colour</th>
+                  <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((o) => (
+                  <tr key={o.code} className="border-b border-slate-50 last:border-0">
+                    <td className="px-5 py-3">
+                      <p className="text-xs font-semibold text-slate-800">{o.name}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{o.code}</p>
+                    </td>
+                    <td className="px-3 py-3 text-xs capitalize text-slate-600">{o.category_id}</td>
+                    <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); load(); }} /></td>
+                    <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...o })}><Pencil size={13} /></Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        title={form && rows.some((r) => r.code === form.code) ? `Edit ${form.name}` : "New operator"}
+        footer={<><Button variant="outline" onClick={() => setForm(null)}>Cancel</Button><Button loading={saving} onClick={save}>Save operator</Button></>}
+      >
+        {form ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
+            <Field label="Category">
+              <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+                {categories.filter((c) => c.kind === "plan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Short name"><Input value={form.short_name} onChange={(e) => setForm({ ...form, short_name: e.target.value })} /></Field>
+            <Field label="Logo text"><Input value={form.logo_text} onChange={(e) => setForm({ ...form, logo_text: e.target.value })} /></Field>
+            <Field label="Colour"><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="p-1" /></Field>
+            <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
+            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Circles                                                                    */
+/* -------------------------------------------------------------------------- */
+function CirclesTab() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Circle[]>([]);
+  const [form, setForm] = useState<Circle | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from("circles").select("*").order("sort_order");
+    setLoading(false);
+    if (error) push({ title: "Could not load circles", description: error.message, tone: "error" });
+    setRows((data ?? []) as Circle[]);
+  }, [push]);
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    if (!form) return;
+    setSaving(true);
+    const exists = rows.some((r) => r.code === form.code);
+    const { error } = exists
+      ? await supabase.from("circles").update(form).eq("code", form.code)
+      : await supabase.from("circles").insert(form);
+    setSaving(false);
+    if (error) push({ title: "Could not save", description: error.message, tone: "error" });
+    else { push({ title: "Circle saved" }); setForm(null); load(); }
+  }
+
+  return (
+    <>
+      <Card className="mb-3 flex items-center justify-between p-3">
+        <p className="text-xs text-slate-500">Telecom circles used for mobile prepaid plans.</p>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ code: "", name: "", is_active: true, sort_order: rows.length * 10 + 10 })}>Add circle</Button>
+      </Card>
+      <Card>
+        {loading ? <Spinner /> : (
+          <TableWrap>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-5 py-3 font-semibold">Name</th>
+                  <th className="px-3 py-3 font-semibold">Code</th>
+                  <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((c) => (
+                  <tr key={c.code} className="border-b border-slate-50 last:border-0">
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-800">{c.name}</td>
+                    <td className="px-3 py-3 font-mono text-[10px] text-slate-500">{c.code}</td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); load(); }} /></td>
+                    <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        title={form && rows.some((r) => r.code === form.code) ? `Edit ${form.name}` : "New circle"}
+        footer={<><Button variant="outline" onClick={() => setForm(null)}>Cancel</Button><Button loading={saving} onClick={save}>Save</Button></>}
+      >
+        {form ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Code" hint="lowercase slug"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase().replace(/\s+/g, "_") })} /></Field>
+            <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
+            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}

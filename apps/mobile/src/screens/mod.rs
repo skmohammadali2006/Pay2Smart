@@ -1,0 +1,11 @@
+pub mod auth;
+pub mod confirm;
+pub mod home;
+pub mod legal;
+pub mod notifications;
+pub mod orders;
+pub mod profile;
+pub mod result;
+pub mod service;
+pub mod support;
+pub mod wallet;

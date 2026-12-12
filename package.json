@@ -1,0 +1,14 @@
+{
+  "name": "rechargepay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node scripts/generate-seed.mjs",
+    "test:db": "node scripts/test-db.mjs",
+    "admin:dev": "pnpm --dir apps/admin dev",
+    "admin:build": "pnpm --dir apps/admin build"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14"
+  }
+}

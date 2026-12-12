@@ -1,0 +1,28 @@
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+!**/.env.example
+apps/admin/.env.local
+
+# JavaScript dependencies / builds
+node_modules/
+**/node_modules/
+apps/admin/dist/
+*.tsbuildinfo
+
+# Rust / Dioxus builds
+target/
+**/target/
+apps/mobile/dist/
+
+# Android signing material
+*.jks
+*.keystore
+local.properties
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

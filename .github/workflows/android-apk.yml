@@ -1,0 +1,94 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build installable test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    env:
+      RECHARGEPAY_SUPABASE_URL: ${{ secrets.RECHARGEPAY_SUPABASE_URL }}
+      RECHARGEPAY_SUPABASE_ANON_KEY: ${{ secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
+      RECHARGEPAY_FUNCTIONS_URL: ${{ secrets.RECHARGEPAY_FUNCTIONS_URL }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Require app configuration
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$RECHARGEPAY_SUPABASE_URL" ]] || missing+=(RECHARGEPAY_SUPABASE_URL)
+          [[ -n "$RECHARGEPAY_SUPABASE_ANON_KEY" ]] || missing+=(RECHARGEPAY_SUPABASE_ANON_KEY)
+          [[ -n "$RECHARGEPAY_FUNCTIONS_URL" ]] || missing+=(RECHARGEPAY_FUNCTIONS_URL)
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub repository secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust and Android build outputs
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile
+
+      - name: Install Dioxus CLI
+        run: cargo install dioxus-cli --version 0.7.4 --locked
+
+      - name: Build Android APK
+        working-directory: apps/mobile
+        run: dx build --platform android
+
+      - name: Locate APK
+        id: apk
+        shell: bash
+        run: |
+          mapfile -t apks < <(find apps/mobile/target/dx -type f -name '*.apk' -print 2>/dev/null | sort)
+          if (( ${#apks[@]} == 0 )); then
+            echo "Dioxus completed without producing an APK." >&2
+            find apps/mobile/target/dx -maxdepth 7 -type f | sort | tail -100 || true
+            exit 1
+          fi
+          printf 'Found APK(s):\n'
+          printf '  %s\n' "${apks[@]}"
+          echo "path=${apks[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rechargepay-android-test
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
