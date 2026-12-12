@@ -220,15 +220,19 @@ impl App {
                             self.session.set(Some(s.clone()));
                             self.wallet.set(s.wallet_balance);
                             signed_in = true;
-                        } else if let Ok(auth) = try_refresh(&api, &s).await {
-                            self.set_authenticated(auth).await;
-                            signed_in = true;
-                            self.refresh_home_data().await;
-                        } else if let Err(refresh_error) = try_refresh(&api, &s).await {
-                            if is_retryable_auth_error(&refresh_error) {
-                                self.session.set(Some(s.clone()));
-                                self.wallet.set(s.wallet_balance);
-                                signed_in = true;
+                        } else {
+                            match try_refresh(&api, &s).await {
+                                Ok(auth) => {
+                                    self.set_authenticated(auth).await;
+                                    signed_in = true;
+                                    self.refresh_home_data().await;
+                                }
+                                Err(refresh_error) if is_retryable_auth_error(&refresh_error) => {
+                                    self.session.set(Some(s.clone()));
+                                    self.wallet.set(s.wallet_balance);
+                                    signed_in = true;
+                                }
+                                Err(_) => {}
                             }
                         }
                     }
