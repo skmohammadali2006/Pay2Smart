@@ -99,7 +99,7 @@ pub async fn upload_picked(upload_url: &str, content_type: &str) -> Result<(), S
       try {{ detail = (await response.text()).slice(0, 180); }} catch (_) {{}}
       const message = response.status === 403
         ? 'Cloudflare R2 rejected the screenshot (HTTP 403). Check bucket CORS and the R2 upload credentials.'
-        : `Cloudflare R2 upload failed (HTTP ${response.status})${detail ? ': ' + detail : ''}`;
+        : 'Cloudflare R2 upload failed (HTTP ' + response.status + ')' + (detail ? ': ' + detail : '');
       dioxus.send(JSON.stringify({{ ok: false, status: response.status, error: message }}));
       return;
     }}
