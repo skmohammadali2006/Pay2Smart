@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use dioxus::document;
 use dioxus::prelude::*;
 
-use crate::api::{Api, now_ms};
+use crate::api::{Api, ApiError, now_ms};
+use crate::android::{set_back_depth, GlobalBackHandler};
 use crate::models::*;
 use crate::screens;
 use crate::session;
@@ -96,14 +97,20 @@ impl App {
         self.stack.read().last().cloned().unwrap_or(Screen::Home)
     }
 
+    fn sync_back_depth(&self) {
+        set_back_depth(self.stack.read().len());
+    }
+
     pub fn nav(mut self, screen: Screen) {
         self.toast.set(None);
         self.stack.write().push(screen);
+        self.sync_back_depth();
     }
 
     pub fn reset(mut self, screen: Screen) {
         self.toast.set(None);
         self.stack.set(vec![screen]);
+        self.sync_back_depth();
     }
 
     pub fn back(self) {
@@ -111,6 +118,7 @@ impl App {
         if stack.read().len() > 1 {
             stack.write().pop();
         }
+        self.sync_back_depth();
     }
 
     pub fn toast_msg(mut self, message: impl Into<String>) {
@@ -126,6 +134,7 @@ impl App {
         self.wallet.set(0);
         self.unread.set(0);
         self.stack.set(vec![Screen::Auth]);
+        self.sync_back_depth();
         self.toast.set(Some(message.to_string()));
     }
 
@@ -137,7 +146,7 @@ impl App {
         self.session.read().as_ref().map(|s| s.user.clone())
     }
 
-    pub fn set_authenticated(mut self, auth: AuthResult) {
+    pub async fn set_authenticated(mut self, auth: AuthResult) {
         let stored = StoredSession {
             access_token: auth.access_token.clone(),
             refresh_token: auth.refresh_token.clone(),
@@ -148,10 +157,11 @@ impl App {
         if let Some(api) = self.client() {
             api.set_token(Some(auth.access_token));
         }
-        session::save(&stored);
+        session::save_and_wait(&stored).await;
         self.session.set(Some(stored));
         self.wallet.set(auth.wallet_balance);
         self.stack.set(vec![Screen::Home]);
+        self.sync_back_depth();
     }
 
     pub fn sync_balance(mut self, balance: i64) {
@@ -197,25 +207,48 @@ impl App {
                         let mut refreshed = s.clone();
                         refreshed.wallet_balance = user.wallet_balance;
                         refreshed.user = user;
-                        session::save(&refreshed);
+                        session::save_and_wait(&refreshed).await;
                         self.session.set(Some(refreshed.clone()));
                         self.wallet.set(refreshed.wallet_balance);
                         signed_in = true;
                         self.refresh_home_data().await;
                     }
-                    Err(_) => {
-                        if let Some(auth) = try_refresh(&api, &s).await {
-                            self.set_authenticated(auth);
+                    Err(profile_error) => {
+                        if is_retryable_auth_error(&profile_error) {
+                            // A temporary network/server failure is not a logout.
+                            api.set_token(Some(s.access_token.clone()));
+                            self.session.set(Some(s.clone()));
+                            self.wallet.set(s.wallet_balance);
+                            signed_in = true;
+                        } else if let Ok(auth) = try_refresh(&api, &s).await {
+                            self.set_authenticated(auth).await;
                             signed_in = true;
                             self.refresh_home_data().await;
+                        } else if let Err(refresh_error) = try_refresh(&api, &s).await {
+                            if is_retryable_auth_error(&refresh_error) {
+                                self.session.set(Some(s.clone()));
+                                self.wallet.set(s.wallet_balance);
+                                signed_in = true;
+                            }
                         }
                     }
                 }
             } else if !s.refresh_token.is_empty() {
-                if let Some(auth) = try_refresh(&api, &s).await {
-                    self.set_authenticated(auth);
-                    signed_in = true;
-                    self.refresh_home_data().await;
+                match try_refresh(&api, &s).await {
+                    Ok(auth) => {
+                        self.set_authenticated(auth).await;
+                        signed_in = true;
+                        self.refresh_home_data().await;
+                    }
+                    Err(refresh_error) if is_retryable_auth_error(&refresh_error) => {
+                        // Keep cached state across temporary outages. The next
+                        // launch will retry the refresh exchange.
+                        api.set_token(Some(s.access_token.clone()));
+                        self.session.set(Some(s.clone()));
+                        self.wallet.set(s.wallet_balance);
+                        signed_in = true;
+                    }
+                    Err(_) => {}
                 }
             }
         }
@@ -223,14 +256,16 @@ impl App {
         splash_delay().await;
 
         if signed_in {
-            if self.stack.read().is_empty() {
-                self.stack.set(vec![Screen::Home]);
-            }
+            // Root starts with Auth while the stored session is restored.
+            // Always replace that bootstrap route with Home after verification.
+            self.stack.set(vec![Screen::Home]);
+            self.sync_back_depth();
         } else {
             session::clear();
             self.session.set(None);
             self.wallet.set(0);
             self.stack.set(vec![Screen::Auth]);
+            self.sync_back_depth();
         }
         self.booting.set(false);
     }
@@ -253,11 +288,15 @@ impl App {
     }
 }
 
-async fn try_refresh(api: &Api, stored: &StoredSession) -> Option<AuthResult> {
+async fn try_refresh(api: &Api, stored: &StoredSession) -> Result<AuthResult, ApiError> {
     if stored.refresh_token.is_empty() {
-        return None;
+        return Err(ApiError::new("No refresh token is available.", "SESSION_EXPIRED", 401));
     }
-    api.refresh(&stored.refresh_token).await.ok()
+    api.refresh(&stored.refresh_token).await
+}
+
+fn is_retryable_auth_error(error: &ApiError) -> bool {
+    error.status == 0 || error.status == 429 || error.status >= 500
 }
 
 async fn splash_delay() {
@@ -340,6 +379,7 @@ pub fn Root() -> Element {
     });
 
     use_effect(move || {
+        set_back_depth(state.stack.read().len());
         spawn(async move {
             state.boot().await;
         });
@@ -397,6 +437,7 @@ pub fn Root() -> Element {
     rsx! {
         style { dangerous_inner_html: "{APP_CSS}" }
         div { class: if signed_in { "app with-nav" } else { "app" },
+            GlobalBackHandler {}
             {page}
             if signed_in && !matches!(screen, Screen::Auth) {
                 BottomNav { active: screen }
