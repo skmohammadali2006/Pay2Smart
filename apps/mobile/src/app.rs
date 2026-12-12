@@ -382,7 +382,11 @@ pub fn Root() -> Element {
         booting,
     });
 
-    use_effect(move || {
+    // Startup/session restoration must run once per Root instance.
+    // Do not use use_effect here: reading the navigation stack inside an effect
+    // subscribes it to navigation changes and reruns boot(), which resets every
+    // destination back to Home after a button press.
+    use_hook(move || {
         set_back_depth(state.stack.read().len());
         spawn(async move {
             state.boot().await;
