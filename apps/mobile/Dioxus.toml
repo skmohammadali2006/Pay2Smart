@@ -23,3 +23,7 @@ title = "RechargePay"
 [web.resource]
 style = []
 script = []
+
+[web.resource.dev]
+style = []
+script = []
