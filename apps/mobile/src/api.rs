@@ -107,20 +107,6 @@ struct GoTrueSession {
     expires_in: i64,
 }
 
-#[derive(serde::Deserialize)]
-struct GoTrueError {
-    #[serde(default)]
-    error: Option<String>,
-    #[serde(default)]
-    error_description: Option<String>,
-    #[serde(default)]
-    code: Option<String>,
-    #[serde(default)]
-    message: Option<String>,
-    #[serde(default)]
-    msg: Option<String>,
-}
-
 impl Api {
     pub fn from_env() -> Result<Self, ApiError> {
         let base = option_env!("RECHARGEPAY_SUPABASE_URL")
@@ -310,27 +296,7 @@ impl Api {
         let success = response.status().is_success();
         let text = response.text().await.unwrap_or_default();
         if !success {
-            let parsed = serde_json::from_str::<GoTrueError>(&text).unwrap_or(GoTrueError {
-                error: None,
-                error_description: None,
-                code: None,
-                message: None,
-                msg: None,
-            });
-            let code = parsed
-                .code
-                .or(parsed.error)
-                .unwrap_or_else(|| "AUTH".to_string());
-            let raw = parsed
-                .message
-                .or(parsed.error_description)
-                .or(parsed.msg)
-                .unwrap_or_else(|| format!("Sign-in failed (HTTP {status})."));
-            return Err(ApiError::new(
-                friendly_auth_error(&raw, &code),
-                code,
-                status,
-            ));
+            return Err(auth_error_from_body(status, &text));
         }
 
         if text.trim().is_empty() {
@@ -911,11 +877,69 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+fn auth_error_from_body(status: u16, body: &str) -> ApiError {
+    let parsed = serde_json::from_str::<Value>(body).ok();
+
+    let code = parsed
+        .as_ref()
+        .and_then(|value| {
+            value
+                .get("code")
+                .or_else(|| value.get("error_code"))
+                .and_then(Value::as_str)
+                .or_else(|| {
+                    value
+                        .get("error")
+                        .and_then(|error| error.get("code").or_else(|| Some(error)))
+                        .and_then(Value::as_str)
+                })
+        })
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or("AUTH")
+        .to_string();
+
+    let raw = parsed
+        .as_ref()
+        .and_then(|value| {
+            value
+                .get("message")
+                .and_then(Value::as_str)
+                .or_else(|| value.get("error_description").and_then(Value::as_str))
+                .or_else(|| value.get("msg").and_then(Value::as_str))
+                .or_else(|| {
+                    value
+                        .get("error")
+                        .and_then(|error| error.get("message").or_else(|| error.get("msg")))
+                        .and_then(Value::as_str)
+                })
+                .or_else(|| {
+                    value
+                        .get("error")
+                        .and_then(Value::as_str)
+                        .filter(|message| !message.eq_ignore_ascii_case(&code))
+                })
+        })
+        .unwrap_or_else(|| body.trim())
+        .trim()
+        .to_string();
+
+    let raw = if raw.is_empty() {
+        format!("Sign-in failed (HTTP {status}).")
+    } else {
+        raw
+    };
+
+    ApiError::new(friendly_auth_error(&raw, &code), code, status)
+}
+
 fn friendly_auth_error(raw: &str, code: &str) -> String {
     let lower = raw.to_lowercase();
     let code_lower = code.to_lowercase();
-    if code_lower.contains("invalid_credentials") || lower.contains("invalid login") {
-        "Email or password is incorrect.".to_string()
+    if code_lower.contains("invalid_credentials")
+        || code_lower.contains("invalid_grant")
+        || lower.contains("invalid login")
+    {
+        "Email or password does not match this account. Check both fields, or use Forgot? to reset your password. Registering the same email again does not change its saved password.".to_string()
     } else if code_lower.contains("email_not_confirmed") || lower.contains("not confirmed") {
         "Please verify your email first. Check your inbox for the confirmation link.".to_string()
     } else if code_lower.contains("user_already_exists") || lower.contains("already registered") {
@@ -932,5 +956,54 @@ fn friendly_auth_error(raw: &str, code: &str) -> String {
         "Could not complete that request. Try again.".to_string()
     } else {
         raw.to_string()
+    }
+}
+
+
+#[cfg(test)]
+mod auth_error_tests {
+    use super::*;
+
+    #[test]
+    fn parses_current_gotrue_invalid_credentials_response() {
+        let error = auth_error_from_body(
+            400,
+            r#"{"code":"invalid_credentials","message":"Invalid login credentials"}"#,
+        );
+
+        assert_eq!(error.status, 400);
+        assert_eq!(error.code, "invalid_credentials");
+        assert!(error.message.contains("use Forgot?"));
+    }
+
+    #[test]
+    fn parses_legacy_gotrue_error_description() {
+        let error = auth_error_from_body(
+            400,
+            r#"{"error":"invalid_grant","error_description":"Invalid login credentials"}"#,
+        );
+
+        assert_eq!(error.code, "invalid_grant");
+        assert!(error.message.contains("does not change its saved password"));
+    }
+
+    #[test]
+    fn parses_nested_error_objects() {
+        let error = auth_error_from_body(
+            400,
+            r#"{"error":{"code":"invalid_credentials","message":"Invalid login credentials"}}"#,
+        );
+
+        assert_eq!(error.code, "invalid_credentials");
+        assert!(error.message.contains("Email or password"));
+    }
+
+    #[test]
+    fn handles_empty_auth_error_bodies() {
+        let error = auth_error_from_body(400, "");
+
+        assert_eq!(error.status, 400);
+        assert_eq!(error.code, "AUTH");
+        assert!(error.message.contains("HTTP 400"));
     }
 }
