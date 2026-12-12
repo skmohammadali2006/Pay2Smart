@@ -271,7 +271,7 @@ pub fn AuthPage() -> Element {
                                             busy.set(false);
                                             mode.set("login".into());
                                             notice.set(Some(format!(
-                                                "Almost there. Open the confirmation link we sent to {}.",
+                                                "Check the inbox for {} for a confirmation link. If you already verified this email or no new link arrives, switch to Sign in and use Forgot? to reset your password.",
                                                 result.email
                                             )));
                                         }
