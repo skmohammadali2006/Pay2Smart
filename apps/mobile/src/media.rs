@@ -94,9 +94,23 @@ pub async fn upload_picked(upload_url: &str, content_type: &str) -> Result<(), S
       body: file
     }});
     window.__rpPickFile = null;
-    dioxus.send(JSON.stringify({{ ok: response.ok, status: response.status }}));
+    if (!response.ok) {{
+      let detail = '';
+      try {{ detail = (await response.text()).slice(0, 180); }} catch (_) {{}}
+      const message = response.status === 403
+        ? 'Cloudflare R2 rejected the screenshot (HTTP 403). Check bucket CORS and the R2 upload credentials.'
+        : 'Cloudflare R2 upload failed (HTTP ' + response.status + ')' + (detail ? ': ' + detail : '');
+      dioxus.send(JSON.stringify({{ ok: false, status: response.status, error: message }}));
+      return;
+    }}
+    dioxus.send(JSON.stringify({{ ok: true, status: response.status }}));
   }} catch (e) {{
-    dioxus.send(JSON.stringify({{ ok: false, error: String(e) }}));
+    window.__rpPickFile = null;
+    const detail = String(e);
+    const message = detail.toLowerCase().includes('failed to fetch')
+      ? 'Could not reach Cloudflare R2. Check the bucket CORS rules, public upload endpoint and internet connection.'
+      : detail;
+    dioxus.send(JSON.stringify({{ ok: false, error: message }}));
   }}
 }})();
 "#

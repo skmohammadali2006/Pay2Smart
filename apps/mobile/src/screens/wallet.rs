@@ -113,13 +113,28 @@ pub fn WalletPage() -> Element {
         }
 
         div { class: "screen",
-            div { class: "hero wallet-hero",
-                div { class: "eyebrow", "Available balance" }
-                div { class: "balance", "{inr(balance)}" }
-                p { class: "hero-sub", "One wallet for every recharge and bill." }
-                p { class: "hero-note",
-                    Icon { name: "shield".to_string(), size: 13 }
-                    "TPIN protected. Failed bills are refunded to your wallet."
+            div { class: "wallet-balance-card",
+                div { class: "wallet-balance-head",
+                    div { class: "wallet-balance-label",
+                        div { class: "wallet-balance-icon", Icon { name: "wallet".to_string(), size: 18 } }
+                        div {
+                            div { class: "wallet-balance-kicker", "WALLET BALANCE" }
+                            div { class: "wallet-balance-caption", "Your RechargePay account" }
+                        }
+                    }
+                    div { class: "wallet-status",
+                        span { class: "wallet-status-dot" }
+                        "ACTIVE"
+                    }
+                }
+                div { class: "wallet-balance-amount", "{inr(balance)}" }
+                div { class: "wallet-balance-divider" }
+                div { class: "wallet-balance-foot",
+                    span {
+                        Icon { name: "shield".to_string(), size: 14 }
+                        "TPIN protected"
+                    }
+                    span { "Secure wallet" }
                 }
             }
 
@@ -408,18 +423,27 @@ pub fn WalletPage() -> Element {
                 }
             }
 
-            div { class: "steps mt-4",
-                div { class: "step",
-                    span { class: "step-n", "1" }
-                    div { strong { "Pay" } span { "Scan the QR or use the UPI ID." } }
+            div { class: "wallet-process mt-4",
+                div { class: "wallet-process-step",
+                    span { class: "wallet-process-number", "01" }
+                    div { class: "wallet-process-copy",
+                        strong { "Pay" }
+                        span { "Scan UPI QR" }
+                    }
                 }
-                div { class: "step",
-                    span { class: "step-n", "2" }
-                    div { strong { "Upload proof" } span { "Add the UTR and a payment screenshot." } }
+                div { class: "wallet-process-step",
+                    span { class: "wallet-process-number", "02" }
+                    div { class: "wallet-process-copy",
+                        strong { "Share proof" }
+                        span { "Add UTR + screenshot" }
+                    }
                 }
-                div { class: "step",
-                    span { class: "step-n", "3" }
-                    div { strong { "Get credited" } span { "Our team verifies and tops up your wallet." } }
+                div { class: "wallet-process-step",
+                    span { class: "wallet-process-number", "03" }
+                    div { class: "wallet-process-copy",
+                        strong { "Get credited" }
+                        span { "After verification" }
+                    }
                 }
             }
 
@@ -490,10 +514,12 @@ pub fn WalletPage() -> Element {
                 span { class: "hint", "Last 40" }
             }
             if entries.is_empty() {
-                EmptyState {
-                    icon: "wallet".to_string(),
-                    title: "No transactions yet".to_string(),
-                    text: "Add money or pay a bill and every movement will appear here.".to_string(),
+                div { class: "wallet-empty",
+                    div { class: "wallet-empty-icon", Icon { name: "receipt".to_string(), size: 18 } }
+                    div { class: "wallet-empty-copy",
+                        strong { "No transactions yet" }
+                        span { "Your wallet activity will appear here." }
+                    }
                 }
             } else {
                 div { class: "card", style: "padding:4px 14px;",

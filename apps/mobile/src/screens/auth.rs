@@ -265,7 +265,7 @@ pub fn AuthPage() -> Element {
                                     Ok(result) => {
                                         if let Some(auth) = result.session {
                                             busy.set(false);
-                                            app.set_authenticated(auth);
+                                            app.set_authenticated(auth).await;
                                             app.refresh_home_data().await;
                                         } else {
                                             busy.set(false);
@@ -285,7 +285,7 @@ pub fn AuthPage() -> Element {
                                 match api.sign_in(&email_value, &password_value).await {
                                     Ok(auth) => {
                                         busy.set(false);
-                                        app.set_authenticated(auth);
+                                        app.set_authenticated(auth).await;
                                         app.refresh_home_data().await;
                                     }
                                     Err(err) => {
