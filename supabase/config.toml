@@ -1,4 +1,4 @@
-project_id = "rechargepay"
+project_id = "pay2back"
 
 [api]
 enabled = true

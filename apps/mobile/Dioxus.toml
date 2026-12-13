@@ -1,13 +1,13 @@
 [application]
-name = "RechargePay"
+name = "Pay2Back"
 default_platform = "web"
 out_dir = "dist"
 asset_dir = "assets"
 android_main_activity = "android/MainActivity.kt"
 
 [bundle]
-identifier = "in.rechargepay.app"
-publisher = "RechargePay"
+identifier = "in.pay2back.app"
+publisher = "Pay2Back"
 icon = ["assets/icon.png"]
 
 [android]
@@ -15,11 +15,11 @@ min_sdk = 24
 target_sdk = 35
 
 [android.permissions]
-"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from RechargePay." }
+"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from Pay2Back." }
 "android.permission.ACCESS_NETWORK_STATE" = { description = "Show a clear message when the phone is offline." }
 
 [web.app]
-title = "RechargePay"
+title = "Pay2Back"
 
 [web.resource]
 style = []

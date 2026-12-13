@@ -21,10 +21,6 @@ pub fn LegalPage(slug: String, title: String) -> Element {
 
     let loaded = page.read().clone().flatten();
     let body = loaded.as_ref().map(|p| p.body.clone()).unwrap_or_default();
-    let headings = loaded
-        .as_ref()
-        .map(|p| p.title.clone())
-        .unwrap_or_else(|| title.clone());
     let paragraphs: Vec<String> = body
         .split("\n\n")
         .map(|p| p.trim().to_string())
@@ -32,17 +28,9 @@ pub fn LegalPage(slug: String, title: String) -> Element {
         .collect();
 
     rsx! {
-        {header(app, title, "RechargePay".to_string())}
+        {header(app, title, "Pay2Back".to_string())}
         div { class: "screen",
-            div { class: "legal-hero",
-                div { class: "legal-badge",
-                    Icon { name: "shield".to_string(), size: 18 }
-                }
-                div {
-                    h1 { "{headings}" }
-                    p { "Last updated December 2026." }
-                }
-            }
+            div { class: "legal-meta", "Last updated December 2026" }
 
             if paragraphs.is_empty() {
                 div { class: "card pad mt-3",

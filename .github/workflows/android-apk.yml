@@ -13,9 +13,9 @@ jobs:
     timeout-minutes: 90
 
     env:
-      RECHARGEPAY_SUPABASE_URL: ${{ secrets.RECHARGEPAY_SUPABASE_URL }}
-      RECHARGEPAY_SUPABASE_ANON_KEY: ${{ secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
-      RECHARGEPAY_FUNCTIONS_URL: ${{ secrets.RECHARGEPAY_FUNCTIONS_URL }}
+      PAY2BACK_SUPABASE_URL: ${{ secrets.PAY2BACK_SUPABASE_URL || secrets.RECHARGEPAY_SUPABASE_URL }}
+      PAY2BACK_SUPABASE_ANON_KEY: ${{ secrets.PAY2BACK_SUPABASE_ANON_KEY || secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
+      PAY2BACK_FUNCTIONS_URL: ${{ secrets.PAY2BACK_FUNCTIONS_URL || secrets.RECHARGEPAY_FUNCTIONS_URL }}
 
     steps:
       - name: Check out source
@@ -25,9 +25,9 @@ jobs:
         shell: bash
         run: |
           missing=()
-          [[ -n "$RECHARGEPAY_SUPABASE_URL" ]] || missing+=(RECHARGEPAY_SUPABASE_URL)
-          [[ -n "$RECHARGEPAY_SUPABASE_ANON_KEY" ]] || missing+=(RECHARGEPAY_SUPABASE_ANON_KEY)
-          [[ -n "$RECHARGEPAY_FUNCTIONS_URL" ]] || missing+=(RECHARGEPAY_FUNCTIONS_URL)
+          [[ -n "$PAY2BACK_SUPABASE_URL" ]] || missing+=(PAY2BACK_SUPABASE_URL)
+          [[ -n "$PAY2BACK_SUPABASE_ANON_KEY" ]] || missing+=(PAY2BACK_SUPABASE_ANON_KEY)
+          [[ -n "$PAY2BACK_FUNCTIONS_URL" ]] || missing+=(PAY2BACK_FUNCTIONS_URL)
           if (( ${#missing[@]} > 0 )); then
             printf 'Missing GitHub repository secrets: %s\n' "${missing[*]}" >&2
             exit 1
@@ -89,7 +89,7 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: rechargepay-android-test
+          name: pay2back-android-test
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14

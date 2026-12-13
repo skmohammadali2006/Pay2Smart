@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the RechargePay launcher icon without external image libraries.
+"""Generate the Pay2Back launcher icon without external image libraries.
 
-Draws a navy rounded square with an emerald lightning bolt, supersampled 4x for
-smooth edges. Run: python3 scripts/generate-icon.py
+Draws the Pay2Back ink rounded square with a paper lightning bolt, supersampled
+4x for smooth edges. Run: python3 scripts/generate-icon.py
 """
 import os
 import struct
@@ -12,8 +12,8 @@ SIZE = 512
 SS = 4
 OUT = os.path.join(os.path.dirname(__file__), "..", "apps", "mobile", "assets", "icon.png")
 
-NAVY = (11, 31, 51)
-EMERALD = (16, 185, 129)
+INK = (21, 21, 23)
+PAPER = (245, 244, 240)
 TRANSPARENT = (0, 0, 0, 0)
 
 
@@ -54,8 +54,8 @@ def sample(x, y):
     bx = x / SIZE * 64.0
     by = y / SIZE * 64.0
     if in_polygon(bx, by, BOLT):
-        return EMERALD + (255,)
-    return NAVY + (255,)
+        return PAPER + (255,)
+    return INK + (255,)
 
 
 rows = []

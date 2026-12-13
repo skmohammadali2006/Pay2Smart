@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use crate::api::{civil_from_days, now_ms};
 
 pub const APP_CSS: &str = r#"
-/* Hallmark · v2.0.0 · RechargePay mobile · genre: modern-minimal · idea: ink on warm paper, one primary action per screen · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: S, kept the category's own bill-pay furniture instead of a generic template */
+/* Hallmark · v2.0.0 · Pay2Back mobile · genre: modern-minimal · idea: ink on warm paper, one primary action per screen · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: S, kept the category's own bill-pay furniture instead of a generic template */
 /* Hallmark · surface: absolute · modern-minimal permits white paper; the warm ground carries the tint */
 /* Hallmark · waive 7b · modern-minimal white paper · the app is a native surface, not a marketing page */
 :root {
@@ -275,13 +275,19 @@ img { max-width: 100%; }
 .operator-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
 .operator-row::-webkit-scrollbar { display: none; }
 .operator {
-  flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 70px;
-  padding: 11px 8px 9px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface);
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 82px;
+  padding: 10px 8px 9px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface);
   cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s var(--ease);
 }
 .operator.active { border-color: var(--ink); background: var(--surface-2); transform: translateY(-1px); }
-.operator .mark { display: flex; align-items: center; justify-content: center; width: 39px; height: 39px; border-radius: var(--radius-sm); color: var(--on-ink); font-size: 11px; font-weight: 700; }
-.operator .name { font-size: 10px; font-weight: 500; color: var(--ink-2); max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.operator .mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 60px; height: 34px; padding: 4px 5px;
+  border-radius: 10px; background: #FFFFFF; border: 1px solid var(--line);
+}
+.operator .mark img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.operator .mark.fallback { padding: 0; border: 0; color: var(--on-ink); font-size: 11px; font-weight: 700; }
+.operator .name { font-size: 10px; font-weight: 500; color: var(--ink-2); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .plan-list { display: flex; flex-direction: column; gap: 10px; }
 .plan {
@@ -457,11 +463,8 @@ img { max-width: 100%; }
 .step span { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; line-height: 1.4; }
 
 /* ----------------------------- legal ----------------------------- */
-.legal-hero { display: flex; gap: 14px; align-items: flex-start; padding: 20px; border-radius: var(--radius-lg); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-lg); }
-.legal-badge { width: 42px; height: 42px; border-radius: var(--radius-sm); background: var(--on-ink-soft); border: 1px solid var(--on-ink-line); display: flex; align-items: center; justify-content: center; flex: none; color: var(--on-ink); }
-.legal-hero h1 { margin: 0; font-size: 21px; letter-spacing: -.5px; text-wrap: balance; overflow-wrap: break-word; }
-.legal-hero p { margin: 5px 0 0; font-size: 10.5px; color: var(--on-ink-muted); line-height: 1.45; }
-.legal-card { margin-top: 14px; padding: 20px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.legal-meta { margin: 0 2px 10px; font-size: 10.5px; color: var(--muted); }
+.legal-card { padding: 20px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .legal-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.72; font-weight: 600; color: var(--text); }
 .legal-p { margin: 0 0 14px; font-size: 12px; line-height: 1.78; color: var(--ink-2); }
 .legal-p:last-child { margin-bottom: 0; }

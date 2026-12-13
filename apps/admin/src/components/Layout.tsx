@@ -108,7 +108,7 @@ export function Layout() {
   const role = staff?.role;
   const pageTitle = location.pathname.startsWith("/users/")
     ? "Customer profile"
-    : TITLES[location.pathname] ?? "RechargePay";
+    : TITLES[location.pathname] ?? "Pay2Back";
 
   return (
     <div className="min-h-screen bg-[#F5F7F8] text-slate-900">
@@ -123,13 +123,13 @@ export function Layout() {
         )}
       >
         <div className="flex h-[68px] items-center gap-3 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
             <svg viewBox="0 0 64 64" className="h-6 w-6" aria-hidden>
-              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#10B981" />
+              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
             </svg>
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-extrabold tracking-tight text-white">RechargePay</p>
+            <p className="text-sm font-extrabold tracking-tight text-white">Pay2Back</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">Admin console</p>
           </div>
           <button
@@ -213,7 +213,7 @@ export function Layout() {
             <Menu size={20} />
           </button>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">RechargePay operations</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Pay2Back operations</p>
             <h1 className="truncate text-[15px] font-bold text-slate-900">{pageTitle}</h1>
           </div>
           <div className="ml-auto flex items-center gap-2">

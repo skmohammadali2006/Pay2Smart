@@ -42,7 +42,7 @@ pub fn NotificationsPage() -> Element {
                 EmptyState {
                     icon: "bell".to_string(),
                     title: "You are all caught up".to_string(),
-                    text: "Payment receipts, refunds and offers from RechargePay will appear here.".to_string(),
+                    text: "Payment receipts, refunds and offers from Pay2Back will appear here.".to_string(),
                 }
             } else {
                 div { style: "display:flex;flex-direction:column;gap:10px;margin-top:8px;",

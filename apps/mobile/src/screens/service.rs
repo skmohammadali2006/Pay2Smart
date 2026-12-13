@@ -4,6 +4,23 @@ use crate::app::{App, Draft, Screen, icon_for};
 use crate::models::{Bill, Biller, Category, Operator, Plan};
 use crate::ui::*;
 
+const JIO_LOGO: Asset = asset!("/assets/logos/jio.svg");
+const AIRTEL_LOGO: Asset = asset!("/assets/logos/airtel.svg");
+const VI_LOGO: Asset = asset!("/assets/logos/vi.svg");
+const BSNL_LOGO: Asset = asset!("/assets/logos/bsnl.png");
+const MTNL_LOGO: Asset = asset!("/assets/logos/mtnl.svg");
+
+fn operator_logo(code: &str) -> Option<Asset> {
+    match code {
+        "jio" => Some(JIO_LOGO),
+        "airtel" => Some(AIRTEL_LOGO),
+        "vi" => Some(VI_LOGO),
+        "bsnl" => Some(BSNL_LOGO),
+        "mtnl" => Some(MTNL_LOGO),
+        _ => None,
+    }
+}
+
 #[component]
 pub fn ServicePage(category_id: String) -> Element {
     let app = use_context::<App>();
@@ -197,11 +214,19 @@ fn PlanService(category: Category) -> Element {
                             } else {
                                 op.logo_text.clone()
                             };
+                            let logo = operator_logo(&op.code);
+                            let alt = op.name.clone();
                             rsx! {
                                 button {
                                     class: if active { "operator active" } else { "operator" },
                                     onclick: move |_| operator.set(Some(code.clone())),
-                                    div { class: "mark", style: "background:{color};", "{mark}" }
+                                    if let Some(logo) = logo {
+                                        div { class: "mark",
+                                            img { src: logo, alt: "{alt}", loading: "lazy" }
+                                        }
+                                    } else {
+                                        div { class: "mark fallback", style: "background:{color};", "{mark}" }
+                                    }
                                     span { class: "name", "{op.name}" }
                                 }
                             }
@@ -623,7 +648,7 @@ fn BillerService(category: Category) -> Element {
             }
 
             div { class: "hint mt-3",
-                "Payments are debited from your RechargePay wallet. Failed payments are refunded instantly."
+                "Payments are debited from your Pay2Back wallet. Failed payments are refunded instantly."
             }
         }
     }

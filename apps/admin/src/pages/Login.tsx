@@ -33,13 +33,13 @@ export function LoginPage() {
         <div className="pointer-events-none absolute -right-24 top-10 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
             <svg viewBox="0 0 64 64" className="h-7 w-7">
-              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#10B981" />
+              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
             </svg>
           </span>
           <div>
-            <p className="text-lg font-extrabold tracking-tight">RechargePay</p>
+            <p className="text-lg font-extrabold tracking-tight">Pay2Back</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-400">
               Operations console
             </p>
@@ -81,10 +81,10 @@ export function LoginPage() {
           <div className="mb-8 flex items-center gap-2 lg:hidden">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F33]">
               <svg viewBox="0 0 64 64" className="h-5 w-5">
-                <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#10B981" />
+                <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
               </svg>
             </span>
-            <span className="text-sm font-extrabold">RechargePay Admin</span>
+            <span className="text-sm font-extrabold">Pay2Back Admin</span>
           </div>
 
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Staff sign in</p>

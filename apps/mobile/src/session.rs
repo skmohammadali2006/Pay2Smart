@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::models::StoredSession;
 
-const SESSION_KEY: &str = "rechargepay.session.v1";
+const SESSION_KEY: &str = "pay2back.session.v1";
 
 /// Persist the Supabase session payload in the WebView's local storage.
 /// Access tokens are short-lived; the refresh token is exchanged with GoTrue

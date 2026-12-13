@@ -52,9 +52,9 @@ pub fn HomePage() -> Element {
                 .to_uppercase()
         })
         .filter(|s: &String| !s.is_empty())
-        .unwrap_or_else(|| "RP".to_string());
+        .unwrap_or_else(|| "PB".to_string());
     let app_name = if settings.app_name.trim().is_empty() {
-        "RechargePay".to_string()
+        "Pay2Back".to_string()
     } else {
         settings.app_name.clone()
     };
@@ -106,15 +106,15 @@ pub fn HomePage() -> Element {
                 }
                 div { class: "btn-row mt-4",
                     button {
-                        class: "btn on-dark sm",
+                        class: "btn on-dark",
                         onclick: move |_| app.nav(Screen::Wallet),
-                        Icon { name: "plus".to_string(), size: 16 }
+                        Icon { name: "plus".to_string(), size: 17 }
                         "Add money"
                     }
                     button {
-                        class: "btn on-dark ghost sm",
+                        class: "btn on-dark ghost",
                         onclick: move |_| app.reset(Screen::Orders),
-                        Icon { name: "receipt".to_string(), size: 16 }
+                        Icon { name: "receipt".to_string(), size: 17 }
                         "History"
                     }
                 }
@@ -130,7 +130,7 @@ pub fn HomePage() -> Element {
             if !banners.is_empty() {
                 div { class: "section-head",
                     h2 { "Offers for you" }
-                    span { class: "hint", "Updated by RechargePay" }
+                    span { class: "hint", "Updated by Pay2Back" }
                 }
                 div {
                     style: "display:flex;flex-direction:column;gap:10px;",

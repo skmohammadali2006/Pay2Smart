@@ -1,4 +1,4 @@
-# Supabase setup — from zero to a working RechargePay backend
+# Supabase setup — from zero to a working Pay2Back backend
 
 This guide assumes you have never created a Supabase project. It ends with:
 
@@ -18,9 +18,9 @@ Everything is done either in the **Supabase dashboard** or with the **Supabase C
 
 1. Open <https://supabase.com/dashboard> and sign in (GitHub is fine).
 2. Click **New project**.
-3. Choose your organisation. If you do not have one, create one with any name (for example `RechargePay`).
+3. Choose your organisation. If you do not have one, create one with any name (for example `Pay2Back`).
 4. Fill in:
-   - **Name:** `rechargepay` (or `rechargepay-prod`)
+   - **Name:** `pay2back` (or `pay2back-prod`)
    - **Database password:** click **Generate a password** and save it in your password manager. You will need it for `supabase link` and `db push`.
    - **Region:** `Mumbai (ap-south-1)` for Indian customers. This matters for latency and for keeping data in India.
    - **Plan:** Free to start. Upgrade to Pro before you handle real money (daily backups, no project pause).
@@ -120,7 +120,7 @@ Never run that against production after launch.
 
 ## 3B. Apply the migrations with the dashboard SQL editor (no CLI)
 
-**Fastest path:** open `supabase/apply_all.sql`, copy the whole file into **SQL Editor → New query**, and click **Run**. It applies the four migrations in order, then backfills profiles and wallets for any Auth user created before the trigger existed. It is safe to re-run.
+**Fastest path:** open `supabase/apply_all.sql`, copy the whole file into **SQL Editor → New query**, and click **Run**. It applies every migration in `supabase/migrations` in order, then backfills profiles and wallets for any Auth user created before the trigger existed. It is safe to re-run. Regenerate it with `node scripts/build-apply-all.mjs` after editing a migration.
 
 To run the files individually instead:
 
@@ -128,7 +128,7 @@ To run the files individually instead:
 2. Open the first file in this repository: `supabase/migrations/20261212000100_schema.sql`.
 3. Copy **all** of it, paste into the editor, click **Run** (or press `Ctrl/Cmd + Enter`).
 4. Wait for “Success. No rows returned”. Some statements return a notice; that is fine.
-5. Repeat with the other three files **in order**.
+5. Repeat with the other files **in order** (schema, functions, RLS, seed, then any later migrations such as the Pay2Back rebrand).
 6. If a statement errors, stop and fix it before continuing. Common causes are a typo introduced while copying, or running the files out of order.
 7. If an Auth user was created before the trigger existed, also run the backfill block at the end of `supabase/apply_all.sql` so that user gets a profile and wallet.
 
@@ -170,11 +170,11 @@ Open **Authentication → Providers → Email**.
 
 Open **Authentication → URL Configuration**.
 
-- **Site URL:** your admin website origin, e.g. `https://admin.rechargepay.in`. Until the admin is deployed use `http://localhost:5173`.
+- **Site URL:** your admin website origin, e.g. `https://admin.pay2back.in`. Until the admin is deployed use `http://localhost:5173`.
 - **Redirect URLs:** add every origin that may receive an email link:
   - `http://localhost:5173`
-  - `https://admin.rechargepay.in`
-  - your preview deployment domain (e.g. `https://rechargepay-admin-git-main.vercel.app`)
+  - `https://admin.pay2back.in`
+  - your preview deployment domain (e.g. `https://pay2back-admin-git-main.vercel.app`)
 
 Password reset emails use these URLs. If a reset link says “redirect URL not allowed”, the origin is missing here.
 
@@ -236,8 +236,8 @@ supabase secrets set \
   R2_ACCOUNT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
   R2_ACCESS_KEY_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
   R2_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
-  R2_BUCKET=rechargepay-media \
-  R2_PUBLIC_BASE_URL=https://media.rechargepay.in
+  R2_BUCKET=pay2back-media \
+  R2_PUBLIC_BASE_URL=https://media.pay2back.in
 ```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by the platform. Do not paste the service-role key anywhere else.
@@ -319,7 +319,7 @@ pnpm install
 pnpm admin:dev
 ```
 
-Open <http://localhost:5173>, sign in with the staff email/password. If you see “This account is not a RechargePay staff member”, the `staff` insert failed or `is_active` is false. Re-run the query in 6.2.
+Open <http://localhost:5173>, sign in with the staff email/password. If you see “This account is not a Pay2Back staff member”, the `staff` insert failed or `is_active` is false. Re-run the query in 6.2.
 
 ---
 
@@ -328,9 +328,9 @@ Open <http://localhost:5173>, sign in with the staff email/password. If you see 
 Edit the repository-root `.env`:
 
 ```bash
-RECHARGEPAY_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-RECHARGEPAY_SUPABASE_ANON_KEY=YOUR-ANON-KEY
-RECHARGEPAY_FUNCTIONS_URL=https://YOUR-PROJECT.supabase.co/functions/v1
+PAY2BACK_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+PAY2BACK_SUPABASE_ANON_KEY=YOUR-ANON-KEY
+PAY2BACK_FUNCTIONS_URL=https://YOUR-PROJECT.supabase.co/functions/v1
 ```
 
 Edit `apps/admin/.env.local`:

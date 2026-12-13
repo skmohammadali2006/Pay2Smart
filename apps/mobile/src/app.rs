@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use dioxus::document;
 use dioxus::prelude::*;
 
+use crate::android::{GlobalBackHandler, set_back_depth};
 use crate::api::{Api, ApiError, now_ms};
-use crate::android::{set_back_depth, GlobalBackHandler};
 use crate::models::*;
 use crate::screens;
 use crate::session;
@@ -294,7 +294,11 @@ impl App {
 
 async fn try_refresh(api: &Api, stored: &StoredSession) -> Result<AuthResult, ApiError> {
     if stored.refresh_token.is_empty() {
-        return Err(ApiError::new("No refresh token is available.", "SESSION_EXPIRED", 401));
+        return Err(ApiError::new(
+            "No refresh token is available.",
+            "SESSION_EXPIRED",
+            401,
+        ));
     }
     api.refresh(&stored.refresh_token).await
 }
@@ -411,7 +415,7 @@ pub fn Root() -> Element {
                             }
                         }
                     }
-                    div { class: "splash-title", "RechargePay" }
+                    div { class: "splash-title", "Pay2Back" }
                     div { class: "splash-sub", "Every bill. One wallet." }
                     div { class: "splash-bar", div { class: "splash-bar-fill" } }
                 }

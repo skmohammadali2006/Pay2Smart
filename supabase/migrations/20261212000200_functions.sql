@@ -1,4 +1,4 @@
--- RechargePay — business functions
+-- Pay2Back — business functions
 -- SECURITY DEFINER functions are the only way money moves. They are owned by
 -- postgres and are not callable by app users unless explicitly granted.
 
@@ -81,7 +81,7 @@ begin
     new.id,
     coalesce(new.email, ''),
     v_phone,
-    left(coalesce(nullif(v_name, ''), 'RechargePay user'), 60),
+    left(coalesce(nullif(v_name, ''), 'Pay2Back user'), 60),
     public.make_referral_code(new.id::text)
   )
   on conflict (id) do nothing;
@@ -105,7 +105,7 @@ begin
   end if;
 
   insert into public.notifications (user_id, title, body, action_type)
-  values (new.id, 'Welcome to RechargePay',
+  values (new.id, 'Welcome to Pay2Back',
           'Your wallet is ready. Add money with UPI and pay any recharge or bill in seconds.',
           'wallet');
 
@@ -677,7 +677,7 @@ begin
 
   insert into public.notifications (user_id, title, body, action_type, action_value)
   values (v_topup.user_id, 'Money added to wallet',
-          format('₹%s was credited to your RechargePay wallet.',
+          format('₹%s was credited to your Pay2Back wallet.',
                  to_char(v_topup.amount_paise / 100.0, 'FM999999990.00')),
           'wallet', null);
 
@@ -901,7 +901,8 @@ grant execute on function public.admin_metrics(integer) to authenticated;
 -- Public settings (never expose provider credentials)
 -- ---------------------------------------------------------------------------
 drop view if exists public.public_settings;
-create or replace view public.public_settings as
+create or replace view public.public_settings
+with (security_invoker = false) as
 select app_name, app_tagline, support_whatsapp, support_phone, support_email,
        upi_vpa, upi_name, upi_qr_url, upi_instructions, signup_enabled,
        provider_mode, min_topup_paise, max_topup_paise,

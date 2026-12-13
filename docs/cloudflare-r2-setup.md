@@ -1,6 +1,6 @@
-# Cloudflare R2 setup — image storage for RechargePay
+# Cloudflare R2 setup — image storage for Pay2Back
 
-RechargePay stores all customer and content images in **Cloudflare R2**:
+Pay2Back stores all customer and content images in **Cloudflare R2**:
 
 - top-up payment screenshots (customers),
 - support attachments (customers),
@@ -29,8 +29,8 @@ You need your **Account ID**. It is shown on the R2 overview page, and also in t
 ## 2. Create the bucket
 
 1. Click **Create bucket**.
-2. **Bucket name:** `rechargepay-media` (lowercase, no spaces). If the name is taken globally you can use `rechargepay-media-prod`; just remember to set `R2_BUCKET` to the same value.
-3. **Location:** choose **Automatic** or a nearby region (Asia-Pacific) if offered. RechargePay customers are in India; latency for image uploads is not critical.
+2. **Bucket name:** `pay2back-media` (lowercase, no spaces). If the name is taken globally you can use `pay2back-media-prod`; just remember to set `R2_BUCKET` to the same value.
+3. **Location:** choose **Automatic** or a nearby region (Asia-Pacific) if offered. Pay2Back customers are in India; latency for image uploads is not critical.
 4. **Default storage class:** Standard.
 5. Click **Create bucket**.
 
@@ -53,9 +53,9 @@ The `media` function creates these keys; you do not need to pre-create them.
 
 1. Open **R2 → Manage R2 API Tokens** (or **My Profile → API Tokens** in some dashboard versions).
 2. Click **Create API token**.
-3. **Token name:** `rechargepay-supabase`.
+3. **Token name:** `pay2back-supabase`.
 4. **Permissions:** **Object Read & Write**.
-5. **Specify bucket(s):** select `rechargepay-media` only. Do not grant access to all buckets.
+5. **Specify bucket(s):** select `pay2back-media` only. Do not grant access to all buckets.
 6. **TTL:** forever (or 1 year with a rotation reminder).
 7. **Client IP address filtering:** leave empty unless your Supabase functions have static egress IPs (they do not by default).
 8. Click **Create API token**.
@@ -80,23 +80,23 @@ Customers must be able to see their own screenshot URL and the app must show ban
 
 ### Option A — Custom domain (recommended for production)
 
-Use a domain you control, e.g. `media.rechargepay.in`.
+Use a domain you control, e.g. `media.pay2back.in`.
 
 1. Add your domain to Cloudflare (if it is not already) and make sure its nameservers point to Cloudflare.
-2. Open **R2 → rechargepay-media → Settings → Public access → Custom Domains**.
-3. Click **Connect domain**, enter `media.rechargepay.in`, and continue.
+2. Open **R2 → pay2back-media → Settings → Public access → Custom Domains**.
+3. Click **Connect domain**, enter `media.pay2back.in`, and continue.
 4. Cloudflare creates the DNS record automatically. Wait for the status **Active** (usually under a minute).
-5. Test: open `https://media.rechargepay.in/` — a 404/`Not Found` from R2 is expected until a file exists. A DNS or TLS error means the domain is not connected yet.
+5. Test: open `https://media.pay2back.in/` — a 404/`Not Found` from R2 is expected until a file exists. A DNS or TLS error means the domain is not connected yet.
 
 Set:
 
 ```bash
-R2_PUBLIC_BASE_URL=https://media.rechargepay.in
+R2_PUBLIC_BASE_URL=https://media.pay2back.in
 ```
 
 ### Option B — r2.dev development URL (testing only)
 
-1. Open **R2 → rechargepay-media → Settings → Public access → R2.dev subdomain**.
+1. Open **R2 → pay2back-media → Settings → Public access → R2.dev subdomain**.
 2. Click **Allow Access**.
 3. Copy the URL, e.g. `https://pub-1a2b3c4d5e6f.r2.dev`.
 
@@ -116,7 +116,7 @@ Cloudflare rate-limits `r2.dev` and explicitly does not recommend it for product
 
 Browser uploads (the admin website) and WebView uploads (the Android app) send an `Origin` header. R2 must answer the preflight and allow `PUT` with `Content-Type`.
 
-1. Open **R2 → rechargepay-media → Settings → CORS Policy**.
+1. Open **R2 → pay2back-media → Settings → CORS Policy**.
 2. Click **Edit CORS policy** and paste:
 
 ```json
@@ -137,7 +137,7 @@ Why `"*"`? The Android WebView origin is not stable across devices and Dioxus ve
 
 ```json
 "AllowedOrigins": [
-  "https://admin.rechargepay.in",
+  "https://admin.pay2back.in",
   "http://localhost:5173",
   "https://localhost"
 ]
@@ -158,8 +158,8 @@ You need five values:
 | `R2_ACCOUNT_ID` | `9f1c2d3e4b5a6f7g8h9i0j` |
 | `R2_ACCESS_KEY_ID` | `a1b2c3d4e5f6...` |
 | `R2_SECRET_ACCESS_KEY` | `XyZ...` (long) |
-| `R2_BUCKET` | `rechargepay-media` |
-| `R2_PUBLIC_BASE_URL` | `https://media.rechargepay.in` |
+| `R2_BUCKET` | `pay2back-media` |
+| `R2_PUBLIC_BASE_URL` | `https://media.pay2back.in` |
 
 With the Supabase CLI, from the repository root:
 
@@ -168,8 +168,8 @@ supabase secrets set \
   R2_ACCOUNT_ID=... \
   R2_ACCESS_KEY_ID=... \
   R2_SECRET_ACCESS_KEY=... \
-  R2_BUCKET=rechargepay-media \
-  R2_PUBLIC_BASE_URL=https://media.rechargepay.in
+  R2_BUCKET=pay2back-media \
+  R2_PUBLIC_BASE_URL=https://media.pay2back.in
 ```
 
 Or set them one by one in **Supabase Dashboard → Edge Functions → Secrets**.
@@ -200,7 +200,7 @@ What happened:
 3. The browser PUT the file to R2.
 4. The admin saved `public_url` into `app_settings.upi_qr_url`.
 
-Check the object in **R2 → rechargepay-media → qr/**. Open the public URL in a new tab — it should display the image.
+Check the object in **R2 → pay2back-media → qr/**. Open the public URL in a new tab — it should display the image.
 
 ### From the customer app
 
@@ -244,7 +244,7 @@ Accepted types: `image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/hei
 
 ## 9. Rotating keys and deleting images
 
-**Rotate the token:** Cloudflare → R2 → Manage R2 API Tokens → delete `rechargepay-supabase`, create a new one, update `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` in Supabase secrets. Old images keep working because public URLs do not contain credentials.
+**Rotate the token:** Cloudflare → R2 → Manage R2 API Tokens → delete `pay2back-supabase`, create a new one, update `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` in Supabase secrets. Old images keep working because public URLs do not contain credentials.
 
 **Delete an image:** delete the object in the R2 dashboard. The Postgres row keeps a URL that now 404s; set `screenshot_url` to `null` if needed. Do not delete payment proofs while a top-up is under review.
 

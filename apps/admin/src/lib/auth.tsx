@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!data) {
-      setError("This account is not a RechargePay staff member. Ask an admin to add you.");
+      setError("This account is not a Pay2Back staff member. Ask an admin to add you.");
       setStaff(null);
       return;
     }

@@ -1,4 +1,4 @@
--- RechargePay — Row Level Security
+-- Pay2Back — Row Level Security
 -- Customers and staff both authenticate with Supabase Auth (email + password).
 -- A customer's profile id equals auth.uid(). Staff are matched in public.staff.
 -- Service-role calls (edge functions) bypass RLS by design.

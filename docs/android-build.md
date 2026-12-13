@@ -116,16 +116,16 @@ The generated Gradle project may expect all four targets; if a build complains t
 The Rust build script reads the **repository-root** `.env` at compile time:
 
 ```bash
-cd /path/to/rechargepay
+cd /path/to/pay2back
 cp .env.example .env
 ```
 
 Fill in:
 
 ```bash
-RECHARGEPAY_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-RECHARGEPAY_SUPABASE_ANON_KEY=YOUR-ANON-KEY
-RECHARGEPAY_FUNCTIONS_URL=https://YOUR-PROJECT.supabase.co/functions/v1
+PAY2BACK_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+PAY2BACK_SUPABASE_ANON_KEY=YOUR-ANON-KEY
+PAY2BACK_FUNCTIONS_URL=https://YOUR-PROJECT.supabase.co/functions/v1
 ```
 
 These values are baked into the binary. **Rebuild after changing them.** Only use the anon key; the service-role key must never be in the app.
@@ -133,10 +133,10 @@ These values are baked into the binary. **Rebuild after changing them.** Only us
 Other app settings live in:
 
 - `apps/mobile/Cargo.toml` — version (`1.0.0`), release profile (size/LTO/strip).
-- `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.rechargepay.app`, icon, min SDK 24, target SDK 35, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
+- `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2back.app`, icon, min SDK 24, target SDK 35, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
 - `apps/mobile/assets/icon.png` — 512×512 app icon.
 
-If you change the package id (`in.rechargepay.app`) do it **before** the first Play Store upload; it cannot be changed later.
+If you change the package id (`in.pay2back.app`) do it **before** the first Play Store upload; it cannot be changed later.
 
 ---
 
@@ -193,8 +193,8 @@ find target/dx -name "*.apk" -print
 Typical paths:
 
 ```
-target/dx/rechargepay/debug/android/app/build/outputs/apk/debug/app-debug.apk
-target/dx/rechargepay/release/android/app/build/outputs/apk/release/app-release.apk
+target/dx/pay2back/debug/android/app/build/outputs/apk/debug/app-debug.apk
+target/dx/pay2back/release/android/app/build/outputs/apk/release/app-release.apk
 ```
 
 Install it:
@@ -221,7 +221,7 @@ dx build --platform android --release
 Then, if the CLI only generated the Gradle project, finish with Gradle:
 
 ```bash
-cd target/dx/rechargepay/release/android
+cd target/dx/pay2back/release/android
 ./gradlew assembleRelease
 ```
 
@@ -257,15 +257,15 @@ Android refuses to install an unsigned release APK. Create a keystore **once** a
 ```bash
 mkdir -p ~/keys
 keytool -genkeypair -v \
-  -keystore ~/keys/rechargepay-release.jks \
-  -alias rechargepay \
+  -keystore ~/keys/pay2back-release.jks \
+  -alias pay2back \
   -keyalg RSA -keysize 4096 -validity 10000 \
   -storepass 'CHANGE_ME_STORE_PASSWORD' \
   -keypass 'CHANGE_ME_KEY_PASSWORD' \
-  -dname "CN=RechargePay, OU=Mobile, O=RechargePay, L=Mumbai, ST=Maharashtra, C=IN"
+  -dname "CN=Pay2Back, OU=Mobile, O=Pay2Back, L=Mumbai, ST=Maharashtra, C=IN"
 ```
 
-Back up `rechargepay-release.jks` and both passwords somewhere offline. Add `*.jks` and `*.keystore` to `.gitignore` (already ignored by the pattern below if you keep them outside the repo).
+Back up `pay2back-release.jks` and both passwords somewhere offline. Add `*.jks` and `*.keystore` to `.gitignore` (already ignored by the pattern below if you keep them outside the repo).
 
 ### 7.2 Sign the APK with `apksigner` (simplest, host-independent)
 
@@ -279,19 +279,19 @@ APK=$(find target/dx -path "*release*" -name "*-unsigned.apk" | head -n 1)
 echo "$APK"
 
 # 2. align
-"$BT/zipalign" -p -f 4 "$APK" /tmp/rechargepay-aligned.apk
+"$BT/zipalign" -p -f 4 "$APK" /tmp/pay2back-aligned.apk
 
 # 3. sign (v1 + v2 + v3)
 "$BT/apksigner" sign \
-  --ks ~/keys/rechargepay-release.jks \
-  --ks-key-alias rechargepay \
+  --ks ~/keys/pay2back-release.jks \
+  --ks-key-alias pay2back \
   --ks-pass pass:'CHANGE_ME_STORE_PASSWORD' \
   --key-pass pass:'CHANGE_ME_KEY_PASSWORD' \
-  --out /tmp/rechargepay-release-signed.apk \
-  /tmp/rechargepay-aligned.apk
+  --out /tmp/pay2back-release-signed.apk \
+  /tmp/pay2back-aligned.apk
 
 # 4. verify
-"$BT/apksigner" verify --print-certs /tmp/rechargepay-release-signed.apk
+"$BT/apksigner" verify --print-certs /tmp/pay2back-release-signed.apk
 ```
 
 If the build produced an already-signed APK (some Dioxus versions sign with the debug key), sign the aligned copy anyway; `apksigner` replaces the signature.
@@ -304,10 +304,10 @@ The Android project is generated under `target/dx/...` and can be overwritten. I
 2. Add to `~/.gradle/gradle.properties`:
 
 ```properties
-RECHARGEPAY_STORE_FILE=/home/you/keys/rechargepay-release.jks
-RECHARGEPAY_STORE_PASSWORD=CHANGE_ME_STORE_PASSWORD
-RECHARGEPAY_KEY_ALIAS=rechargepay
-RECHARGEPAY_KEY_PASSWORD=CHANGE_ME_KEY_PASSWORD
+PAY2BACK_STORE_FILE=/home/you/keys/pay2back-release.jks
+PAY2BACK_STORE_PASSWORD=CHANGE_ME_STORE_PASSWORD
+PAY2BACK_KEY_ALIAS=pay2back
+PAY2BACK_KEY_PASSWORD=CHANGE_ME_KEY_PASSWORD
 ```
 
 3. In `app/build.gradle.kts`:
@@ -316,10 +316,10 @@ RECHARGEPAY_KEY_PASSWORD=CHANGE_ME_KEY_PASSWORD
 android {
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("RECHARGEPAY_STORE_FILE") ?: properties["RECHARGEPAY_STORE_FILE"] as String)
-            storePassword = System.getenv("RECHARGEPAY_STORE_PASSWORD") ?: properties["RECHARGEPAY_STORE_PASSWORD"] as String
-            keyAlias = System.getenv("RECHARGEPAY_KEY_ALIAS") ?: properties["RECHARGEPAY_KEY_ALIAS"] as String
-            keyPassword = System.getenv("RECHARGEPAY_KEY_PASSWORD") ?: properties["RECHARGEPAY_KEY_PASSWORD"] as String
+            storeFile = file(System.getenv("PAY2BACK_STORE_FILE") ?: properties["PAY2BACK_STORE_FILE"] as String)
+            storePassword = System.getenv("PAY2BACK_STORE_PASSWORD") ?: properties["PAY2BACK_STORE_PASSWORD"] as String
+            keyAlias = System.getenv("PAY2BACK_KEY_ALIAS") ?: properties["PAY2BACK_KEY_ALIAS"] as String
+            keyPassword = System.getenv("PAY2BACK_KEY_PASSWORD") ?: properties["PAY2BACK_KEY_PASSWORD"] as String
         }
     }
     buildTypes {
@@ -337,7 +337,7 @@ Prefer environment variables in CI so passwords are not written to disk.
 Play Store prefers an Android App Bundle:
 
 ```bash
-cd target/dx/rechargepay/release/android
+cd target/dx/pay2back/release/android
 ./gradlew bundleRelease
 ```
 
@@ -346,7 +346,7 @@ Output: `app/build/outputs/bundle/release/app-release.aab`. Upload that, not the
 `versionCode` must increase for every upload. The generated Gradle file derives it from the app version; verify it before uploading:
 
 ```bash
-grep -r "versionCode\|versionName" target/dx/rechargepay/release/android/app/build.gradle.kts
+grep -r "versionCode\|versionName" target/dx/pay2back/release/android/app/build.gradle.kts
 ```
 
 If it is fixed, edit it (or the Dioxus bundle config) before building the AAB.
@@ -356,11 +356,11 @@ If it is fixed, edit it (or the Dioxus bundle config) before building the AAB.
 ## 8. Install and test on a phone
 
 ```bash
-adb install -r /tmp/rechargepay-release-signed.apk
-adb shell am start -n in.rechargepay.app/.MainActivity
+adb install -r /tmp/pay2back-release-signed.apk
+adb shell am start -n in.pay2back.app/.MainActivity
 ```
 
-The activity name may differ in the generated project; `adb shell monkey -p in.rechargepay.app 1` launches it without knowing the activity.
+The activity name may differ in the generated project; `adb shell monkey -p in.pay2back.app 1` launches it without knowing the activity.
 
 ### Smoke test on a real device
 
@@ -378,10 +378,10 @@ The activity name may differ in the generated project; `adb shell monkey -p in.r
 ### Network checks
 
 ```bash
-adb logcat | grep -i "rechargepay\|rust\|dioxus"
+adb logcat | grep -i "pay2back\|rust\|dioxus"
 ```
 
-If every request fails, confirm the phone has internet and the build’s `.env` URL is the real project. A `401` on Auth means the anon key is wrong; a `404` on functions means `RECHARGEPAY_FUNCTIONS_URL` is wrong.
+If every request fails, confirm the phone has internet and the build’s `.env` URL is the real project. A `401` on Auth means the anon key is wrong; a `404` on functions means `PAY2BACK_FUNCTIONS_URL` is wrong.
 
 ---
 
@@ -407,7 +407,7 @@ If every request fails, confirm the phone has internet and the build’s `.env` 
 | `dx` says “no android device found” | USB debugging off | `adb devices`, accept the RSA prompt on the phone |
 | App installs but shows a blank screen | wrong bundle id or a panic | `adb logcat`; run a debug build and check the Rust panic |
 | “App not installed” on release APK | unsigned or signed with a different key | Sign with the release keystore; uninstall the old copy if the key changed |
-| Login works in browser but not on phone | `.env` baked at build time is wrong | Fix `.env`, `cargo clean -p rechargepay` (or `dx clean`), rebuild |
+| Login works in browser but not on phone | `.env` baked at build time is wrong | Fix `.env`, `cargo clean -p pay2back` (or `dx clean`), rebuild |
 | Uploads fail only on the phone | R2 CORS blocks the WebView origin | Use `"AllowedOrigins": ["*"]` in the R2 CORS policy |
 | Play Console rejects the AAB | `versionCode` not incremented or target SDK too low | Increment versionCode; target SDK 35 is configured |
 | Huge APK | debug build | Use `--release`; LTO and strip are already enabled |
@@ -453,15 +453,15 @@ jobs:
         run: cargo install dioxus-cli --version 0.7.4 --locked
       - name: Env
         run: |
-          echo "RECHARGEPAY_SUPABASE_URL=${{ secrets.RECHARGEPAY_SUPABASE_URL }}" >> .env
-          echo "RECHARGEPAY_SUPABASE_ANON_KEY=${{ secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}" >> .env
-          echo "RECHARGEPAY_FUNCTIONS_URL=${{ secrets.RECHARGEPAY_FUNCTIONS_URL }}" >> .env
+          echo "PAY2BACK_SUPABASE_URL=${{ secrets.PAY2BACK_SUPABASE_URL }}" >> .env
+          echo "PAY2BACK_SUPABASE_ANON_KEY=${{ secrets.PAY2BACK_SUPABASE_ANON_KEY }}" >> .env
+          echo "PAY2BACK_FUNCTIONS_URL=${{ secrets.PAY2BACK_FUNCTIONS_URL }}" >> .env
       - name: Build
         working-directory: apps/mobile
         run: dx bundle --platform android --release
       - uses: actions/upload-artifact@v4
         with:
-          name: rechargepay-apk
+          name: pay2back-apk
           path: apps/mobile/target/dx/**/*.apk
 ```
 

@@ -126,7 +126,7 @@ pub struct PublicSettings {
 impl Default for PublicSettings {
     fn default() -> Self {
         Self {
-            app_name: "RechargePay".to_string(),
+            app_name: "Pay2Back".to_string(),
             app_tagline: "Every bill. One wallet.".to_string(),
             support_whatsapp: String::new(),
             support_phone: String::new(),
@@ -155,7 +155,7 @@ impl Default for PublicSettings {
 impl PublicSettings {
     pub fn display_name(&self) -> String {
         if self.app_name.trim().is_empty() {
-            "RechargePay".to_string()
+            "Pay2Back".to_string()
         } else {
             self.app_name.clone()
         }
@@ -176,7 +176,7 @@ impl PublicSettings {
         format!(
             "https://wa.me/{}?text={}",
             number,
-            urlencode("Hi RechargePay support, I need help with my account.")
+            urlencode("Hi Pay2Back support, I need help with my account.")
         )
     }
 }
