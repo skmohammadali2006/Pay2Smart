@@ -1,0 +1,19 @@
+{
+  "scanned": "2026-12-14",
+  "findings": {
+    "fonts": "New static landing page; General Sans with system sans fallback, Geist Mono for compact reference marks.",
+    "palette": "New Coral theme tokens in tokens.css; no supplied root design system for the landing page.",
+    "motion": "CSS-only micro transitions; no animation dependency.",
+    "spacing": "New 4px-based spacing scale in tokens.css.",
+    "framework": "Static HTML and CSS in apps/landing; existing app/admin remains React 19 and Vite."
+  },
+  "preserve": [
+    "Pay2Back product name and logo mark already present in the app source.",
+    "Product capabilities described in the RechargePay repository."
+  ],
+  "introduce": [
+    "Coral theme tokens and a warm paper/letterpress treatment.",
+    "A public static landing page at the repository root path apps/landing.",
+    "A built app-interface preview using only documented categories and no invented financial data."
+  ]
+}
