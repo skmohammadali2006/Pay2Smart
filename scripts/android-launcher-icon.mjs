@@ -65,14 +65,28 @@ for (const project of projects) {
   cpSync(sourceRes, res, { recursive: true, force: true });
   console.log(`Applied Pay2Smart launcher resources to ${project}`);
 
-  const result = spawnSync("sh", ["gradlew", task, "--console=plain"], {
-    cwd: project,
-    stdio: "inherit",
-    env: process.env,
-  });
+  // `dx build` just resolved every dependency, so an offline run reuses its
+  // Gradle cache and avoids Maven Central rate limits on shared CI runners.
+  let result = spawnSync(
+    "sh",
+    ["gradlew", task, "--offline", "--console=plain"],
+    {
+      cwd: project,
+      stdio: "inherit",
+      env: process.env,
+    },
+  );
   if (result.status !== 0) {
-    console.error(`Gradle ${task} failed for ${project}`);
-    process.exit(result.status ?? 1);
+    console.log("Offline Gradle build failed; retrying with network access.");
+    const online = spawnSync("sh", ["gradlew", task, "--console=plain"], {
+      cwd: project,
+      stdio: "inherit",
+      env: process.env,
+    });
+    if (online.status !== 0) {
+      console.error(`Gradle ${task} failed for ${project}`);
+      process.exit(online.status ?? 1);
+    }
   }
   console.log(`Rebuilt APK with the Pay2Smart launcher icon (${task}).`);
 }
