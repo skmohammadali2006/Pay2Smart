@@ -40,7 +40,6 @@ pub fn OrdersPage() -> Element {
         div { class: "topbar",
             div { class: "grow",
                 h1 { "Orders" }
-                p { "Every recharge and bill payment" }
             }
             button {
                 class: "icon-btn",

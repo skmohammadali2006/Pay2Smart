@@ -30,13 +30,14 @@ pub fn ConfirmPage(draft: Draft) -> Element {
         .unwrap_or(0);
     let fallback_cashback =
         (draft.amount_paise * app.settings.read().cashback_percent_bps) / 10_000;
+    let payable = (draft.amount_paise - discount).max(0);
     let cashback = if applied.is_some() {
-        discount
+        fallback_cashback
     } else {
         fallback_cashback
     };
     let balance = app.wallet();
-    let short = balance < draft.amount_paise;
+    let short = balance < payable;
 
     let draft_cat = draft.category_id.clone();
     let draft_operator = draft.operator_code.clone();
@@ -92,7 +93,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
                 }
                 div { class: "summary-row total",
                     span { class: "k", "Payable from wallet" }
-                    span { class: "v", "{inr(draft.amount_paise)}" }
+                    span { class: "v", "{inr(payable)}" }
                 }
             }
 
@@ -137,8 +138,12 @@ pub fn ConfirmPage(draft: Draft) -> Element {
                         }
                     }
                     div { class: "summary-row mt-2",
-                        span { class: "k", "Cashback after success" }
-                        span { class: "v", "{inr(discount)}" }
+                        span { class: "k", "Coupon discount" }
+                        span { class: "v", "−{inr(discount)}" }
+                    }
+                    div { class: "summary-row",
+                        span { class: "k", "Final payable" }
+                        span { class: "v", "{inr(payable)}" }
                     }
                 }
             } else {
@@ -332,9 +337,9 @@ pub fn ConfirmPage(draft: Draft) -> Element {
                         });
                     },
                     if busy() {
-                        "Paying…"
+                        "Processing payment…"
                     } else {
-                        "Pay {inr(draft.amount_paise)} from wallet"
+                        "Pay {inr(payable)} from wallet"
                     }
                 }
 

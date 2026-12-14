@@ -100,7 +100,6 @@ pub fn WalletPage() -> Element {
         div { class: "topbar",
             div { class: "grow",
                 h1 { "Wallet" }
-                p { "Add money with UPI · verified by our team" }
             }
             button {
                 class: "icon-btn",

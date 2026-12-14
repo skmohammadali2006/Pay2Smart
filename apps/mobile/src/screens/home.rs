@@ -42,19 +42,7 @@ pub fn HomePage() -> Element {
         .map(|u| u.first_name())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| "there".to_string());
-    let initials: String = user
-        .as_ref()
-        .map(|u| {
-            u.full_name
-                .split_whitespace()
-                .take(2)
-                .filter_map(|part| part.chars().next())
-                .collect::<String>()
-                .to_uppercase()
-        })
-        .filter(|s: &String| !s.is_empty())
-        .unwrap_or_else(|| "PB".to_string());
-    let app_name = settings.display_name();
+
     let maintenance_message = if settings.maintenance_message.trim().is_empty() {
         "Payments are paused for maintenance. You can still browse services.".to_string()
     } else {
@@ -67,22 +55,15 @@ pub fn HomePage() -> Element {
             BrandMark {}
             div { class: "grow",
                 h1 { "Hi, {first_name}" }
-                p { "{app_name} · {settings.display_tagline()}" }
             }
             button {
                 class: "icon-btn",
                 onclick: move |_| app.nav(Screen::Notifications),
-                style: "position: relative;",
-                Icon { name: "bell".to_string(), size: 19 }
+                style: "position: relative;width:38px;height:38px;border-radius:12px;",
+                Icon { name: "bell".to_string(), size: 18 }
                 if unread > 0 {
                     span { class: "notif-dot" }
                 }
-            }
-            button {
-                class: "avatar",
-                style: "width:40px;height:40px;border-radius:13px;font-size:13px;",
-                onclick: move |_| app.reset(Screen::Profile),
-                "{initials}"
             }
         }
 

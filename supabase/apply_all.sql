@@ -802,6 +802,7 @@ declare
   v_bps integer := 0;
   v_balance bigint;
   v_coupon text := nullif(upper(btrim(coalesce(p_coupon, ''))), '');
+  v_payable_amount bigint := p_amount;
 begin
   if p_idempotency is null or length(p_idempotency) < 8 then
     raise exception 'IDEMPOTENCY_REQUIRED';
@@ -866,6 +867,9 @@ begin
     v_discount := (p_amount * v_settings.cashback_percent_bps) / 10000;
   end if;
 
+  -- A real coupon reduces the wallet debit and the provider charge. Store the
+  -- original amount, coupon discount and payable amount in the order metadata.
+  v_payable_amount := greatest(p_amount - v_discount, 0);
   v_commission := (p_amount * v_bps) / 10000;
 
   insert into public.orders (
@@ -880,14 +884,17 @@ begin
       'category_name', v_category.name,
       'operator_name', coalesce(v_operator.name, ''),
       'biller_name', coalesce(v_biller.name, ''),
-      'plan_label', coalesce(v_plan.description, '')
+      'plan_label', coalesce(v_plan.description, ''),
+      'original_amount_paise', p_amount,
+      'coupon_discount_paise', v_discount,
+      'payable_amount_paise', v_payable_amount
     )
   ) returning * into v_order;
 
   -- Debit now, inside the same transaction as the order row. If the wallet is
   -- short, the whole function raises and nothing is written.
   v_balance := public.wallet_apply(
-    p_user, -p_amount, 'recharge', 'order', v_order.id::text,
+    p_user, -v_payable_amount, 'recharge', 'order', v_order.id::text,
     format('%s · %s', v_category.name, v_order.account_ref)
   );
 
@@ -948,7 +955,12 @@ begin
            completed_at = now()
      where id = p_order;
     v_balance := public.wallet_apply(
-      v_order.user_id, v_order.amount_paise, 'refund', 'order', p_order::text,
+      v_order.user_id,
+      coalesce(
+        nullif((v_order.meta->>'payable_amount_paise')::bigint, 0),
+        v_order.amount_paise
+      ),
+      'refund', 'order', p_order::text,
       'Refund for failed order ' || v_order.order_no
     );
   end if;
@@ -2004,32 +2016,40 @@ where not exists (select 1 from public.banners);
 -- Legal / informational pages (editable from the admin website)
 -- ---------------------------------------------------------------------------
 insert into public.content_pages (slug, title, body) values
-  ('privacy', 'Privacy Policy', 'Pay2Back respects your privacy. We collect only the information needed to create your account and process recharges and bill payments: your name, email address, optional phone number, wallet activity and the bill details you enter.
+  ('privacy', 'Privacy Policy', 'Pay2Back respects your privacy. We collect only the information needed to create your account, verify your identity and process recharges, bill payments and wallet top-ups. This may include your name, email address, mobile number, wallet and transaction activity, UTR reference, payment proof and the account details you enter for a biller.
 
-We never store your card PIN, UPI PIN, net-banking password or biller passwords. Payment proof screenshots you upload are used only to verify wallet top-ups and are stored on Cloudflare R2.
+We never store your card PIN, UPI PIN, net-banking password, TPIN or biller passwords. TPIN is stored only as a securely generated password hash. Payment proof screenshots submitted for wallet verification are used only for manual review and are retained only for as long as needed for security, fraud prevention and accounting records.
 
-We share the minimum required details with billers and payment partners to complete a transaction. We do not sell personal data. You can request a copy or deletion of your data by writing to support.
+To complete a transaction, we share the minimum necessary recharge or bill details with authorised operators, billers and service partners. We do not sell personal information or use it for unrelated advertising. We may disclose information if required by law or to investigate fraud, misuse or security threats.
 
-Cookies and local storage are used to keep you signed in and to remember your preferences. Contact us for any privacy request.'),
-  ('terms', 'Terms & Conditions', 'By creating a Pay2Back account you agree to use the service lawfully and to provide accurate recharge and bill details.
+Your session may use secure local storage and server-side security controls. Account data is protected using access controls, encryption in transit and role-based operational access. You may request access, correction or deletion of eligible information by contacting support. We may retain records required for tax, fraud, dispute or legal compliance.
 
-Wallet balance is a prepaid balance for buying services inside Pay2Back. It is not a bank deposit and does not earn interest. Top-ups are verified manually; false payment proof may lead to suspension.
+For privacy questions or a data request, use WhatsApp or open a support ticket from the Support tab. We will verify ownership of the account before acting on sensitive requests.'),
+  ('terms', 'Terms & Conditions', 'By creating an account or using Pay2Back, you confirm that you are at least 18 years old, will provide accurate information and will use the app only for lawful transactions.
 
-Recharges and bill payments are fulfilled through partner networks. If a transaction fails, the amount is refunded to your wallet. Cashback and coupon benefits are credited after a successful transaction.
+Wallet balance is a prepaid convenience balance used to purchase services inside Pay2Back. It is not a bank account or deposit, does not earn interest and cannot be transferred to another person. A manually submitted top-up is credited only after valid UTR and payment proof verification.
 
-We may pause a service for maintenance or decline a transaction that looks fraudulent. Accounts found abusing offers or chargebacks may be blocked. These terms are governed by Indian law.'),
-  ('about', 'About Pay2Back', 'Pay2Back is an India-first recharge and bill payment app. One wallet pays your mobile, DTH, FASTag, electricity, water, gas, broadband, credit card, loan, insurance, metro, municipal and other bills.
+You are responsible for checking the operator, biller, account number, amount and plan before confirming payment. Pay2Back is not responsible for loss caused by an incorrect account or bill number entered by you. If a biller accepts an incorrect payment, cancellation or reversal may not be possible.
 
-We focus on three things: a clean experience, honest pricing and fast refunds. Payments are protected by a 4-digit TPIN and every transaction has a receipt in the app.
+Recharges and bill payments are fulfilled through telecom operators and bill-payment partners. Status, timing and reversals depend on those networks. Failed transactions are generally refunded to the wallet; pending payments remain pending until the partner provides a final status. Coupons, cashback and offers have separate validity, eligibility and usage limits.
 
-Pay2Back is built with a Rust mobile app, a Supabase backend and a separate operations console for our support team.'),
-  ('refunds', 'Refund Policy', 'If a recharge or bill payment fails at the biller, the full amount is credited back to your Pay2Back wallet automatically, usually within minutes.
+Fraud, misuse of coupons, fake payment proof, repeated chargebacks or attempts to bypass limits may result in transaction review, offer cancellation or account suspension. Pay2Back may change, pause or discontinue a service for maintenance, compliance or operational reasons. These terms are governed by the laws of India and disputes may be handled by the competent courts in India.'),
+  ('about', 'About Pay2Back', 'Pay2Back is an India-first recharge and bill payment platform designed to keep everyday services in one simple wallet. Use it for mobile recharge, DTH, electricity, water, gas, FASTag, broadband, credit card, loan, insurance, municipal and other supported bills.
 
-If the biller confirms success but you believe the service was not delivered, raise a support ticket with the order number within 7 days. We coordinate with the biller and update you in the ticket.
+Our goal is a clear, consistent experience: choose a service, verify the account, confirm the amount and authorise the wallet debit with a private 4-digit TPIN. Every completed, failed or refunded action has a reference you can find under Orders.
 
-Wallet top-ups are verified manually. If a top-up is rejected because the UTR or screenshot could not be verified, no money is deducted from your wallet. Contact support with the UPI reference for a review.
+Pay2Back combines secure wallet controls, transaction receipts, operator and biller catalogue management, coupon offers, customer support tickets and an operations console for approvals and dispute handling. Service availability and fulfilment depend on our authorised provider partners.
 
-Cashback already credited may be reversed if an order is refunded.'),
+If you need help, open Support to start a tracked ticket or continue the conversation on WhatsApp. Never share your TPIN, OTP or banking password with anyone claiming to be from Pay2Back.'),
+  ('refunds', 'Refund Policy', 'For recharges and bill payments, if the service is rejected or a technical failure occurs, the final wallet amount debited for that order is automatically refunded to your Pay2Back wallet. If a coupon was used, the original recharge value may remain unchanged while only the discounted amount paid from the wallet is restored.
+
+A failed or delayed order may remain pending until the operator or biller sends a final status. We do not mark it failed by guess. Once confirmed failed, the refund is recorded in Wallet history and a notification is sent.
+
+If you believe a successful order was not delivered, raise a support ticket with the order number and account reference within 7 days. We will check the provider status and may require additional proof before requesting an operator reversal.
+
+Wallet top-ups are credited only after an admin verifies the UTR and screenshot. A rejected top-up does not deduct or credit wallet balance. For a review, submit the UTR and screenshot again or use the original top-up reference in a support ticket.
+
+Cashback or coupon benefits are not issued for a failed transaction unless the app explicitly states otherwise. Cashback already earned on a completed order may be reversed if that order is later cancelled or refunded, subject to the offer terms.'),
   ('contact', 'Contact Us', 'Customer support is available from the Support tab in the app.
 
 WhatsApp: use the green WhatsApp button for the fastest reply.
@@ -2037,15 +2057,38 @@ Email: care@pay2back.example
 Phone: +91 99999 99999
 
 Support hours: Monday to Saturday, 9:00 AM to 9:00 PM IST. Payment issues are prioritised.'),
-  ('faq', 'Frequently Asked Questions', 'How long does a recharge take? Most mobile recharges complete in seconds. Bills can take a few minutes.
+  ('faq', 'Frequently Asked Questions', 'How do I make a recharge or bill payment?
+Choose a service, enter or fetch the account details, select an operator or plan, review the amount, enter your 4-digit TPIN and confirm. The final wallet debit is shown before you pay.
 
-What if a payment fails? The money returns to your wallet automatically.
+How do I add money to the wallet?
+Open Wallet, enter the amount and complete the UPI payment using the shown UPI ID or QR. Return to Wallet, submit the 12-digit UTR and a clear payment screenshot. The top-up is credited after verification.
 
-How do I add money? Open Wallet, enter an amount, pay the shown UPI ID or scan the QR, then submit the UTR and a screenshot. Our team verifies it.
+Why is my top-up pending?
+Manual verification may take a few minutes during support hours. Keep the UTR and screenshot ready. You will receive an app notification when it is approved or rejected.
 
-I forgot my TPIN. Open Profile, Payment TPIN and set a new one. Staff will never ask for your TPIN.
+What happens if a recharge or bill payment fails?
+The final wallet amount debited for that order is refunded to your wallet. If the status remains pending, we wait for the operator or biller to confirm a success or failure. Open Orders for the status and receipt.
 
-Why is my top-up pending? Manual verification usually takes a few minutes during support hours. You will get a notification when it is approved.')
+How do coupons work?
+Enter a valid coupon on the Confirm Payment screen and tap Apply. Eligible flat or percentage discounts immediately update the original amount and final payable amount. Coupons remain subject to validity, minimum order, category, usage and per-user limits.
+
+How do I use or change my TPIN?
+Set or change your TPIN in Profile → Payment TPIN. It is required for every wallet debit. Never share the TPIN, OTP or password with another person or support agent.
+
+Can I cancel a successful payment?
+Successful recharges are generally not cancellable. If the wrong number or bill account was used, raise a support ticket immediately with the order number. Cancellation or reversal depends on the operator and may be impossible after fulfilment.
+
+Why is a payment not visible in Orders?
+Pull to refresh or reopen Orders. Transactions appear after the Confirm screen creates them. Pending top-ups are shown in Wallet history, while wallet debits and refunds appear in the ledger.
+
+How do I contact support?
+Open the Support tab to use WhatsApp or create a tracked ticket. Include the order number, account reference and payment time. Do not send your TPIN or banking password.
+
+How is my information protected?
+We use account authentication, server-side access controls and encrypted transport. We collect only information needed to operate the service and do not store UPI PIN, card PIN or TPIN plaintext.
+
+How do I request deletion or correction of my data?
+Open a support ticket and state your request. We verify account ownership and may retain limited transaction records required for fraud prevention, accounting or law.')
 on conflict (slug) do update set title = excluded.title, body = excluded.body;
 
 update public.app_settings set

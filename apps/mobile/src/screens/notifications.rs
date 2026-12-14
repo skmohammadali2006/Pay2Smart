@@ -36,7 +36,7 @@ pub fn NotificationsPage() -> Element {
     let list = items.read().clone().unwrap_or_default();
 
     rsx! {
-        {header(app, "Notifications".to_string(), "Payment updates, offers and announcements".to_string())}
+        {header(app, "Notifications".to_string(), String::new())}
 
         div { class: "screen",
             if list.is_empty() {

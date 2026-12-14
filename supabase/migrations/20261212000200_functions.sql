@@ -381,6 +381,7 @@ declare
   v_bps integer := 0;
   v_balance bigint;
   v_coupon text := nullif(upper(btrim(coalesce(p_coupon, ''))), '');
+  v_payable_amount bigint := p_amount;
 begin
   if p_idempotency is null or length(p_idempotency) < 8 then
     raise exception 'IDEMPOTENCY_REQUIRED';
@@ -445,6 +446,9 @@ begin
     v_discount := (p_amount * v_settings.cashback_percent_bps) / 10000;
   end if;
 
+  -- A real coupon reduces the wallet debit and the provider charge. Store the
+  -- original amount, coupon discount and payable amount in the order metadata.
+  v_payable_amount := greatest(p_amount - v_discount, 0);
   v_commission := (p_amount * v_bps) / 10000;
 
   insert into public.orders (
@@ -459,14 +463,17 @@ begin
       'category_name', v_category.name,
       'operator_name', coalesce(v_operator.name, ''),
       'biller_name', coalesce(v_biller.name, ''),
-      'plan_label', coalesce(v_plan.description, '')
+      'plan_label', coalesce(v_plan.description, ''),
+      'original_amount_paise', p_amount,
+      'coupon_discount_paise', v_discount,
+      'payable_amount_paise', v_payable_amount
     )
   ) returning * into v_order;
 
   -- Debit now, inside the same transaction as the order row. If the wallet is
   -- short, the whole function raises and nothing is written.
   v_balance := public.wallet_apply(
-    p_user, -p_amount, 'recharge', 'order', v_order.id::text,
+    p_user, -v_payable_amount, 'recharge', 'order', v_order.id::text,
     format('%s · %s', v_category.name, v_order.account_ref)
   );
 
@@ -527,7 +534,12 @@ begin
            completed_at = now()
      where id = p_order;
     v_balance := public.wallet_apply(
-      v_order.user_id, v_order.amount_paise, 'refund', 'order', p_order::text,
+      v_order.user_id,
+      coalesce(
+        nullif((v_order.meta->>'payable_amount_paise')::bigint, 0),
+        v_order.amount_paise
+      ),
+      'refund', 'order', p_order::text,
       'Refund for failed order ' || v_order.order_no
     );
   end if;

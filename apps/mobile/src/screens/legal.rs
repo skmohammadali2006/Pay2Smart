@@ -32,9 +32,8 @@ pub fn LegalPage(slug: String, title: String) -> Element {
         .collect();
 
     rsx! {
-        {header(app, title, "Pay2Back".to_string())}
+        {header(app, title, String::new())}
         div { class: "screen",
-            div { class: "legal-meta", "Last updated December 2026" }
 
             if paragraphs.is_empty() {
                 div { class: "card pad mt-3",

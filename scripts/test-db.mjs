@@ -101,11 +101,18 @@ const orderRes2 = await one(
   [user.id, plan.id, plan.amount_paise, "idem-mobile-0002"]
 );
 const order2 = orderRes2.o;
-check("coupon cashback recorded", Number(order2.cashback_paise) > 0
+check("coupon discount recorded", Number(order2.cashback_paise) > 0
   && Number(order2.coupon_code === "WELCOME10" ? 1 : 0) === 1);
+const couponPayable = Math.max(
+  Number(plan.amount_paise) - Number(order2.cashback_paise),
+  0
+);
+check("coupon reduces wallet debit", (await wallet(user.id)) === 50000
+  - Number(plan.amount_paise)
+  - couponPayable);
 const beforeFail = await wallet(user.id);
 await db.query("select finish_recharge($1, false, 'DEMO-ERR', 'Operator downtime')", [order2.id]);
-check("failed order refunds full amount", (await wallet(user.id)) === beforeFail + Number(plan.amount_paise));
+check("failed order refunds discounted payable amount", (await wallet(user.id)) === beforeFail + couponPayable);
 check("refund ledger written", (await one(
   "select count(*)::int n from wallet_ledger where user_id=$1 and entry_type='refund'", [user.id]
 )).n === 1);
@@ -141,10 +148,10 @@ check("customer submits UTR + screenshot", proof.utr === "123456789012" && proof
 await asUser(staffAuth.id);
 const approved = await one("select approve_topup($1, null, 'UTR verified') r", [topup.id]);
 check("staff approves top-up", approved.r.status === "paid");
-check("top-up credited once", (await wallet(user.id)) === beforeFail + Number(plan.amount_paise) + 100000);
+check("top-up credited once", (await wallet(user.id)) === beforeFail + couponPayable + 100000);
 const approvedAgain = await one("select approve_topup($1, null, 'again') r", [topup.id]);
 check("top-up approval idempotent", approvedAgain.r.replayed === true
-  && (await wallet(user.id)) === beforeFail + Number(plan.amount_paise) + 100000);
+  && (await wallet(user.id)) === beforeFail + couponPayable + 100000);
 
 const metrics = await one("select admin_metrics(30) m");
 check("admin metrics", metrics.m.gmv_paise > 0 && Array.isArray(metrics.m.daily));

@@ -430,7 +430,6 @@ pub fn Root() -> Element {
                         }
                     }
                     div { class: "splash-title", "Pay2Back" }
-                    div { class: "splash-sub", "Every bill. One wallet." }
                     div { class: "splash-bar", div { class: "splash-bar-fill" } }
                 }
             }

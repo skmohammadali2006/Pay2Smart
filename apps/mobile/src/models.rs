@@ -127,7 +127,7 @@ impl Default for PublicSettings {
     fn default() -> Self {
         Self {
             app_name: "Pay2Back".to_string(),
-            app_tagline: "Every bill. One wallet.".to_string(),
+            app_tagline: String::new(),
             support_whatsapp: String::new(),
             support_phone: String::new(),
             support_email: String::new(),
@@ -171,7 +171,7 @@ impl PublicSettings {
 
     pub fn display_tagline(&self) -> String {
         if self.app_tagline.trim().is_empty() {
-            "Every bill. One wallet.".to_string()
+            String::new()
         } else {
             brand_copy(&self.app_tagline)
         }
@@ -569,9 +569,6 @@ mod brand_tests {
             brand_copy("care@rechargepay.example"),
             "care@pay2back.example"
         );
-        assert_eq!(
-            brand_copy("Every bill. One wallet."),
-            "Every bill. One wallet."
-        );
+        assert_eq!(brand_copy(""), "");
     }
 }

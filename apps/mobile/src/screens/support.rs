@@ -39,7 +39,6 @@ pub fn SupportPage() -> Element {
         div { class: "topbar",
             div { class: "grow",
                 h1 { "Support" }
-                p { "WhatsApp or a tracked ticket" }
             }
             button {
                 class: "icon-btn",

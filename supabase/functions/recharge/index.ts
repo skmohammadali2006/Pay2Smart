@@ -187,6 +187,9 @@ Deno.serve(async (req) => {
       const order = started as Record<string, unknown>;
       const orderId = String(order.id);
       const orderNo = String(order.order_no);
+      const payableAmount = Number(order.meta && typeof order.meta === "object"
+        ? (order.meta as Record<string, unknown>).payable_amount_paise
+        : undefined) || amount;
 
       let pay;
       try {
@@ -196,7 +199,7 @@ Deno.serve(async (req) => {
           billerCode: biller?.code,
           operatorCode: body.operator_code ? String(body.operator_code) : undefined,
           accountRef,
-          amountPaise: amount,
+          amountPaise: payableAmount,
           orderNo,
         });
       } catch (providerError) {

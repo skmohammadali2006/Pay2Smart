@@ -55,7 +55,6 @@ pub fn ProfilePage() -> Element {
         div { class: "topbar",
             div { class: "grow",
                 h1 { "Profile" }
-                p { "Account, security and legal" }
             }
             button {
                 class: "icon-btn",
@@ -298,7 +297,7 @@ pub fn ProfilePage() -> Element {
             }
 
             div { class: "hint text-center mt-3",
-                "Pay2Back · India-first recharge and bill payments"
+                "India-first recharge and bill payments"
             }
         }
     }
@@ -320,7 +319,7 @@ pub fn TpinPage() -> Element {
         new_pin().len() == 4 && new_pin() == confirm_pin() && (!has_tpin || old_pin().len() == 4);
 
     rsx! {
-        {header(app, if has_tpin { "Change TPIN".to_string() } else { "Create TPIN".to_string() }, "4 digits, used for every wallet payment".to_string())}
+        {header(app, if has_tpin { "Change TPIN".to_string() } else { "Create TPIN".to_string() }, String::new())}
 
         div { class: "screen",
             div { class: "card pad",
