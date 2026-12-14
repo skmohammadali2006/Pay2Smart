@@ -152,12 +152,20 @@ impl Default for PublicSettings {
     }
 }
 
+/// Copy written before the Pay2Back rename can still arrive from a database
+/// row, a stored notification or an edge function that has not been redeployed
+/// yet. Render the current brand in every case.
+pub fn brand_copy(text: &str) -> String {
+    text.replace("RechargePay", "Pay2Back")
+        .replace("rechargepay", "pay2back")
+}
+
 impl PublicSettings {
     pub fn display_name(&self) -> String {
         if self.app_name.trim().is_empty() {
             "Pay2Back".to_string()
         } else {
-            self.app_name.clone()
+            brand_copy(&self.app_name)
         }
     }
 
@@ -165,7 +173,7 @@ impl PublicSettings {
         if self.app_tagline.trim().is_empty() {
             "Every bill. One wallet.".to_string()
         } else {
-            self.app_tagline.clone()
+            brand_copy(&self.app_tagline)
         }
     }
 
@@ -545,4 +553,25 @@ pub fn urlencode(value: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod brand_tests {
+    use super::brand_copy;
+
+    #[test]
+    fn normalises_legacy_brand_copy() {
+        assert_eq!(
+            brand_copy("RechargePay respects your privacy."),
+            "Pay2Back respects your privacy."
+        );
+        assert_eq!(
+            brand_copy("care@rechargepay.example"),
+            "care@pay2back.example"
+        );
+        assert_eq!(
+            brand_copy("Every bill. One wallet."),
+            "Every bill. One wallet."
+        );
+    }
 }

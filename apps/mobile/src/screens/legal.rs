@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::app::App;
+use crate::models::brand_copy;
 use crate::ui::*;
 
 #[component]
@@ -20,7 +21,10 @@ pub fn LegalPage(slug: String, title: String) -> Element {
     });
 
     let loaded = page.read().clone().flatten();
-    let body = loaded.as_ref().map(|p| p.body.clone()).unwrap_or_default();
+    let body = loaded
+        .as_ref()
+        .map(|p| brand_copy(&p.body))
+        .unwrap_or_default();
     let paragraphs: Vec<String> = body
         .split("\n\n")
         .map(|p| p.trim().to_string())

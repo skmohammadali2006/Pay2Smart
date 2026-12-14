@@ -2,6 +2,7 @@ use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::app::{App, Screen};
+use crate::models::brand_copy;
 use crate::ui::*;
 
 #[component]
@@ -79,12 +80,12 @@ pub fn NotificationsPage() -> Element {
                                         }
                                         div { class: "list-body",
                                             div { style: "display:flex;align-items:center;gap:6px;",
-                                                div { class: "list-title", "{item.title}" }
+                                                div { class: "list-title", "{brand_copy(&item.title)}" }
                                                 if unread {
                                                     span { class: "notif-dot inline" }
                                                 }
                                             }
-                                            div { class: "list-sub", style: "font-size:11.5px;", "{item.body}" }
+                                            div { class: "list-sub", style: "font-size:11.5px;", "{brand_copy(&item.body)}" }
                                             div { class: "small muted mt-2", "{human_time(item.created_at.as_deref())}" }
                                         }
                                     }

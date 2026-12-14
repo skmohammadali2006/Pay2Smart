@@ -2,6 +2,7 @@ use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::app::{App, Screen, group_categories, icon_for};
+use crate::models::brand_copy;
 use crate::ui::*;
 
 #[component]
@@ -53,16 +54,13 @@ pub fn HomePage() -> Element {
         })
         .filter(|s: &String| !s.is_empty())
         .unwrap_or_else(|| "PB".to_string());
-    let app_name = if settings.app_name.trim().is_empty() {
-        "Pay2Back".to_string()
-    } else {
-        settings.app_name.clone()
-    };
+    let app_name = settings.display_name();
     let maintenance_message = if settings.maintenance_message.trim().is_empty() {
         "Payments are paused for maintenance. You can still browse services.".to_string()
     } else {
-        settings.maintenance_message.clone()
+        brand_copy(&settings.maintenance_message)
     };
+    let announcement = brand_copy(&settings.announcement);
 
     rsx! {
         div { class: "topbar",
@@ -120,10 +118,10 @@ pub fn HomePage() -> Element {
                 }
             }
 
-            if !settings.announcement.trim().is_empty() {
+            if !announcement.trim().is_empty() {
                 div { class: "announce",
                     Icon { name: "info".to_string(), size: 16 }
-                    span { "{settings.announcement}" }
+                    span { "{announcement}" }
                 }
             }
 
