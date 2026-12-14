@@ -40,14 +40,11 @@ export function LoginPage() {
           </span>
           <div>
             <p className="text-lg font-extrabold tracking-tight">Pay2Back</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-400">
-              Operations console
-            </p>
+            <p className="text-[11px] font-medium text-slate-300">Operations console</p>
           </div>
         </div>
 
         <div className="relative mt-auto max-w-lg">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">Run the business</p>
           <h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">
             Recharges, bills and wallets — under control.
           </h1>
@@ -87,7 +84,6 @@ export function LoginPage() {
             <span className="text-sm font-extrabold">Pay2Back Admin</span>
           </div>
 
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Staff sign in</p>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Welcome back</h2>
           <p className="mt-1 text-sm text-slate-500">Use the staff account created for you in Supabase Auth.</p>
 
