@@ -50,7 +50,7 @@ h1 { max-width: 10ch; margin-bottom: 22px; font-size: clamp(3.15rem, 5.8vw, 5.3r
 .app-greeting { margin-bottom: 5px; color: var(--color-muted); font-size: 12px; }
 .app-welcome h2 { max-width: 19ch; margin-bottom: 0; font-size: clamp(22px, 2.4vw, 29px); line-height: 1.16; }
 .account-icon { width: 40px; height: 40px; flex: 0 0 auto; padding: 9px; border: 1px solid var(--color-rule); border-radius: 50%; color: var(--color-ink-2); }
-.wallet-strip { margin-block: 12px 26px; padding: 17px 18px; border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-paper); }
+.wallet-strip { margin-block: 12px 26px; padding: 16px 0; border-block: 1px solid var(--color-rule); }
 .wallet-strip > div { display: grid; gap: 3px; }
 .wallet-label { color: var(--color-muted); font-size: 12px; }
 .wallet-strip strong { font-size: 14px; font-weight: 600; }
@@ -95,7 +95,7 @@ h1 { max-width: 10ch; margin-bottom: 22px; font-size: clamp(3.15rem, 5.8vw, 5.3r
 .records-top span { color: var(--color-muted); font-size: 12px; }
 .record-line { display: grid; grid-template-columns: 36px minmax(0, 1fr) 20px; align-items: center; gap: 14px; padding-block: 19px; border-bottom: 1px solid var(--color-rule); }
 .record-line:last-child { border-bottom: 0; padding-bottom: 0; }
-.record-glyph { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--color-rule); border-radius: 7px; color: var(--color-ink-2); font-size: 18px; }
+.record-glyph { display: grid; width: 28px; height: 28px; place-items: center; color: var(--color-ink-2); font-size: 18px; }
 .record-line strong, .record-line small { display: block; }
 .record-line strong { font-size: 14px; font-weight: 600; }
 .record-line small { margin-top: 2px; color: var(--color-muted); font-size: 12px; }
