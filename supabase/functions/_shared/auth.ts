@@ -12,11 +12,64 @@ export type Customer = {
   created_at: string;
 };
 
+const PROFILE_FIELDS = "id,email,phone,full_name,status,tpin_hash,referral_code,created_at";
+
 function bearer(req: Request) {
   const header = req.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) throw new ApiError("Sign in to continue.", 401, "UNAUTHENTICATED");
   return token;
+}
+
+/**
+ * Creates the profile + wallet for an Auth user that predates the signup
+ * trigger. Safe to call repeatedly: a concurrent insert simply loses the race
+ * and the caller re-reads the row.
+ */
+async function bootstrapProfile(user: {
+  id: string;
+  email?: string | null;
+  phone?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+}): Promise<Customer | null> {
+  const meta = user.user_metadata ?? {};
+  const name = String(meta.full_name ?? meta.name ?? "").trim() || "Pay2Back user";
+  const phone = String(user.phone ?? meta.phone ?? "").trim() || null;
+  const email = user.email?.trim() || `${user.id}@phone.pay2back.in`;
+  const referral = user.id.replace(/-/g, "").slice(0, 8).toUpperCase();
+
+  const { data, error } = await admin
+    .from("profiles")
+    .insert({
+      id: user.id,
+      email,
+      phone,
+      full_name: name.slice(0, 60),
+      referral_code: referral,
+    })
+    .select(PROFILE_FIELDS)
+    .maybeSingle();
+
+  if (error) {
+    // 23505 = another request created it between our read and insert.
+    if ((error as { code?: string }).code !== "23505") {
+      console.error("profile bootstrap failed", error.code, error.message);
+      return null;
+    }
+  }
+
+  await admin.from("wallets").upsert({ user_id: user.id }, { onConflict: "user_id" });
+
+  const { data: profile, error: readError } = await admin
+    .from("profiles")
+    .select(PROFILE_FIELDS)
+    .eq("id", user.id)
+    .maybeSingle();
+  if (readError) {
+    console.error("profile re-read failed", readError.code, readError.message);
+    return null;
+  }
+  return (data ?? profile) as Customer | null;
 }
 
 /**
@@ -33,15 +86,27 @@ export async function requireCustomer(req: Request): Promise<Customer> {
     throw new ApiError("Your session has expired. Sign in again.", 401, "SESSION_EXPIRED");
   }
 
-  const { data: profile, error: profileError } = await admin
+  const { data: found, error: profileError } = await admin
     .from("profiles")
-    .select("id,email,phone,full_name,status,tpin_hash,referral_code,created_at")
+    .select(PROFILE_FIELDS)
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profileError || !profile) {
+  if (profileError) {
+    // A query/permission failure is a server problem, not a missing account.
+    // Do not tell the customer to sign in again: that loops them forever.
+    console.error("profile lookup failed", profileError.code, profileError.message);
+    throw new ApiError("Could not load your account. Please try again.", 500, "ACCOUNT_LOAD_FAILED");
+  }
+
+  let profile = found as Customer | null;
+  if (!profile) {
+    profile = await bootstrapProfile(user);
+  }
+  if (!profile) {
     throw new ApiError("Account not found. Please sign in again.", 401, "ACCOUNT_NOT_FOUND");
   }
+
   if (profile.status === "blocked") {
     throw new ApiError("This account is blocked. Contact support for help.", 403, "ACCOUNT_BLOCKED");
   }
@@ -55,7 +120,7 @@ export async function requireCustomer(req: Request): Promise<Customer> {
     profile.email = user.email;
   }
 
-  return profile as Customer;
+  return profile;
 }
 
 export function errorResponse(err: unknown) {

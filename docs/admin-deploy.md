@@ -185,6 +185,7 @@ If a reset link opens a page saying the redirect is not allowed, the origin is m
 | Deep link 404 on refresh | `vercel.json` / `_redirects` missing, or the host is not using it |
 | `Invalid API key` | `VITE_SUPABASE_ANON_KEY` is wrong or belongs to another project; redeploy after fixing |
 | “This account is not a Pay2Back staff member” | Insert/activate the `public.staff` row |
+| “Account not found. Please sign in again.” on top-up or recharge | redeploy `recharge topup support media`; the live functions are older than the schema |
 | Every table is empty | RLS is working; the signed-in user is not staff |
 | QR/banner upload fails with 404 | Edge function `media` is not deployed, or `VITE_FUNCTIONS_URL` is wrong |
 | QR/banner upload fails with `MEDIA_NOT_CONFIGURED` | Add the five `R2_*` secrets in Supabase |

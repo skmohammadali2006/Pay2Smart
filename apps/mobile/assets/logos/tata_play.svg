@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48" role="img" aria-label="Tata Play">
+  <text x="1" y="32" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" letter-spacing="0.4" fill="#111827">TATA</text>
+  <text x="57" y="32" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" letter-spacing="0.4" fill="#6C2D91">PLAY</text>
+  <path d="M108 21.5l10 5.5-10 5.5z" fill="#6C2D91"/>
+</svg>

@@ -42,20 +42,8 @@ ${sql}
 
 parts.push(`
 -- ===========================================================================
--- Backfill
+-- Welcome notifications
 -- ===========================================================================
--- Backfill profiles and wallets for existing Auth users
-
-insert into public.profiles (id, phone, full_name)
-select u.id,
-       coalesce(u.raw_user_meta_data->>'phone', ''),
-       coalesce(nullif(u.raw_user_meta_data->>'full_name', ''), 'Pay2Back user')
-from auth.users u
-on conflict (id) do nothing;
-
-insert into public.wallets (user_id)
-select p.id from public.profiles p
-on conflict (user_id) do nothing;
 
 insert into public.notifications (user_id, title, body, action_type)
 select p.id, 'Welcome to Pay2Back',

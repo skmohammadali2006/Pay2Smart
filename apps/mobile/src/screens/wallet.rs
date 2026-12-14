@@ -122,20 +122,8 @@ pub fn WalletPage() -> Element {
                             div { class: "wallet-balance-caption", "Your Pay2Back account" }
                         }
                     }
-                    div { class: "wallet-status",
-                        span { class: "wallet-status-dot" }
-                        "ACTIVE"
-                    }
                 }
                 div { class: "wallet-balance-amount", "{inr(balance)}" }
-                div { class: "wallet-balance-divider" }
-                div { class: "wallet-balance-foot",
-                    span {
-                        Icon { name: "shield".to_string(), size: 14 }
-                        "TPIN protected"
-                    }
-                    span { "Secure wallet" }
-                }
             }
 
             if let Some(message) = notice() {

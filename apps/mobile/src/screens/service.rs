@@ -9,6 +9,10 @@ const AIRTEL_LOGO: Asset = asset!("/assets/logos/airtel.svg");
 const VI_LOGO: Asset = asset!("/assets/logos/vi.svg");
 const BSNL_LOGO: Asset = asset!("/assets/logos/bsnl.png");
 const MTNL_LOGO: Asset = asset!("/assets/logos/mtnl.svg");
+const TATA_PLAY_LOGO: Asset = asset!("/assets/logos/tata_play.svg");
+const DISH_LOGO: Asset = asset!("/assets/logos/dish.svg");
+const SUN_DIRECT_LOGO: Asset = asset!("/assets/logos/sun_direct.svg");
+const D2H_LOGO: Asset = asset!("/assets/logos/d2h.svg");
 
 fn operator_logo(code: &str) -> Option<Asset> {
     match code {
@@ -17,6 +21,11 @@ fn operator_logo(code: &str) -> Option<Asset> {
         "vi" => Some(VI_LOGO),
         "bsnl" => Some(BSNL_LOGO),
         "mtnl" => Some(MTNL_LOGO),
+        "tata_play" => Some(TATA_PLAY_LOGO),
+        "airtel_dth" => Some(AIRTEL_LOGO),
+        "dish" => Some(DISH_LOGO),
+        "sun_direct" => Some(SUN_DIRECT_LOGO),
+        "d2h" => Some(D2H_LOGO),
         _ => None,
     }
 }
@@ -166,13 +175,11 @@ fn PlanService(category: Category) -> Element {
                         },
                     }
                 }
-                div { class: "hint", "{category.input_hint}" }
             }
 
             if needs_circle && !circle_list.is_empty() {
                 div { class: "section-head",
                     h2 { "2. Circle" }
-                    span { class: "hint", "Where the number is used" }
                 }
                 div { class: "chips",
                     button {
@@ -515,7 +522,6 @@ fn BillerService(category: Category) -> Element {
                             error.set(None);
                         },
                     }
-                    div { class: "hint", "{category.input_hint}" }
                 }
 
                 if selected.as_ref().map(|b| b.supports_fetch).unwrap_or(false) {

@@ -1,6 +1,6 @@
 use std::sync::{
     Mutex, OnceLock,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use dioxus::prelude::*;
@@ -13,11 +13,16 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 
 use crate::app::App;
 
+/// Number of screens on the app's own navigation stack.
 static BACK_DEPTH: AtomicUsize = AtomicUsize::new(1);
+/// True when the top screen is Home (or the auth screen), where Android should
+/// be allowed to close the activity.
+static BACK_AT_ROOT: AtomicBool = AtomicBool::new(true);
 static BACK_TX: OnceLock<Mutex<Option<UnboundedSender<()>>>> = OnceLock::new();
 
-pub fn set_back_depth(depth: usize) {
+pub fn set_back_state(depth: usize, at_root: bool) {
     BACK_DEPTH.store(depth.max(1), Ordering::Release);
+    BACK_AT_ROOT.store(at_root, Ordering::Release);
 }
 
 fn register_back_handler(tx: UnboundedSender<()>) {
@@ -32,7 +37,10 @@ pub extern "system" fn Java_dev_dioxus_main_MainActivity_onBack(
     _env: JNIEnv<'_>,
     _activity: JObject<'_>,
 ) -> jboolean {
-    if BACK_DEPTH.load(Ordering::Acquire) <= 1 {
+    // At the true root (Home or auth) let Android finish the activity. Every
+    // other screen is handled inside the app, including a tab at stack depth 1
+    // which should return to Home instead of closing.
+    if BACK_DEPTH.load(Ordering::Acquire) <= 1 && BACK_AT_ROOT.load(Ordering::Acquire) {
         return JNI_FALSE;
     }
 

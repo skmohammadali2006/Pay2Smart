@@ -430,6 +430,8 @@ Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That i
 | Sign-in returns “Email not confirmed” | confirmations are ON | Confirm the email, or turn confirmations off in Auth settings |
 | Reset email never arrives | built-in SMTP rate limit or spam filtering | Configure custom SMTP; check spam; check Auth logs |
 | Edge function returns 401 `SESSION_EXPIRED` | access token expired or wrong project | Sign in again; confirm the anon key and URL belong to the same project |
+| App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all four functions (section 5): `supabase functions deploy recharge topup support media` |
+| `public_settings` returns `permission denied for table app_settings` | the rename migration was not applied (or an earlier full-setup script rolled back) | Run the rebrand/repair SQL from `supabase/apply_all.sql` |
 | Top-up approve fails `NOT_ALLOWED` | staff row missing/inactive or wrong role | Check `public.staff`; only `admin`/`ops` can approve |
 | Upload fails `MEDIA_NOT_CONFIGURED` | R2 secrets missing in function secrets | Add all five `R2_*` secrets |
 | Upload fails `Cloudflare R2 rejected (403)` | bad R2 keys or CORS | Recheck token permissions and CORS rules |

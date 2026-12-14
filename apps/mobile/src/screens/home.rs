@@ -128,7 +128,6 @@ pub fn HomePage() -> Element {
             if !banners.is_empty() {
                 div { class: "section-head",
                     h2 { "Offers for you" }
-                    span { class: "hint", "Updated by Pay2Back" }
                 }
                 div {
                     style: "display:flex;flex-direction:column;gap:10px;",
@@ -255,7 +254,7 @@ fn service_tile(app: App, category: &crate::models::Category) -> Element {
             class: "service",
             onclick: move |_| app.nav(Screen::Service { category_id: id.clone() }),
             div {
-                class: if category.commission_bps > 0 { "bubble tint" } else { "bubble" },
+                class: "bubble tint",
                 Icon { name: icon.to_string(), size: 22 }
                 if let Some(text) = badge {
                     span { class: "badge-dot", "{text}" }

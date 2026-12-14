@@ -8,6 +8,10 @@ typealias BuildConfig = `in`.pay2back.app.BuildConfig
 class MainActivity : WryActivity() {
     private external fun onBack(): Boolean
 
+    // The app keeps its own screen stack. Do not let WryActivity send the
+    // system back gesture to the WebView's browser history.
+    override val handleBackNavigation: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

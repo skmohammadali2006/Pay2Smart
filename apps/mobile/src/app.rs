@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use dioxus::document;
 use dioxus::prelude::*;
 
-use crate::android::{GlobalBackHandler, set_back_depth};
+use crate::android::{GlobalBackHandler, set_back_state};
 use crate::api::{Api, ApiError, now_ms};
 use crate::models::*;
 use crate::screens;
@@ -98,7 +98,11 @@ impl App {
     }
 
     fn sync_back_depth(&self) {
-        set_back_depth(self.stack.read().len());
+        let stack = self.stack.read();
+        let depth = stack.len();
+        let at_root = matches!(stack.last(), None | Some(Screen::Home) | Some(Screen::Auth));
+        drop(stack);
+        set_back_state(depth, at_root);
     }
 
     pub fn nav(mut self, screen: Screen) {
@@ -117,6 +121,13 @@ impl App {
         let mut stack = self.stack;
         if stack.read().len() > 1 {
             stack.write().pop();
+        } else if self.session.read().is_some() {
+            // Tabs live at stack depth 1. Back from a tab should land on Home
+            // instead of closing the app; only Home itself exits.
+            let top = stack.read().last().cloned();
+            if !matches!(top, Some(Screen::Home)) {
+                stack.set(vec![Screen::Home]);
+            }
         }
         self.sync_back_depth();
     }
@@ -391,7 +402,10 @@ pub fn Root() -> Element {
     // subscribes it to navigation changes and reruns boot(), which resets every
     // destination back to Home after a button press.
     use_hook(move || {
-        set_back_depth(state.stack.read().len());
+        let stack = state.stack.read();
+        let at_root = matches!(stack.last(), None | Some(Screen::Home) | Some(Screen::Auth));
+        set_back_state(stack.len(), at_root);
+        drop(stack);
         spawn(async move {
             state.boot().await;
         });
