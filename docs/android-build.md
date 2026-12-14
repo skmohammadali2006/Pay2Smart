@@ -207,6 +207,8 @@ Install it:
 adb install -r path/to/app-debug.apk
 ```
 
+The package id is `in.pay2smart.app`. Builds made before the Pay2Smart rename used `in.pay2back.app`, so they stay installed side by side until you uninstall the old app. Each CI run signs the debug APK with a fresh key, so uninstall a previous Pay2Smart debug build before installing a newer one (`adb uninstall in.pay2smart.app`).
+
 ---
 
 ## 6. Release build
