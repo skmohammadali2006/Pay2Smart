@@ -46,26 +46,43 @@ function friendlyError(message: string): ApiError {
   return new ApiError("Could not complete this payment.", 400, "PAYMENT_FAILED");
 }
 
-async function orderPayload(orderId: string) {
-  const { data, error } = await admin
+async function orderPayload(orderId: string, userId: string) {
+  // Read the order row without embedded PostgREST relationships. Relationship
+  // embedding can fail when a project has extra foreign keys or stale schema
+  // cache, even though the transaction itself has already completed.
+  const { data: row, error } = await admin
     .from("orders")
     .select(
-      "id,order_no,user_id,category_id,operator_code,biller_id,account_ref,circle_code,plan_id,amount_paise,cashback_paise,commission_paise,coupon_code,status,provider,provider_ref,failure_reason,created_at,completed_at,meta,categories(name,icon),billers(name),operators(name)",
+      "id,order_no,user_id,category_id,operator_code,biller_id,account_ref,circle_code,plan_id,amount_paise,cashback_paise,commission_paise,coupon_code,status,provider,provider_ref,failure_reason,created_at,completed_at,meta",
     )
     .eq("id", orderId)
-    .single();
-  if (error || !data) throw new ApiError("Order not found.", 404, "ORDER_NOT_FOUND");
-  const row = data as unknown as Record<string, unknown> & {
-    categories?: { name: string; icon: string };
-    billers?: { name: string };
-    operators?: { name: string };
-  };
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    console.error("order lookup failed", error.code, error.message);
+    throw new ApiError("Payment completed, but its receipt could not be loaded. Open Orders to view it.", 500, "ORDER_LOAD_FAILED");
+  }
+  if (!row) throw new ApiError("Order not found.", 404, "ORDER_NOT_FOUND");
+
+  const [categoryResult, billerResult, operatorResult] = await Promise.all([
+    admin.from("categories").select("name,icon").eq("id", row.category_id).maybeSingle(),
+    row.biller_id
+      ? admin.from("billers").select("name").eq("id", row.biller_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    row.operator_code
+      ? admin.from("operators").select("name").eq("code", row.operator_code).eq("category_id", row.category_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  for (const relatedError of [categoryResult.error, billerResult.error, operatorResult.error]) {
+    if (relatedError) console.error("order receipt detail lookup failed", relatedError.code, relatedError.message);
+  }
+
   return {
     ...row,
-    category_name: row.categories?.name ?? "",
-    category_icon: row.categories?.icon ?? "",
-    biller_name: row.billers?.name ?? "",
-    operator_name: row.operators?.name ?? "",
+    category_name: categoryResult.data?.name ?? row.category_id,
+    category_icon: categoryResult.data?.icon ?? "receipt",
+    biller_name: billerResult.data?.name ?? "",
+    operator_name: operatorResult.data?.name ?? "",
   };
 }
 
@@ -86,14 +103,7 @@ Deno.serve(async (req) => {
 
     if (action === "status") {
       const orderId = requiredString(body.order_id, "order_id");
-      const { data } = await admin
-        .from("orders")
-        .select("id")
-        .eq("id", orderId)
-        .eq("user_id", customer.id)
-        .maybeSingle();
-      if (!data) throw new ApiError("Order not found.", 404, "ORDER_NOT_FOUND");
-      return json({ ok: true, order: await orderPayload(orderId) });
+      return json({ ok: true, order: await orderPayload(orderId, customer.id) });
     }
 
     const categoryId = requiredString(body.category_id, "category_id", 2, 40);
@@ -221,7 +231,7 @@ Deno.serve(async (req) => {
 
       return json({
         ok: true,
-        order: await orderPayload(orderId),
+        order: await orderPayload(orderId, customer.id),
         wallet_balance: (finished as { wallet_balance?: number } | null)?.wallet_balance ??
           order.wallet_balance,
       });

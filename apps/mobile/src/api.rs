@@ -580,13 +580,19 @@ impl Api {
     }
 
     pub async fn order(&self, id: &str) -> Result<Order, ApiError> {
-        let value = self
-            .function("recharge", json!({ "action": "status", "order_id": id }))
+        // Orders are protected by customer-owned RLS, so fetch details directly
+        // instead of depending on an edge-function receipt join. This keeps
+        // history/detail available even if the edge function is being updated.
+        let rows: Vec<Order> = self
+            .get(
+                "orders",
+                &format!(
+                    "select=id,order_no,category_id,operator_code,biller_id,account_ref,amount_paise,cashback_paise,status,provider_ref,failure_reason,created_at&id=eq.{id}&limit=1"
+                ),
+            )
             .await?;
-        let envelope: OrderEnvelope = serde_json::from_value(value)
-            .map_err(|_| ApiError::new("Pay2Back returned an unexpected order.", "PARSE", 0))?;
-        envelope
-            .order
+        rows.into_iter()
+            .next()
             .ok_or_else(|| ApiError::new("Order not found.", "ORDER_NOT_FOUND", 404))
     }
 

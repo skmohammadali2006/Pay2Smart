@@ -1,3 +1,4 @@
+use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::app::{App, Screen};
@@ -9,8 +10,13 @@ pub fn ResultPage(order: Order) -> Element {
     let app = use_context::<App>();
     let success = order.status == "success";
     let pending = order.status == "processing" || order.status == "created";
+    let service_title = if order.category_id == "mobile" {
+        "Recharge successful".to_string()
+    } else {
+        format!("{} payment successful", order.display_name())
+    };
     let title = if success {
-        "Payment successful"
+        service_title.as_str()
     } else if pending {
         "Payment processing"
     } else {
@@ -34,6 +40,14 @@ pub fn ResultPage(order: Order) -> Element {
         order.operator_name.clone()
     };
 
+    use_hook(move || {
+        if success {
+            let _ = document::eval(
+                r#"(()=>{try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();const play=()=>{const t=c.currentTime;[659.25,880,1174.66].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+i*.12);g.gain.exponentialRampToValueAtTime(.12,t+i*.12+.025);g.gain.exponentialRampToValueAtTime(.0001,t+i*.12+.18);o.connect(g);g.connect(c.destination);o.start(t+i*.12);o.stop(t+i*.12+.2)});setTimeout(()=>c.close(),700)};if(c.state==='suspended')c.resume().then(play).catch(()=>{});else play()}catch(_){}})()"#,
+            );
+        }
+    });
+
     rsx! {
         div { class: "screen",
             div { class: "topbar",
@@ -48,23 +62,30 @@ pub fn ResultPage(order: Order) -> Element {
                 }
             }
 
-            div {
-                class: if success || pending { "success-ring" } else { "success-ring fail-ring" },
-                div { class: "inner",
-                    if success {
-                        Icon { name: "check".to_string(), size: 30 }
-                    } else if pending {
-                        Icon { name: "clock".to_string(), size: 30 }
-                    } else {
-                        Icon { name: "warning".to_string(), size: 28 }
+            div { class: "card pad mt-3", style: "text-align:center;padding:24px 18px;",
+                div {
+                    class: if success || pending { "success-ring" } else { "success-ring fail-ring" },
+                    style: "margin-top:0;",
+                    div { class: "inner",
+                        if success {
+                            Icon { name: "check".to_string(), size: 30 }
+                        } else if pending {
+                            Icon { name: "clock".to_string(), size: 30 }
+                        } else {
+                            Icon { name: "warning".to_string(), size: 28 }
+                        }
                     }
+                }
+
+                h1 { class: "text-center", style: "margin:0;font-size:20px;font-weight:800;", "{title}" }
+                p { class: "text-center muted small", style: "margin:7px 0 0;line-height:1.5;", "{subtitle}" }
+                if success {
+                    div { style: "margin-top:14px;font-size:25px;font-weight:800;letter-spacing:-.5px;", "{inr(order.amount_paise)}" }
+                    div { class: "small muted", "{order_category}" }
                 }
             }
 
-            h1 { class: "text-center", style: "margin:0;font-size:19px;font-weight:800;", "{title}" }
-            p { class: "text-center muted small", style: "margin:6px 0 0;line-height:1.5;", "{subtitle}" }
-
-            div { class: "summary mt-4",
+            div { class: "summary mt-3",
                 div { class: "summary-row",
                     span { class: "k", "Amount" }
                     span { class: "v", "{inr(order.amount_paise)}" }

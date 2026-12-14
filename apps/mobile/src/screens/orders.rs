@@ -142,19 +142,19 @@ pub fn OrderDetailPage(id: String, order_no: i64) -> Element {
         let _ = generation();
         async move {
             match api {
-                Some(api) => api.order(&id).await.ok(),
-                None => None,
+                Some(api) => api.order(&id).await,
+                None => Err(crate::api::ApiError::offline()),
             }
         }
     });
 
-    let loaded = order.read().clone().flatten();
+    let detail_state = order.read().clone();
 
     rsx! {
         {header(app, format!("Order #{order_no}"), "Receipt and live status".to_string())}
 
         div { class: "screen",
-            if let Some(order) = loaded {
+            if let Some(Ok(order)) = detail_state.clone() {
                 {
                     let success = order.status == "success";
                     let failed = order.status == "failed" || order.status == "refunded";
@@ -237,17 +237,29 @@ pub fn OrderDetailPage(id: String, order_no: i64) -> Element {
                         }
                     }
                 }
+            } else if let Some(Err(load_error)) = detail_state {
+                div { class: "alert error mt-3",
+                    Icon { name: "warning".to_string(), size: 16 }
+                    span { "{load_error.message}" }
+                }
+                div { class: "btn-row mt-3",
+                    button {
+                        class: "btn outline",
+                        onclick: move |_| generation += 1,
+                        "Try again"
+                    }
+                    button {
+                        class: "btn primary",
+                        onclick: move |_| app.back(),
+                        "Back"
+                    }
+                }
             } else {
                 div { class: "card pad",
                     div { class: "loading",
                         div { class: "spinner" }
                         span { "Loading order…" }
                     }
-                }
-                button {
-                    class: "btn ghost mt-2",
-                    onclick: move |_| generation += 1,
-                    "Try again"
                 }
             }
         }
