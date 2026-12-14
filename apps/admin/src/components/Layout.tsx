@@ -108,7 +108,7 @@ export function Layout() {
   const role = staff?.role;
   const pageTitle = location.pathname.startsWith("/users/")
     ? "Customer profile"
-    : TITLES[location.pathname] ?? "Pay2Back";
+    : TITLES[location.pathname] ?? "Pay2Smart";
 
   return (
     <div className="min-h-screen bg-[#F5F7F8] text-slate-900">
@@ -125,11 +125,16 @@ export function Layout() {
         <div className="flex h-[68px] items-center gap-3 px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
             <svg viewBox="0 0 64 64" className="h-6 w-6" aria-hidden>
-              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
+              <g fill="#F5F4F0">
+                <rect x="16" y="37" width="8" height="15" rx="3.5" />
+                <rect x="28" y="29" width="8" height="23" rx="3.5" />
+                <rect x="40" y="21" width="8" height="31" rx="3.5" />
+                <circle cx="46" cy="16" r="3.6" />
+              </g>
             </svg>
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-extrabold tracking-tight text-white">Pay2Back</p>
+            <p className="text-sm font-extrabold tracking-tight text-white">Pay2Smart</p>
             <p className="text-[11px] font-medium text-slate-400">Admin console</p>
           </div>
           <button

@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
         .single();
       if (error) throw new Error(error.message);
 
-      const note = encodeURIComponent(`Pay2Back wallet ${topup.topup_no}`.slice(0, 50));
+      const note = encodeURIComponent(`Pay2Smart wallet ${topup.topup_no}`.slice(0, 50));
       const upiLink =
         `upi://pay?pa=${encodeURIComponent(settings.upi_vpa)}` +
         `&pn=${encodeURIComponent(settings.upi_name)}` +
@@ -201,7 +201,7 @@ Deno.serve(async (req) => {
       await admin.from("notifications").insert({
         user_id: customer.id,
         title: "Money added to wallet",
-        body: `₹${(topup.amount_paise / 100).toLocaleString("en-IN")} was added to your Pay2Back wallet.`,
+        body: `₹${(topup.amount_paise / 100).toLocaleString("en-IN")} was added to your Pay2Smart wallet.`,
         action_type: "wallet",
       });
 

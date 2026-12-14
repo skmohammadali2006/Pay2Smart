@@ -100,7 +100,7 @@ export function SettingsPage() {
     const { error: err } = await supabase
       .from("app_settings")
       .update({
-        app_name: f.app_name.trim() || "Pay2Back",
+        app_name: f.app_name.trim() || "Pay2Smart",
         app_tagline: f.app_tagline.trim(),
         signup_enabled: f.signup_enabled,
         support_whatsapp: f.support_whatsapp.replace(/\D/g, ""),

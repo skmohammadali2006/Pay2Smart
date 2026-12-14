@@ -80,15 +80,21 @@ pub fn ResultPage(order: Order) -> Element {
                 h1 { class: "text-center", style: "margin:0;font-size:20px;font-weight:800;", "{title}" }
                 p { class: "text-center muted small", style: "margin:7px 0 0;line-height:1.5;", "{subtitle}" }
                 if success {
-                    div { style: "margin-top:14px;font-size:25px;font-weight:800;letter-spacing:-.5px;", "{inr(order.amount_paise)}" }
+                    div { style: "margin-top:14px;font-size:25px;font-weight:800;letter-spacing:-.5px;", "{inr(order.payable_paise())}" }
                     div { class: "small muted", "{order_category}" }
                 }
             }
 
             div { class: "summary mt-3",
                 div { class: "summary-row",
-                    span { class: "k", "Amount" }
-                    span { class: "v", "{inr(order.amount_paise)}" }
+                    span { class: "k", "Paid from wallet" }
+                    span { class: "v", "{inr(order.payable_paise())}" }
+                }
+                if order.coupon_discount_paise() > 0 {
+                    div { class: "summary-row",
+                        span { class: "k", "Coupon discount" }
+                        span { class: "v", "−{inr(order.coupon_discount_paise())}" }
+                    }
                 }
                 div { class: "summary-row",
                     span { class: "k", "Service" }

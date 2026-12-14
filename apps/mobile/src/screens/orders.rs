@@ -17,13 +17,19 @@ pub fn OrdersPage() -> Element {
         let _ = generation();
         async move {
             match api {
-                Some(api) => api.orders(80).await.unwrap_or_default(),
-                None => Vec::new(),
+                Some(api) => api.orders(80).await,
+                None => Err(crate::api::ApiError::offline()),
             }
         }
     });
 
-    let all = orders.read().clone().unwrap_or_default();
+    let listed = orders.read().clone();
+    let load_error = match &listed {
+        Some(Err(error)) => Some(error.message.clone()),
+        _ => None,
+    };
+    let all = listed.clone().and_then(Result::ok).unwrap_or_default();
+    let categories = app.categories.read().clone();
     let current = filter();
     let visible: Vec<Order> = all
         .iter()
@@ -64,7 +70,25 @@ pub fn OrdersPage() -> Element {
                 }
             }
 
-            if visible.is_empty() {
+            if let Some(error) = load_error {
+                div { class: "alert error mt-3",
+                    Icon { name: "warning".to_string(), size: 16 }
+                    span { "{error}" }
+                }
+                button {
+                    class: "btn outline mt-3",
+                    onclick: move |_| generation += 1,
+                    Icon { name: "refresh".to_string(), size: 16 }
+                    "Try again"
+                }
+            } else if listed.is_none() {
+                div { class: "card pad mt-3",
+                    div { class: "loading",
+                        div { class: "spinner" }
+                        span { "Loading orders…" }
+                    }
+                }
+            } else if visible.is_empty() {
                 div { class: "mt-4",
                     EmptyState {
                         icon: "receipt".to_string(),
@@ -83,10 +107,14 @@ pub fn OrdersPage() -> Element {
                 div { style: "display:flex;flex-direction:column;gap:10px;margin-top:12px;",
                     for order in &visible {
                         {
-                            let id = order.id.clone();
-                            let order_no = order.order_no;
-                            let icon = icon_for(&order.category_icon);
-                            let name = order.display_name();
+                            let detail = order.clone();
+                            let category = categories.iter().find(|c| c.id == order.category_id);
+                            let icon = category
+                                .map(|c| icon_for(&c.icon))
+                                .unwrap_or_else(|| icon_for("receipt"));
+                            let name = category
+                                .map(|c| c.name.clone())
+                                .unwrap_or_else(|| order.display_name());
                             let provider = if !order.biller_name.trim().is_empty() {
                                 order.biller_name.clone()
                             } else {
@@ -96,7 +124,7 @@ pub fn OrdersPage() -> Element {
                                 button {
                                     class: "card pad",
                                     style: "text-align:left;border:1px solid var(--line);width:100%;",
-                                    onclick: move |_| app.nav(Screen::OrderDetail { id: id.clone(), order_no }),
+                                    onclick: move |_| app.nav(Screen::OrderDetail { order: detail.clone() }),
                                     div { style: "display:flex;align-items:center;gap:12px;",
                                         div { class: "list-icon", Icon { name: icon.to_string(), size: 20 } }
                                         div { class: "list-body",
@@ -109,7 +137,7 @@ pub fn OrdersPage() -> Element {
                                             }
                                         }
                                         div { class: "list-right",
-                                            div { class: "amount", "{inr(order.amount_paise)}" }
+                                            div { class: "amount", "{inr(order.payable_paise())}" }
                                             div { class: "mt-2", StatusPill { status: order.status.clone() } }
                                         }
                                     }
@@ -130,137 +158,138 @@ pub fn OrdersPage() -> Element {
 }
 
 #[component]
-pub fn OrderDetailPage(id: String, order_no: i64) -> Element {
+pub fn OrderDetailPage(order: Order) -> Element {
     let app = use_context::<App>();
-    let api = app.client();
+    let mut current = use_signal(|| order.clone());
     let mut generation = use_signal(|| 0u64);
-    let detail_id = id.clone();
-    let api_order = api.clone();
-    let order = use_resource(move || {
-        let api = api_order.clone();
-        let id = detail_id.clone();
+    let detail_id = order.id.clone();
+
+    // The order passed from history opens instantly. Refresh quietly in the
+    // background so a recent recharge can move from processing to success.
+    use_effect(move || {
         let _ = generation();
-        async move {
-            match api {
-                Some(api) => api.order(&id).await,
-                None => Err(crate::api::ApiError::offline()),
+        let Some(api) = app.client() else { return };
+        let id = detail_id.clone();
+        spawn(async move {
+            if let Ok(fresh) = api.order(&id).await {
+                current.set(fresh);
             }
-        }
+        });
     });
 
-    let detail_state = order.read().clone();
+    let order = current();
+    let success = order.status == "success";
+    let failed = order.status == "failed" || order.status == "refunded";
+    let category = app
+        .categories
+        .read()
+        .iter()
+        .find(|c| c.id == order.category_id)
+        .cloned();
+    let title = category
+        .as_ref()
+        .map(|c| c.name.clone())
+        .unwrap_or_else(|| order.display_name());
+    let icon = category
+        .as_ref()
+        .map(|c| icon_for(&c.icon))
+        .unwrap_or_else(|| icon_for("receipt"));
+    let provider = if !order.biller_name.trim().is_empty() {
+        order.biller_name.clone()
+    } else {
+        order.operator_name.clone()
+    };
+    let discount = order.coupon_discount_paise();
 
     rsx! {
-        {header(app, format!("Order #{order_no}"), "Receipt and live status".to_string())}
+        {header(app, format!("Order #{}", order.order_no), "Receipt and live status".to_string())}
 
         div { class: "screen",
-            if let Some(Ok(order)) = detail_state.clone() {
-                {
-                    let success = order.status == "success";
-                    let failed = order.status == "failed" || order.status == "refunded";
-                    rsx! {
-                        div { class: "card pad",
-                            div { style: "display:flex;align-items:center;gap:12px;",
-                                div {
-                                    class: if success { "list-icon emerald" } else if failed { "list-icon rose" } else { "list-icon amber" },
-                                    Icon { name: icon_for(&order.category_icon).to_string(), size: 22 }
-                                }
-                                div { class: "list-body",
-                                    div { class: "list-title", "{order.display_name()}" }
-                                    div { class: "list-sub", "{order.account_ref}" }
-                                }
-                                StatusPill { status: order.status.clone() }
-                            }
-                            div { class: "divider" }
-                            div { class: "summary-row",
-                                span { class: "k", "Amount" }
-                                span { class: "v", "{inr(order.amount_paise)}" }
-                            }
-                            if !order.biller_name.trim().is_empty() {
-                                div { class: "summary-row",
-                                    span { class: "k", "Provider" }
-                                    span { class: "v", "{order.biller_name}" }
-                                }
-                            }
-                            if !order.operator_name.trim().is_empty() {
-                                div { class: "summary-row",
-                                    span { class: "k", "Operator" }
-                                    span { class: "v", "{order.operator_name}" }
-                                }
-                            }
-                            if order.cashback_paise > 0 {
-                                div { class: "summary-row",
-                                    span { class: "k", "Cashback" }
-                                    span { class: "v", "{inr(order.cashback_paise)}" }
-                                }
-                            }
-                            if let Some(reference) = order.provider_ref.clone() {
-                                if !reference.trim().is_empty() {
-                                    div { class: "summary-row",
-                                        span { class: "k", "Provider ref" }
-                                        span { class: "v mono small", "{reference}" }
-                                    }
-                                }
-                            }
-                            div { class: "summary-row",
-                                span { class: "k", "Placed" }
-                                span { class: "v small", "{human_datetime(order.created_at.as_deref())}" }
-                            }
+            div { class: "card pad",
+                div { style: "display:flex;align-items:center;gap:12px;",
+                    div {
+                        class: if success { "list-icon emerald" } else if failed { "list-icon rose" } else { "list-icon amber" },
+                        Icon { name: icon.to_string(), size: 22 }
+                    }
+                    div { class: "list-body",
+                        div { class: "list-title", "{title}" }
+                        div { class: "list-sub", "{order.account_ref}" }
+                    }
+                    StatusPill { status: order.status.clone() }
+                }
+                div { class: "divider" }
+                div { class: "summary-row",
+                    span { class: "k", "Paid from wallet" }
+                    span { class: "v", "{inr(order.payable_paise())}" }
+                }
+                if discount > 0 {
+                    div { class: "summary-row",
+                        span { class: "k", "Original amount" }
+                        span { class: "v muted", "{inr(order.amount_paise)}" }
+                    }
+                    div { class: "summary-row",
+                        span { class: "k", "Coupon discount" }
+                        span { class: "v", "−{inr(discount)}" }
+                    }
+                }
+                if !provider.trim().is_empty() {
+                    div { class: "summary-row",
+                        span { class: "k", "Provider" }
+                        span { class: "v", "{provider}" }
+                    }
+                }
+                if !order.operator_name.trim().is_empty() && !order.biller_name.trim().is_empty() {
+                    div { class: "summary-row",
+                        span { class: "k", "Operator" }
+                        span { class: "v", "{order.operator_name}" }
+                    }
+                }
+                if order.cashback_paise > 0 {
+                    div { class: "summary-row",
+                        span { class: "k", "Cashback" }
+                        span { class: "v", "{inr(order.cashback_paise)}" }
+                    }
+                }
+                if let Some(reference) = order.provider_ref.clone() {
+                    if !reference.trim().is_empty() {
+                        div { class: "summary-row",
+                            span { class: "k", "Provider ref" }
+                            span { class: "v mono small", "{reference}" }
                         }
+                    }
+                }
+                div { class: "summary-row",
+                    span { class: "k", "Placed" }
+                    span { class: "v small", "{human_datetime(order.created_at.as_deref())}" }
+                }
+            }
 
-                        if let Some(reason) = order.failure_reason.clone() {
-                            if !reason.trim().is_empty() {
-                                div { class: "alert warn mt-3",
-                                    Icon { name: "info".to_string(), size: 16 }
-                                    span { "{reason}" }
-                                }
-                            }
-                        }
+            if let Some(reason) = order.failure_reason.clone() {
+                if !reason.trim().is_empty() {
+                    div { class: "alert warn mt-3",
+                        Icon { name: "info".to_string(), size: 16 }
+                        span { "{reason}" }
+                    }
+                }
+            }
 
-                        div { class: "btn-row mt-4",
-                            button {
-                                class: "btn outline",
-                                onclick: move |_| generation += 1,
-                                Icon { name: "refresh".to_string(), size: 16 }
-                                "Refresh status"
-                            }
-                            button {
-                                class: "btn primary",
-                                onclick: move |_| app.nav(Screen::Support),
-                                Icon { name: "headset".to_string(), size: 16 }
-                                "Get help"
-                            }
-                        }
+            div { class: "btn-row mt-4",
+                button {
+                    class: "btn outline",
+                    onclick: move |_| generation += 1,
+                    Icon { name: "refresh".to_string(), size: 16 }
+                    "Refresh status"
+                }
+                button {
+                    class: "btn primary",
+                    onclick: move |_| app.nav(Screen::Support),
+                    Icon { name: "headset".to_string(), size: 16 }
+                    "Get help"
+                }
+            }
 
-                        div { class: "hint text-center mt-4",
-                            "Refunds for failed bill payments are credited to your wallet automatically."
-                        }
-                    }
-                }
-            } else if let Some(Err(load_error)) = detail_state {
-                div { class: "alert error mt-3",
-                    Icon { name: "warning".to_string(), size: 16 }
-                    span { "{load_error.message}" }
-                }
-                div { class: "btn-row mt-3",
-                    button {
-                        class: "btn outline",
-                        onclick: move |_| generation += 1,
-                        "Try again"
-                    }
-                    button {
-                        class: "btn primary",
-                        onclick: move |_| app.back(),
-                        "Back"
-                    }
-                }
-            } else {
-                div { class: "card pad",
-                    div { class: "loading",
-                        div { class: "spinner" }
-                        span { "Loading order…" }
-                    }
-                }
+            div { class: "hint text-center mt-4",
+                "Refunds for failed bill payments are credited to your wallet automatically."
             }
         }
     }

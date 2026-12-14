@@ -67,7 +67,7 @@ pub fn WalletPage() -> Element {
         .as_ref()
         .map(|topup| topup.demo_mode)
         .unwrap_or(false);
-    let fallback_vpa = "pay2back@upi".to_string();
+    let fallback_vpa = "pay2smart@upi".to_string();
     let upi_vpa = pending_value
         .as_ref()
         .map(|p| p.upi_vpa.clone())
@@ -118,7 +118,7 @@ pub fn WalletPage() -> Element {
                         div { class: "wallet-balance-icon", Icon { name: "wallet".to_string(), size: 18 } }
                         div {
                             div { class: "wallet-balance-kicker", "WALLET BALANCE" }
-                            div { class: "wallet-balance-caption", "Your Pay2Back account" }
+                            div { class: "wallet-balance-caption", "Your Pay2Smart account" }
                         }
                     }
                 }

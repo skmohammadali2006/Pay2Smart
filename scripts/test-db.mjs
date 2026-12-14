@@ -62,7 +62,7 @@ check("billers seeded", (await one("select count(*)::int n from billers")).n ===
 
 const userAuth = await one(
   `insert into auth.users (email, raw_user_meta_data)
-   values ('asha@pay2back.test', '{"full_name":"Asha Verma","phone":"+919000000001","referral_code":"ASHA1234"}'::jsonb)
+   values ('asha@pay2smart.test', '{"full_name":"Asha Verma","phone":"+919000000001","referral_code":"ASHA1234"}'::jsonb)
    returning id`
 );
 const user = await one("select id, referral_code from profiles where id=$1", [userAuth.id]);
@@ -135,8 +135,8 @@ check("tpin verify", (await one("select verify_tpin($1,'1234') ok", [user.id])).
 check("wrong tpin rejected", (await one("select verify_tpin($1,'9999') ok", [user.id])).ok === false);
 
 // Top-up approval by staff
-const staffAuth = await one("insert into auth.users (email, raw_user_meta_data) values ('ops@pay2back.test', '{\"full_name\":\"Ops\"}'::jsonb) returning id");
-await db.query("insert into staff (user_id,email,full_name,role) values ($1,'ops@pay2back.test','Ops','ops')", [staffAuth.id]);
+const staffAuth = await one("insert into auth.users (email, raw_user_meta_data) values ('ops@pay2smart.test', '{\"full_name\":\"Ops\"}'::jsonb) returning id");
+await db.query("insert into staff (user_id,email,full_name,role) values ($1,'ops@pay2smart.test','Ops','ops')", [staffAuth.id]);
 const topup = await one(
   `insert into topups (user_id, amount_paise, method) values ($1, 100000, 'manual') returning id`,
   [user.id]
@@ -158,7 +158,7 @@ check("admin metrics", metrics.m.gmv_paise > 0 && Array.isArray(metrics.m.daily)
 
 // RLS: a customer can read only their own order, and cannot write wallets.
 const otherAuth = await one(
-  `insert into auth.users (email, raw_user_meta_data) values ('ravi@pay2back.test', '{"full_name":"Ravi"}'::jsonb) returning id`
+  `insert into auth.users (email, raw_user_meta_data) values ('ravi@pay2smart.test', '{"full_name":"Ravi"}'::jsonb) returning id`
 );
 const other = await one("select id from profiles where id=$1", [otherAuth.id]);
 await db.query("insert into orders (user_id, category_id, account_ref, amount_paise, idempotency_key) values ($1,'mobile','9000000009',1000,'idem-other-1')", [other.id]);

@@ -1,6 +1,6 @@
-# Pay2Back
+# Pay2Smart
 
-Pay2Back is an India-first recharge and bill-payment product:
+Pay2Smart is an India-first recharge and bill-payment product:
 
 - **Mobile app** — a native Android app written in Rust with Dioxus 0.7 (no Flutter, no React Native, no WebView wrapper around a website). It talks to Supabase Auth and REST directly and to Supabase Edge Functions for money movement.
 - **Backend** — Supabase Postgres with row-level security, `SECURITY DEFINER` money functions, and Deno edge functions for recharges, top-ups, support and media uploads.
@@ -71,8 +71,8 @@ See [supabase/migrations/20261212000200_functions.sql](supabase/migrations/20261
 
 ```bash
 cp .env.example .env
-# edit .env: PAY2BACK_SUPABASE_URL, PAY2BACK_SUPABASE_ANON_KEY,
-#            PAY2BACK_FUNCTIONS_URL (and VITE_* for the admin)
+# edit .env: PAY2SMART_SUPABASE_URL, PAY2SMART_SUPABASE_ANON_KEY,
+#            PAY2SMART_FUNCTIONS_URL (and VITE_* for the admin)
 cp apps/admin/.env.example apps/admin/.env.local
 ```
 
@@ -128,11 +128,11 @@ The repository includes a manual **Build Android APK** workflow at
 
 1. In GitHub open **Settings → Secrets and variables → Actions → New repository secret**.
 2. Add these three secrets (use the same Supabase project):
-   - `PAY2BACK_SUPABASE_URL`
-   - `PAY2BACK_SUPABASE_ANON_KEY`
-   - `PAY2BACK_FUNCTIONS_URL`
+   - `PAY2SMART_SUPABASE_URL`
+   - `PAY2SMART_SUPABASE_ANON_KEY`
+   - `PAY2SMART_FUNCTIONS_URL`
 3. Open **Actions → Build Android APK → Run workflow** and choose the `main` branch.
-4. When it completes, download the `pay2back-android-test` artifact. It contains the APK for testing; it is not a Play Store release.
+4. When it completes, download the `pay2smart-android-test` artifact. It contains the APK for testing; it is not a Play Store release.
 
 The workflow installs Java, Android SDK/NDK, Rust and Dioxus CLI on GitHub's runner. It builds the Android app and retains the artifact for 14 days. The anon key is intended for client use; never add the Supabase service-role key as a workflow secret or app build value.
 

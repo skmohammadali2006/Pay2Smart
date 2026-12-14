@@ -8,7 +8,7 @@
     "framework": "Static HTML and CSS in apps/landing; existing app/admin remains React 19 and Vite."
   },
   "preserve": [
-    "Pay2Back product name and logo mark already present in the app source.",
+    "Pay2Smart product name and logo mark already present in the app source.",
     "Product capabilities described in the RechargePay repository."
   ],
   "introduce": [

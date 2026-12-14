@@ -40,7 +40,7 @@ const emptyPage: ContentDoc = {
 const STANDARD_PAGES = [
   { slug: "privacy", title: "Privacy Policy" },
   { slug: "terms", title: "Terms & Conditions" },
-  { slug: "about", title: "About Pay2Back" },
+  { slug: "about", title: "About Pay2Smart" },
   { slug: "refunds", title: "Refund Policy" },
   { slug: "contact", title: "Contact Us" },
   { slug: "faq", title: "Frequently Asked Questions" },
@@ -418,7 +418,7 @@ export function ContentPage() {
                 value={pageForm.body}
                 onChange={(e) => setPageForm({ ...pageForm, body: e.target.value })}
                 className="min-h-72 font-normal leading-relaxed"
-                placeholder={"Pay2Back respects your privacy…\n\nWe collect only the information needed…"}
+                placeholder={"Pay2Smart respects your privacy…\n\nWe collect only the information needed…"}
               />
             </Field>
             <Toggle checked={pageForm.is_active} onChange={(v) => setPageForm({ ...pageForm, is_active: v })} label="Published in the app" />

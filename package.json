@@ -1,5 +1,5 @@
 {
-  "name": "pay2back",
+  "name": "pay2smart",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +7,9 @@
     "sql:all": "node scripts/build-apply-all.mjs",
     "test:db": "node scripts/test-db.mjs",
     "admin:dev": "pnpm --dir apps/admin dev",
-    "admin:build": "pnpm --dir apps/admin build"
+    "admin:build": "pnpm --dir apps/admin build",
+    "icons": "python3 scripts/generate-icon.py",
+    "android:icons": "node scripts/android-launcher-icon.mjs debug"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.14"

@@ -3,7 +3,9 @@ use serde_json::Value;
 
 use crate::models::StoredSession;
 
-const SESSION_KEY: &str = "pay2back.session.v1";
+const SESSION_KEY: &str = "pay2smart.session.v1";
+/// Sessions saved before the Pay2Smart rename stay usable after an update.
+const LEGACY_SESSION_KEYS: [&str; 2] = ["pay2back.session.v1", "rechargepay.session.v1"];
 
 /// Persist the Supabase session payload in the WebView's local storage.
 /// Access tokens are short-lived; the refresh token is exchanged with GoTrue
@@ -36,13 +38,14 @@ pub async fn save_and_wait(session: &StoredSession) {
 }
 
 pub fn clear() {
-    let script = format!("try{{localStorage.removeItem('{SESSION_KEY}');}}catch(_){{}}");
+    let script = legacy_clear_script();
     let _ = document::eval(&script);
 }
 
 pub async fn load() -> Option<StoredSession> {
     let script = format!(
-        "try{{dioxus.send(JSON.parse(localStorage.getItem('{SESSION_KEY}')||'null'));}}catch(_){{dioxus.send(null);}}"
+        "try{{var k=['{SESSION_KEY}',{legacy}];var v=null;for(var i=0;i<k.length;i++){{v=localStorage.getItem(k[i]);if(v){{break;}}}}dioxus.send(JSON.parse(v||'null'));}}catch(_){{dioxus.send(null);}}",
+        legacy = legacy_keys_literal()
     );
     let mut eval = document::eval(&script);
     let value = eval.recv::<Value>().await.ok()?;
@@ -50,4 +53,19 @@ pub async fn load() -> Option<StoredSession> {
         return None;
     }
     serde_json::from_value::<StoredSession>(value).ok()
+}
+
+fn legacy_keys_literal() -> String {
+    LEGACY_SESSION_KEYS
+        .iter()
+        .map(|key| format!("'{key}'"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn legacy_clear_script() -> String {
+    format!(
+        "try{{['{SESSION_KEY}',{legacy}].forEach(function(k){{localStorage.removeItem(k);}});}}catch(_){{}}",
+        legacy = legacy_keys_literal()
+    )
 }

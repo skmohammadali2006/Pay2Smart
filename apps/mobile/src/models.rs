@@ -126,7 +126,7 @@ pub struct PublicSettings {
 impl Default for PublicSettings {
     fn default() -> Self {
         Self {
-            app_name: "Pay2Back".to_string(),
+            app_name: "Pay2Smart".to_string(),
             app_tagline: String::new(),
             support_whatsapp: String::new(),
             support_phone: String::new(),
@@ -152,28 +152,22 @@ impl Default for PublicSettings {
     }
 }
 
-/// Copy written before the Pay2Back rename can still arrive from a database
+/// Copy written before the Pay2Smart rename can still arrive from a database
 /// row, a stored notification or an edge function that has not been redeployed
 /// yet. Render the current brand in every case.
 pub fn brand_copy(text: &str) -> String {
-    text.replace("RechargePay", "Pay2Back")
-        .replace("rechargepay", "pay2back")
+    text.replace("RechargePay", "Pay2Smart")
+        .replace("rechargepay", "pay2smart")
+        .replace("Pay2Back", "Pay2Smart")
+        .replace("pay2back", "pay2smart")
 }
 
 impl PublicSettings {
     pub fn display_name(&self) -> String {
         if self.app_name.trim().is_empty() {
-            "Pay2Back".to_string()
+            "Pay2Smart".to_string()
         } else {
             brand_copy(&self.app_name)
-        }
-    }
-
-    pub fn display_tagline(&self) -> String {
-        if self.app_tagline.trim().is_empty() {
-            String::new()
-        } else {
-            brand_copy(&self.app_tagline)
         }
     }
 
@@ -184,7 +178,7 @@ impl PublicSettings {
         format!(
             "https://wa.me/{}?text={}",
             number,
-            urlencode("Hi Pay2Back support, I need help with my account.")
+            urlencode("Hi Pay2Smart support, I need help with my account.")
         )
     }
 }
@@ -357,6 +351,27 @@ pub struct Order {
     pub plan_id: Option<i64>,
     #[serde(default)]
     pub wallet_balance: Option<i64>,
+    #[serde(default)]
+    pub meta: serde_json::Value,
+}
+
+impl Order {
+    /// Amount actually debited from the wallet after a coupon discount.
+    pub fn payable_paise(&self) -> i64 {
+        self.meta
+            .get("payable_amount_paise")
+            .and_then(serde_json::Value::as_i64)
+            .filter(|value| *value > 0)
+            .unwrap_or(self.amount_paise)
+    }
+
+    pub fn coupon_discount_paise(&self) -> i64 {
+        self.meta
+            .get("coupon_discount_paise")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0)
+            .max(0)
+    }
 }
 
 impl Order {
@@ -563,12 +578,17 @@ mod brand_tests {
     fn normalises_legacy_brand_copy() {
         assert_eq!(
             brand_copy("RechargePay respects your privacy."),
-            "Pay2Back respects your privacy."
+            "Pay2Smart respects your privacy."
         );
         assert_eq!(
             brand_copy("care@rechargepay.example"),
-            "care@pay2back.example"
+            "care@pay2smart.example"
         );
+        assert_eq!(
+            brand_copy("Pay2Back respects your privacy."),
+            "Pay2Smart respects your privacy."
+        );
+        assert_eq!(brand_copy("pay2back.in"), "pay2smart.in");
         assert_eq!(brand_copy(""), "");
     }
 }

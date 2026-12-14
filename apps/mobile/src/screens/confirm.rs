@@ -351,7 +351,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
             }
 
             div { class: "hint text-center mt-4",
-                "Payments are protected by your TPIN. Pay2Back never stores your biller passwords."
+                "Payments are protected by your TPIN. Pay2Smart never stores your biller passwords."
             }
         }
     }

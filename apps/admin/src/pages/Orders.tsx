@@ -134,7 +134,7 @@ export function OrdersPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pay2back-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `pay2smart-orders-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

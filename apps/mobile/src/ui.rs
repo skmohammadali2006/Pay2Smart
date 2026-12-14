@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use crate::api::{civil_from_days, now_ms};
 
 pub const APP_CSS: &str = r#"
-/* Hallmark · v2.0.0 · Pay2Back mobile · genre: modern-minimal · idea: ink on warm paper, one primary action per screen · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: S, kept the category's own bill-pay furniture instead of a generic template */
+/* Hallmark · v2.0.0 · Pay2Smart mobile · genre: modern-minimal · idea: ink on warm paper, one primary action per screen · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: S, kept the category's own bill-pay furniture instead of a generic template */
 /* Hallmark · surface: absolute · modern-minimal permits white paper; the warm ground carries the tint */
 /* Hallmark · waive 7b · modern-minimal white paper · the app is a native surface, not a marketing page */
 :root {
@@ -1045,8 +1045,11 @@ pub fn Icon(name: String, #[props(default = 20)] size: i32) -> Element {
 pub fn BrandMark() -> Element {
     rsx! {
         div { class: "brandmark",
-            svg { view_box: "0 0 64 64", width: "26", height: "26",
-                path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "currentColor" }
+            svg { view_box: "0 0 64 64", width: "24", height: "24",
+                rect { x: "16", y: "37", width: "8", height: "15", rx: "3.5", fill: "currentColor" }
+                rect { x: "28", y: "29", width: "8", height: "23", rx: "3.5", fill: "currentColor" }
+                rect { x: "40", y: "21", width: "8", height: "31", rx: "3.5", fill: "currentColor" }
+                circle { cx: "46", cy: "16", r: "3.6", fill: "currentColor" }
             }
         }
     }

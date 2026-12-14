@@ -654,7 +654,7 @@ fn BillerService(category: Category) -> Element {
             }
 
             div { class: "hint mt-3",
-                "Payments are debited from your Pay2Back wallet. Failed payments are refunded instantly."
+                "Payments are debited from your Pay2Smart wallet. Failed payments are refunded instantly."
             }
         }
     }

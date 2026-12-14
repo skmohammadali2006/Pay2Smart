@@ -1,13 +1,13 @@
 [application]
-name = "Pay2Back"
+name = "Pay2Smart"
 default_platform = "web"
 out_dir = "dist"
 asset_dir = "assets"
 android_main_activity = "android/MainActivity.kt"
 
 [bundle]
-identifier = "in.pay2back.app"
-publisher = "Pay2Back"
+identifier = "in.pay2smart.app"
+publisher = "Pay2Smart"
 icon = ["assets/icon.png"]
 
 [android]
@@ -15,11 +15,11 @@ min_sdk = 24
 target_sdk = 35
 
 [android.permissions]
-"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from Pay2Back." }
+"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from Pay2Smart." }
 "android.permission.ACCESS_NETWORK_STATE" = { description = "Show a clear message when the phone is offline." }
 
 [web.app]
-title = "Pay2Back"
+title = "Pay2Smart"
 
 [web.resource]
 style = []

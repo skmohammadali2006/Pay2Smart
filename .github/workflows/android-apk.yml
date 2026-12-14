@@ -13,9 +13,9 @@ jobs:
     timeout-minutes: 90
 
     env:
-      PAY2BACK_SUPABASE_URL: ${{ secrets.PAY2BACK_SUPABASE_URL || secrets.RECHARGEPAY_SUPABASE_URL }}
-      PAY2BACK_SUPABASE_ANON_KEY: ${{ secrets.PAY2BACK_SUPABASE_ANON_KEY || secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
-      PAY2BACK_FUNCTIONS_URL: ${{ secrets.PAY2BACK_FUNCTIONS_URL || secrets.RECHARGEPAY_FUNCTIONS_URL }}
+      PAY2SMART_SUPABASE_URL: ${{ secrets.PAY2SMART_SUPABASE_URL || secrets.PAY2BACK_SUPABASE_URL || secrets.RECHARGEPAY_SUPABASE_URL }}
+      PAY2SMART_SUPABASE_ANON_KEY: ${{ secrets.PAY2SMART_SUPABASE_ANON_KEY || secrets.PAY2BACK_SUPABASE_ANON_KEY || secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
+      PAY2SMART_FUNCTIONS_URL: ${{ secrets.PAY2SMART_FUNCTIONS_URL || secrets.PAY2BACK_FUNCTIONS_URL || secrets.RECHARGEPAY_FUNCTIONS_URL }}
 
     steps:
       - name: Check out source
@@ -25,9 +25,9 @@ jobs:
         shell: bash
         run: |
           missing=()
-          [[ -n "$PAY2BACK_SUPABASE_URL" ]] || missing+=(PAY2BACK_SUPABASE_URL)
-          [[ -n "$PAY2BACK_SUPABASE_ANON_KEY" ]] || missing+=(PAY2BACK_SUPABASE_ANON_KEY)
-          [[ -n "$PAY2BACK_FUNCTIONS_URL" ]] || missing+=(PAY2BACK_FUNCTIONS_URL)
+          [[ -n "$PAY2SMART_SUPABASE_URL" ]] || missing+=(PAY2SMART_SUPABASE_URL)
+          [[ -n "$PAY2SMART_SUPABASE_ANON_KEY" ]] || missing+=(PAY2SMART_SUPABASE_ANON_KEY)
+          [[ -n "$PAY2SMART_FUNCTIONS_URL" ]] || missing+=(PAY2SMART_FUNCTIONS_URL)
           if (( ${#missing[@]} > 0 )); then
             printf 'Missing GitHub repository secrets: %s\n' "${missing[*]}" >&2
             exit 1
@@ -72,6 +72,9 @@ jobs:
         working-directory: apps/mobile
         run: dx build --platform android --target aarch64-linux-android
 
+      - name: Apply Pay2Smart launcher icon
+        run: node scripts/android-launcher-icon.mjs debug
+
       - name: Locate APK
         id: apk
         shell: bash
@@ -89,7 +92,7 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: pay2back-android-test
+          name: pay2smart-android-test
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14

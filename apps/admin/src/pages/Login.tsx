@@ -35,11 +35,16 @@ export function LoginPage() {
         <div className="relative flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
             <svg viewBox="0 0 64 64" className="h-7 w-7">
-              <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
+              <g fill="#F5F4F0">
+                <rect x="16" y="37" width="8" height="15" rx="3.5" />
+                <rect x="28" y="29" width="8" height="23" rx="3.5" />
+                <rect x="40" y="21" width="8" height="31" rx="3.5" />
+                <circle cx="46" cy="16" r="3.6" />
+              </g>
             </svg>
           </span>
           <div>
-            <p className="text-lg font-extrabold tracking-tight">Pay2Back</p>
+            <p className="text-lg font-extrabold tracking-tight">Pay2Smart</p>
             <p className="text-[11px] font-medium text-slate-300">Operations console</p>
           </div>
         </div>
@@ -78,10 +83,15 @@ export function LoginPage() {
           <div className="mb-8 flex items-center gap-2 lg:hidden">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F33]">
               <svg viewBox="0 0 64 64" className="h-5 w-5">
-                <path d="M36 6 16 36h13l-3 22 21-32H34l2-20Z" fill="#F5F4F0" />
+                <g fill="#F5F4F0">
+                <rect x="16" y="37" width="8" height="15" rx="3.5" />
+                <rect x="28" y="29" width="8" height="23" rx="3.5" />
+                <rect x="40" y="21" width="8" height="31" rx="3.5" />
+                <circle cx="46" cy="16" r="3.6" />
+              </g>
               </svg>
             </span>
-            <span className="text-sm font-extrabold">Pay2Back Admin</span>
+            <span className="text-sm font-extrabold">Pay2Smart Admin</span>
           </div>
 
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Welcome back</h2>

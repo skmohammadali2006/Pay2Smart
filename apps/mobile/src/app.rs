@@ -51,7 +51,7 @@ pub enum Screen {
     Result { order: Order },
     Wallet,
     Orders,
-    OrderDetail { id: String, order_no: i64 },
+    OrderDetail { order: Order },
     Support,
     Ticket { id: String, subject: String },
     Profile,
@@ -423,13 +423,15 @@ pub fn Root() -> Element {
             div { class: "app splash-app",
                 div { class: "splash",
                     div { class: "splash-mark",
-                        div { class: "splash-logo",
-                            svg { view_box: "0 0 64 64", width: "38", height: "38",
-                                path { d: "M36 6 16 36h13l-3 22 21-32H34l2-20Z", fill: "currentColor" }
-                            }
+                        svg { view_box: "0 0 64 64", width: "42", height: "42", style: "border-radius:12px;",
+                            rect { x: "0", y: "0", width: "64", height: "64", rx: "14", fill: "var(--ink)" }
+                            rect { x: "16", y: "37", width: "8", height: "15", rx: "3.5", fill: "var(--paper)" }
+                            rect { x: "28", y: "29", width: "8", height: "23", rx: "3.5", fill: "var(--paper)" }
+                            rect { x: "40", y: "21", width: "8", height: "31", rx: "3.5", fill: "var(--paper)" }
+                            circle { cx: "46", cy: "16", r: "3.6", fill: "var(--paper)" }
                         }
                     }
-                    div { class: "splash-title", "Pay2Back" }
+                    div { class: "splash-title", "Pay2Smart" }
                     div { class: "splash-bar", div { class: "splash-bar-fill" } }
                 }
             }
@@ -445,8 +447,8 @@ pub fn Root() -> Element {
         Screen::Result { order } => rsx! { screens::result::ResultPage { order } },
         Screen::Wallet => rsx! { screens::wallet::WalletPage {} },
         Screen::Orders => rsx! { screens::orders::OrdersPage {} },
-        Screen::OrderDetail { id, order_no } => {
-            rsx! { screens::orders::OrderDetailPage { id, order_no } }
+        Screen::OrderDetail { order } => {
+            rsx! { screens::orders::OrderDetailPage { order } }
         }
         Screen::Support => rsx! { screens::support::SupportPage {} },
         Screen::Ticket { id, subject } => rsx! { screens::support::TicketPage { id, subject } },

@@ -1,4 +1,4 @@
-// Shared HTTP helpers for Pay2Back edge functions.
+// Shared HTTP helpers for Pay2Smart edge functions.
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":

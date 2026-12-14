@@ -61,7 +61,7 @@ export function UsersPage() {
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Customers"
-        title="People using Pay2Back"
+        title="People using Pay2Smart"
         subtitle="Search by mobile number, name or referral code. Open a profile to adjust the wallet."
         action={
           <Button
@@ -76,7 +76,7 @@ export function UsersPage() {
               const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv" });
               const a = document.createElement("a");
               a.href = URL.createObjectURL(blob);
-              a.download = "pay2back-customers.csv";
+              a.download = "pay2smart-customers.csv";
               a.click();
             }}
             disabled={!rows.length}
