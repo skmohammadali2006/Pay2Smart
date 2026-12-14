@@ -130,7 +130,7 @@ export function Layout() {
           </div>
           <div className="leading-tight">
             <p className="text-sm font-extrabold tracking-tight text-white">Pay2Back</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">Admin console</p>
+            <p className="text-[11px] font-medium text-slate-400">Admin console</p>
           </div>
           <button
             onClick={() => setOpen(false)}
@@ -213,7 +213,6 @@ export function Layout() {
             <Menu size={20} />
           </button>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Pay2Back operations</p>
             <h1 className="truncate text-[15px] font-bold text-slate-900">{pageTitle}</h1>
           </div>
           <div className="ml-auto flex items-center gap-2">
