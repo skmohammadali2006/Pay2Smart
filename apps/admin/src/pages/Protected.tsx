@@ -48,7 +48,6 @@ export function SetupNotice() {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#0B1F33] px-5">
       <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-2xl">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Almost there</p>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Connect Supabase</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">
           Create <code className="rounded bg-slate-100 px-1">apps/admin/.env.local</code> with:
