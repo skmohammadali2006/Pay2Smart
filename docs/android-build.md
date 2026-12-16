@@ -135,7 +135,7 @@ Other app settings live in:
 - `apps/mobile/Cargo.toml` — version (`1.0.0`), release profile (size/LTO/strip).
 - `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2smart.app`, icon, min SDK 24, target SDK 35, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
 - `apps/mobile/assets/icon.png` — 512×512 app icon, plus `apps/mobile/assets/logo.svg` for the same mark.
-- `apps/mobile/assets/fonts/Satoshi-Variable.woff2` — the embedded UI font (Fontshare FFL, see `LICENSE-Fontshare.txt`). `src/fonts.rs` holds its data URI, so the WebView never falls back to Roboto.
+- `apps/mobile/src/fonts.rs` — Satoshi (Fontshare FFL, see `apps/mobile/assets/fonts/LICENSE-Fontshare.txt`) embedded as four static-weight data URIs (400/500/700/900). Data URIs are used instead of an asset URL because the Dioxus asset resolver serves unknown extensions as `text/html`; static faces are used instead of the variable file because some WebViews reject the `font-weight: 300 900` descriptor and silently fall back to Roboto.
 
 If you change the package id (`in.pay2smart.app`) do it **before** the first Play Store upload; it cannot be changed later.
 
