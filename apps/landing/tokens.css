@@ -20,9 +20,9 @@
   --color-board-rule: oklch(100% 0.005 80 / 0.22);
   --color-board-step-border: oklch(100% 0.005 80 / 0.3);
   --color-paid: oklch(55.5% 0.15 33);
-  --font-display: "General Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Satoshi", ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-display);
-  --font-outlier: "Geist Mono", ui-monospace, monospace;
+  --font-outlier: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 8px;
   --radius-input: 6px;
   --rule-hair: 1px;
