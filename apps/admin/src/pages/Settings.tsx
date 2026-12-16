@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ImagePlus, Megaphone, Save, ShieldAlert, Wallet, X } from "lucide-react";
+import { ImagePlus, Info, Megaphone, Save, ShieldAlert, Sparkles, Wallet, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { brandName, hasLegacyBrand, repairBrandText, replaceBrand } from "../lib/brand";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import { dateTime } from "../lib/format";
@@ -41,6 +42,8 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legacyBrand, setLegacyBrand] = useState(false);
+  const [repairing, setRepairing] = useState(false);
 
   const isAdmin = staff?.role === "admin";
 
@@ -58,17 +61,36 @@ export function SettingsPage() {
         }
         const s = data as AppSettings;
         setUpdatedAt(s.updated_at);
+        // Older deployments stored the previous brand name. Show the current
+        // one straight away so nobody has to retype it, and note that the row
+        // still needs a save to be rewritten in the database.
+        const text = {
+          app_name: brandName(s.app_name),
+          app_tagline: replaceBrand(s.app_tagline),
+          upi_name: brandName(s.upi_name),
+          upi_instructions: replaceBrand(s.upi_instructions),
+          announcement: replaceBrand(s.announcement),
+          maintenance_message: replaceBrand(s.maintenance_message),
+        };
+        setLegacyBrand(
+          hasLegacyBrand(s.app_name) ||
+            hasLegacyBrand(s.app_tagline) ||
+            hasLegacyBrand(s.upi_name) ||
+            hasLegacyBrand(s.upi_instructions) ||
+            hasLegacyBrand(s.announcement) ||
+            hasLegacyBrand(s.maintenance_message),
+        );
         setForm({
-          app_name: s.app_name,
-          app_tagline: s.app_tagline,
+          app_name: text.app_name,
+          app_tagline: text.app_tagline,
           signup_enabled: s.signup_enabled,
           support_whatsapp: s.support_whatsapp,
           support_phone: s.support_phone,
           support_email: s.support_email,
           upi_vpa: s.upi_vpa,
-          upi_name: s.upi_name,
+          upi_name: text.upi_name,
           upi_qr_url: s.upi_qr_url,
-          upi_instructions: s.upi_instructions,
+          upi_instructions: text.upi_instructions,
           provider_mode: s.provider_mode,
           provider_name: s.provider_name,
           min_topup: String(s.min_topup_paise / 100),
@@ -78,8 +100,8 @@ export function SettingsPage() {
           cashback_percent: String(s.cashback_percent_bps / 100),
           referral_bonus: String(s.referral_bonus_paise / 100),
           maintenance_mode: s.maintenance_mode,
-          maintenance_message: s.maintenance_message,
-          announcement: s.announcement,
+          maintenance_message: text.maintenance_message,
+          announcement: text.announcement,
         });
       });
   }, []);
@@ -100,16 +122,16 @@ export function SettingsPage() {
     const { error: err } = await supabase
       .from("app_settings")
       .update({
-        app_name: f.app_name.trim() || "Pay2Smart",
-        app_tagline: f.app_tagline.trim(),
+        app_name: brandName(f.app_name),
+        app_tagline: replaceBrand(f.app_tagline).trim(),
         signup_enabled: f.signup_enabled,
         support_whatsapp: f.support_whatsapp.replace(/\D/g, ""),
         support_phone: f.support_phone.trim(),
         support_email: f.support_email.trim(),
         upi_vpa: f.upi_vpa.trim(),
-        upi_name: f.upi_name.trim(),
+        upi_name: brandName(f.upi_name),
         upi_qr_url: f.upi_qr_url.trim(),
-        upi_instructions: f.upi_instructions.trim(),
+        upi_instructions: replaceBrand(f.upi_instructions).trim(),
         provider_mode: f.provider_mode,
         provider_name: f.provider_name.trim() || f.provider_mode,
         min_topup_paise: Math.round(Number(f.min_topup || 0) * 100),
@@ -119,8 +141,8 @@ export function SettingsPage() {
         cashback_percent_bps: Math.round(Number(f.cashback_percent || 0) * 100),
         referral_bonus_paise: Math.round(Number(f.referral_bonus || 0) * 100),
         maintenance_mode: f.maintenance_mode,
-        maintenance_message: f.maintenance_message.trim(),
-        announcement: f.announcement.trim(),
+        maintenance_message: replaceBrand(f.maintenance_message).trim(),
+        announcement: replaceBrand(f.announcement).trim(),
         updated_at: new Date().toISOString(),
         updated_by: staff?.user_id ?? null,
       })
@@ -131,7 +153,32 @@ export function SettingsPage() {
       return;
     }
     push({ title: "Settings saved", description: "The mobile app picks up the change on its next refresh." });
+    setLegacyBrand(false);
     setUpdatedAt(new Date().toISOString());
+  }
+
+  async function repairNames() {
+    setRepairing(true);
+    try {
+      const done = await repairBrandText();
+      const total = done.settings + done.pages + done.offers + done.coupons;
+      push({
+        title: total ? "Old brand names fixed" : "Nothing to fix",
+        description: total
+          ? `Updated ${total} stored ${total === 1 ? "record" : "records"} to Pay2Smart.`
+          : "Every stored name already says Pay2Smart.",
+      });
+      setLegacyBrand(false);
+      setUpdatedAt(new Date().toISOString());
+    } catch (e) {
+      push({
+        title: "Could not repair names",
+        description: e instanceof Error ? e.message : "Try again.",
+        tone: "error",
+      });
+    } finally {
+      setRepairing(false);
+    }
   }
 
   async function uploadQr(file: File) {
@@ -177,12 +224,22 @@ export function SettingsPage() {
 
       {error ? <Card className="mb-4 border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</Card> : null}
 
+      {legacyBrand ? (
+        <Card className="mb-4 flex items-start gap-3 border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          <Info size={16} className="mt-0.5 shrink-0 text-slate-500" />
+          <p>
+            This row still contains the old <strong>Pay2Back</strong> name. The fields below already show{" "}
+            <strong>Pay2Smart</strong> — press <strong>Save changes</strong> to write it to the database.
+          </p>
+        </Card>
+      ) : null}
+
       <fieldset disabled={!isAdmin || saving} className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader title="App identity & support" subtitle="Used across the app and WhatsApp help" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
-            <Field label="App name">
-              <Input value={form.app_name} onChange={(e) => set("app_name", e.target.value)} />
+            <Field label="App name" hint="Shown on the splash, login and receipts">
+              <Input value={form.app_name} onChange={(e) => set("app_name", e.target.value)} placeholder="Pay2Smart" />
             </Field>
             <Field label="Tagline" hint="Shown under the logo on the splash and login screens">
               <Input value={form.app_tagline} onChange={(e) => set("app_tagline", e.target.value)} placeholder="Every bill. One wallet." />
@@ -360,6 +417,24 @@ export function SettingsPage() {
           </div>
         </Card>
       </fieldset>
+
+      {isAdmin ? (
+        <Card className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex items-start gap-3">
+            <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500" />
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Old brand text</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                Rewrites “Pay2Back” and “RechargePay” in settings, content pages, offers and coupons. Sent
+                notifications keep the wording they were delivered with.
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" loading={repairing} disabled={saving} onClick={repairNames}>
+            Repair names
+          </Button>
+        </Card>
+      ) : null}
 
       {isAdmin ? (
         <div className="mt-5 flex justify-end">
