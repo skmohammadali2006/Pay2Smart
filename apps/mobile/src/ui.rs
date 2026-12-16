@@ -7,8 +7,8 @@ pub const APP_CSS: &str = r#"
 /* Hallmark · surface: absolute · modern-minimal permits white paper; the warm ground carries the tint */
 /* Hallmark · waive 7b · modern-minimal white paper · the app is a native surface, not a marketing page */
 :root {
-  --font-body: "SF Pro Text", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Satoshi", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Satoshi", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --paper: #F5F4F0;
@@ -178,7 +178,62 @@ img { max-width: 100%; }
   border: 2px solid var(--paper);
 }
 
-/* ----------------------------- banners ----------------------------- */
+/* ----------------------------- offers carousel ----------------------------- */
+.offers { margin-top: 2px; }
+.offers-rail {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain;
+  border-radius: var(--radius-lg);
+}
+.offers-rail::-webkit-scrollbar { display: none; }
+.offer-slide {
+  flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  padding: 0; margin: 0; border: 0; background: transparent; text-align: left; cursor: pointer;
+}
+.offer-card {
+  position: relative; overflow: hidden; min-height: 150px; padding: 17px 18px 18px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  border-radius: var(--radius-lg); background: var(--ink); color: var(--on-ink);
+  border: 1px solid rgba(248, 247, 243, .16); box-shadow: var(--shadow-sm);
+  transition: transform .18s var(--ease);
+}
+.offer-slide:active .offer-card { transform: scale(.986); }
+.offer-image {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.offer-card.has-image::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: rgba(21, 21, 23, .64);
+}
+.offer-top {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: auto; gap: 10px;
+}
+.offer-eyebrow {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--on-ink-muted);
+}
+.offer-go {
+  width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--on-ink-soft); border: 1px solid var(--on-ink-line); color: var(--on-ink);
+}
+.offer-title {
+  position: relative; z-index: 1; margin-top: 16px; font-size: 19px; font-weight: 700;
+  letter-spacing: -.5px; line-height: 1.22; text-wrap: balance;
+}
+.offer-sub {
+  position: relative; z-index: 1; margin-top: 5px; max-width: 34ch;
+  font-size: 11.5px; line-height: 1.5; color: var(--on-ink-muted);
+}
+.offers-dots { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 11px; }
+.offers-dot {
+  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--line-strong); cursor: pointer;
+  transition: width .22s var(--ease), background .22s ease;
+}
+.offers-dot.active { width: 20px; background: var(--ink); }
+
+/* Legacy single banner card (kept for other surfaces). */
 .banner {
   position: relative; overflow: hidden; border-radius: var(--radius); padding: 16px 18px; color: var(--text);
   background: var(--surface); border: 1px solid var(--line);
@@ -485,6 +540,9 @@ img { max-width: 100%; }
 .muted { color: var(--muted); }
 .small { font-size: 10.5px; }
 .mono { font-family: var(--font-mono); }
+.hero .balance, .amount, .plan .price, .pay-amount strong, .summary-row .v, .list-right .amount {
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+}
 .copy-row { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; font-size: 11.5px; cursor: pointer; border: 0; background: none; padding: 0; }
 .copy-row:active { opacity: .6; }
 .divider { height: 1px; background: var(--line); margin: 14px 0; }

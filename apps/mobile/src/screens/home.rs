@@ -5,6 +5,83 @@ use crate::app::{App, Screen, group_categories, icon_for};
 use crate::models::brand_copy;
 use crate::ui::*;
 
+/// Auto-advancing offer carousel. Native scroll-snap handles the swipe; this
+/// script only advances the rail, syncs the dots and pauses after a touch.
+const OFFERS_SCRIPT: &str = r#"
+(function () {
+  var tries = 0;
+  function start() {
+    var rail = document.querySelector('[data-offers-rail]');
+    if (!rail) {
+      if (tries++ < 60) requestAnimationFrame(start);
+      return;
+    }
+    var slides = rail.querySelectorAll('.offer-slide');
+    var count = slides.length;
+    if (count < 1) return;
+    if (rail._offerTimer) { clearInterval(rail._offerTimer); rail._offerTimer = null; }
+
+    var dots = document.querySelectorAll('[data-offers-dot]');
+    var dotsWrap = document.querySelector('[data-offers-dots]');
+    var index = 0;
+    var resumeAt = 0;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function paint() {
+      for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('active', i === index);
+    }
+    function go(next) {
+      index = ((next % count) + count) % count;
+      var left = index * rail.clientWidth;
+      try {
+        rail.scrollTo({ left: left, behavior: reduce ? 'auto' : 'smooth' });
+      } catch (_) {
+        rail.scrollLeft = left;
+      }
+      paint();
+    }
+
+    paint();
+    rail.onscroll = function () {
+      var i = Math.round(rail.scrollLeft / Math.max(1, rail.clientWidth));
+      if (i < 0) i = 0;
+      if (i > count - 1) i = count - 1;
+      if (i !== index) { index = i; paint(); }
+    };
+    rail.onpointerdown = function () { resumeAt = Date.now() + 9000; };
+    rail.onpointerup = function () { resumeAt = Date.now() + 9000; };
+    if (dotsWrap) {
+      dotsWrap.onclick = function (event) {
+        var dot = event.target.closest('[data-offers-dot]');
+        if (!dot) return;
+        event.preventDefault();
+        event.stopPropagation();
+        var i = parseInt(dot.getAttribute('data-offers-dot'), 10);
+        if (isNaN(i)) return;
+        resumeAt = Date.now() + 9000;
+        go(i);
+      };
+    }
+    if (!reduce && count > 1) {
+      rail._offerTimer = setInterval(function () {
+        if (!rail.isConnected) {
+          clearInterval(rail._offerTimer);
+          rail._offerTimer = null;
+          return;
+        }
+        if (Date.now() < resumeAt) return;
+        go(index + 1);
+      }, 5200);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+"#;
+
 #[component]
 pub fn HomePage() -> Element {
     let app = use_context::<App>();
@@ -24,6 +101,13 @@ pub fn HomePage() -> Element {
                 app.refresh_home_data().await;
             });
         }
+    });
+
+    use_effect(move || {
+        if app.banners.read().is_empty() {
+            return;
+        }
+        let _ = document::eval(OFFERS_SCRIPT);
     });
 
     let search = query().trim().to_lowercase();
@@ -110,37 +194,63 @@ pub fn HomePage() -> Element {
                 div { class: "section-head",
                     h2 { "Offers for you" }
                 }
-                div {
-                    style: "display:flex;flex-direction:column;gap:10px;",
-                    for banner in banners {
-                        {
-                            let action_type = banner.action_type.clone();
-                            let action_value = banner.action_value.clone().unwrap_or_default();
-                            let image = banner.image_url.clone();
-                            rsx! {
-                                button {
-                                    class: "banner",
-                                    style: "text-align:left;border:0;width:100%;cursor:pointer;",
-                                    onclick: move |_| {
-                                        match action_type.as_str() {
-                                            "category" => app.nav(Screen::Service { category_id: action_value.clone() }),
-                                            "wallet" => app.nav(Screen::Wallet),
-                                            "url" if !action_value.is_empty() => {
-                                                document::eval(&format!("try{{window.open({}, '_blank');}}catch(_){{}}", serde_json::to_string(&action_value).unwrap_or_else(|_| "\"\"".into())));
+                div { class: "offers",
+                    div { class: "offers-rail", "data-offers-rail": "1",
+                        for banner in banners.iter().cloned() {
+                            {
+                                let action_type = banner.action_type.clone();
+                                let action_value = banner.action_value.clone().unwrap_or_default();
+                                let image = banner
+                                    .image_url
+                                    .clone()
+                                    .filter(|url| !url.trim().is_empty());
+                                let has_image = image.is_some();
+                                rsx! {
+                                    button {
+                                        class: "offer-slide",
+                                        onclick: move |_| {
+                                            match action_type.as_str() {
+                                                "category" => app.nav(Screen::Service { category_id: action_value.clone() }),
+                                                "wallet" => app.nav(Screen::Wallet),
+                                                "url" if !action_value.is_empty() => {
+                                                    document::eval(&format!("try{{window.open({}, '_blank');}}catch(_){{}}", serde_json::to_string(&action_value).unwrap_or_else(|_| "\"\"".into())));
+                                                }
+                                                _ => {}
                                             }
-                                            _ => {}
-                                        }
-                                    },
-                                    if let Some(_image) = image {
+                                        },
                                         div {
-                                            class: "t",
-                                            Icon { name: "gift".to_string(), size: 14 }
-                                            " {banner.title}"
+                                            class: if has_image { "offer-card has-image" } else { "offer-card" },
+                                            if let Some(image) = image {
+                                                img {
+                                                    class: "offer-image",
+                                                    src: "{image}",
+                                                    alt: "",
+                                                    loading: "lazy",
+                                                }
+                                            }
+                                            div { class: "offer-top",
+                                                span { class: "offer-eyebrow", "Pay2Smart offer" }
+                                                span { class: "offer-go",
+                                                    Icon { name: "arrow-right".to_string(), size: 15 }
+                                                }
+                                            }
+                                            div { class: "offer-title", "{banner.title}" }
+                                            if !banner.subtitle.trim().is_empty() {
+                                                div { class: "offer-sub", "{banner.subtitle}" }
+                                            }
                                         }
-                                    } else {
-                                        div { class: "t", "{banner.title}" }
                                     }
-                                    div { class: "s", "{banner.subtitle}" }
+                                }
+                            }
+                        }
+                    }
+                    if banners.len() > 1 {
+                        div { class: "offers-dots", "data-offers-dots": "1",
+                            for index in 0..banners.len() {
+                                button {
+                                    class: if index == 0 { "offers-dot active" } else { "offers-dot" },
+                                    "data-offers-dot": "{index}",
+                                    aria_label: "Show offer {index + 1}",
                                 }
                             }
                         }

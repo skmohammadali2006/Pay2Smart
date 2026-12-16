@@ -419,6 +419,7 @@ pub fn Root() -> Element {
 
     if state.booting() {
         return rsx! {
+            style { dangerous_inner_html: "{crate::fonts::FONT_CSS}" }
             style { dangerous_inner_html: "{APP_CSS}" }
             div { class: "app splash-app",
                 div { class: "splash",
@@ -462,6 +463,7 @@ pub fn Root() -> Element {
     let toast = state.toast.read().clone();
 
     rsx! {
+        style { dangerous_inner_html: "{crate::fonts::FONT_CSS}" }
         style { dangerous_inner_html: "{APP_CSS}" }
         div { class: if signed_in { "app with-nav" } else { "app" },
             GlobalBackHandler {}
