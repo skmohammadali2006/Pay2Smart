@@ -21,6 +21,7 @@ pub fn WalletPage() -> Element {
     let mut error = use_signal(|| None::<String>);
     let mut notice = use_signal(|| None::<String>);
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
 
     let api = app.client();
     let api_ledger = api.clone();
@@ -102,16 +103,23 @@ pub fn WalletPage() -> Element {
                 h1 { "Wallet" }
             }
             button {
-                class: "icon-btn",
+                class: if refreshing() { "icon-btn is-busy" } else { "icon-btn" },
+                disabled: refreshing(),
                 onclick: move |_| {
+                    if refreshing() { return; }
+                    refreshing.set(true);
                     generation += 1;
-                    spawn(async move { app.refresh_home_data().await; });
+                    spawn(async move {
+                        app.refresh_home_data().await;
+                        refreshing.set(false);
+                        app.toast_msg("Wallet refreshed");
+                    });
                 },
                 Icon { name: "refresh".to_string(), size: 18 }
             }
         }
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "wallet",
             div { class: "wallet-balance-card",
                 div { class: "wallet-balance-head",
                     div { class: "wallet-balance-label",
@@ -514,8 +522,11 @@ pub fn WalletPage() -> Element {
                         for entry in &entries {
                             {
                                 let credit = entry.delta_paise >= 0;
-                                let kind = kind_label(&entry.entry_type);
-                                let note = entry.note.clone().filter(|n| !n.trim().is_empty());
+                                let signed = if credit {
+                                    format!("+{}", inr(entry.delta_paise))
+                                } else {
+                                    inr(entry.delta_paise)
+                                };
                                 rsx! {
                                     div { class: "list-item",
                                         div {
@@ -526,19 +537,14 @@ pub fn WalletPage() -> Element {
                                             }
                                         }
                                         div { class: "list-body",
-                                            div { class: "list-title", "{kind}" }
                                             div { class: "list-sub",
                                                 "{human_time(Some(entry.created_at.as_str()))}"
-                                                if let Some(text) = note {
-                                                    " · {text}"
-                                                }
                                             }
                                         }
                                         div { class: "list-right",
-                                            div { class: if credit { "amount in" } else { "amount out" },
-                                                "{inr(entry.delta_paise)}"
+                                            div { class: if credit { "amount in big" } else { "amount out big" },
+                                                "{signed}"
                                             }
-                                            div { class: "small muted", "Bal {inr(entry.balance_after_paise)}" }
                                         }
                                     }
                                 }
@@ -548,18 +554,18 @@ pub fn WalletPage() -> Element {
                 }
             }
         }
-    }
-}
 
-fn kind_label(kind: &str) -> &'static str {
-    match kind {
-        "topup" => "Wallet top-up",
-        "recharge" => "Recharge / bill payment",
-        "refund" => "Refund",
-        "cashback" => "Cashback",
-        "referral" => "Referral bonus",
-        "adjustment" => "Adjustment",
-        "reversal" => "Reversal",
-        _ => "Wallet transaction",
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Wallet refreshed");
+                });
+            }
+        }
     }
 }

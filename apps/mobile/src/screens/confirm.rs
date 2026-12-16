@@ -48,7 +48,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
     let draft_amount = draft.amount_paise;
 
     rsx! {
-        {header(app, "Confirm payment".to_string(), draft.category_name.clone())}
+        {header(app, "Confirm payment".to_string())}
 
         div { class: "screen",
             div { class: "card pad",

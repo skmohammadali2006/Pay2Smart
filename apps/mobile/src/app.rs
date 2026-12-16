@@ -287,6 +287,9 @@ impl App {
 
     pub async fn refresh_home_data(mut self) {
         let Some(api) = self.client() else { return };
+        if let Ok(settings) = api.public_settings().await {
+            self.settings.set(settings);
+        }
         if let Ok(categories) = api.categories().await {
             self.categories.set(categories);
         }
@@ -417,9 +420,11 @@ pub fn Root() -> Element {
         );
     });
 
+    let font_css = crate::fonts::font_css();
+
     if state.booting() {
         return rsx! {
-            style { dangerous_inner_html: "{crate::fonts::FONT_CSS}" }
+            style { dangerous_inner_html: "{font_css}" }
             style { dangerous_inner_html: "{APP_CSS}" }
             div { class: "app splash-app",
                 div { class: "splash",
@@ -463,7 +468,7 @@ pub fn Root() -> Element {
     let toast = state.toast.read().clone();
 
     rsx! {
-        style { dangerous_inner_html: "{crate::fonts::FONT_CSS}" }
+        style { dangerous_inner_html: "{font_css}" }
         style { dangerous_inner_html: "{APP_CSS}" }
         div { class: if signed_in { "app with-nav" } else { "app" },
             GlobalBackHandler {}

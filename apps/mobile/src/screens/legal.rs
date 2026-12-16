@@ -32,7 +32,7 @@ pub fn LegalPage(slug: String, title: String) -> Element {
         .collect();
 
     rsx! {
-        {header(app, title, String::new())}
+        {header(app, title)}
         div { class: "screen",
 
             if paragraphs.is_empty() {

@@ -34,34 +34,44 @@ pub fn NotificationsPage() -> Element {
     });
 
     let list = items.read().clone().unwrap_or_default();
+    let new_count = list.iter().filter(|n| n.read_at.is_none()).count();
 
     rsx! {
-        {header(app, "Notifications".to_string(), String::new())}
+        {header(app, "Notifications".to_string())}
 
         div { class: "screen",
             if list.is_empty() {
-                EmptyState {
-                    icon: "bell".to_string(),
-                    title: "You are all caught up".to_string(),
-                    text: "Payment receipts, refunds and offers from Pay2Smart will appear here.".to_string(),
+                div { class: "notif-empty",
+                    div { class: "notif-empty-mark", Icon { name: "bell".to_string(), size: 28 } }
+                    h2 { "You are all caught up" }
+                    p { "Payment receipts, refunds and offers will land here the moment they happen." }
                 }
             } else {
-                div { style: "display:flex;flex-direction:column;gap:10px;margin-top:8px;",
+                div { class: "notif-intro",
+                    h2 { "Inbox" }
+                    span {
+                        if new_count > 0 {
+                            "{new_count} new · {list.len()} total"
+                        } else {
+                            "{list.len()} updates"
+                        }
+                    }
+                }
+                div { class: "notif-list",
                     for item in &list {
                         {
                             let unread = item.read_at.is_none();
                             let (icon, tone) = match item.action_type.as_str() {
-                                "wallet" => ("wallet", "emerald"),
-                                "orders" => ("receipt", ""),
-                                "support" => ("headset", "amber"),
+                                "wallet" => ("wallet", "wallet"),
+                                "orders" => ("receipt", "orders"),
+                                "support" => ("headset", "support"),
                                 _ => ("bell", ""),
                             };
                             let action = item.action_type.clone();
                             let value = item.action_value.clone().unwrap_or_default();
                             rsx! {
                                 button {
-                                    class: "card pad",
-                                    style: "text-align:left;width:100%;border:1px solid var(--line);",
+                                    class: if unread { "notif-card unread" } else { "notif-card" },
                                     onclick: move |_| {
                                         match action.as_str() {
                                             "wallet" => app.nav(Screen::Wallet),
@@ -74,19 +84,20 @@ pub fn NotificationsPage() -> Element {
                                             _ => {}
                                         }
                                     },
-                                    div { style: "display:flex;gap:12px;align-items:flex-start;",
-                                        div { class: "list-icon {tone}",
-                                            Icon { name: icon.to_string(), size: 18 }
-                                        }
-                                        div { class: "list-body",
-                                            div { style: "display:flex;align-items:center;gap:6px;",
-                                                div { class: "list-title", "{brand_copy(&item.title)}" }
-                                                if unread {
-                                                    span { class: "notif-dot inline" }
-                                                }
+                                    div { class: "notif-icon {tone}",
+                                        Icon { name: icon.to_string(), size: 18 }
+                                    }
+                                    div { style: "flex:1;min-width:0;",
+                                        div { class: "t",
+                                            span { "{brand_copy(&item.title)}" }
+                                            if unread {
+                                                span { class: "unread-dot" }
                                             }
-                                            div { class: "list-sub", style: "font-size:11.5px;", "{brand_copy(&item.body)}" }
-                                            div { class: "small muted mt-2", "{human_time(item.created_at.as_deref())}" }
+                                        }
+                                        div { class: "b", "{brand_copy(&item.body)}" }
+                                        div { class: "f",
+                                            span { class: "small muted", "{human_time(item.created_at.as_deref())}" }
+                                            span { class: "go", Icon { name: "arrow-right".to_string(), size: 13 } }
                                         }
                                     }
                                 }

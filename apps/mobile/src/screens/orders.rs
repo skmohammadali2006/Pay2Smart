@@ -202,7 +202,7 @@ pub fn OrderDetailPage(order: Order) -> Element {
     let discount = order.coupon_discount_paise();
 
     rsx! {
-        {header(app, format!("Order #{}", order.order_no), "Receipt and live status".to_string())}
+        {header(app, format!("Order #{}", order.order_no))}
 
         div { class: "screen",
             div { class: "card pad",

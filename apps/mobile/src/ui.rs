@@ -1,3 +1,4 @@
+use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::api::{civil_from_days, now_ms};
@@ -107,6 +108,7 @@ img { max-width: 100%; }
   transition: background .15s ease, transform .15s var(--ease);
 }
 .icon-btn:active { transform: scale(.94); background: var(--surface-2); }
+.icon-btn.is-busy svg { animation: spin .8s linear infinite; }
 .icon-btn.ghost { border: none; background: transparent; }
 .icon-btn.dark { background: var(--on-ink-soft); border-color: var(--on-ink-line); color: var(--on-ink); }
 .notif-dot {
@@ -114,6 +116,33 @@ img { max-width: 100%; }
   background: var(--danger); border: 1.5px solid var(--surface);
 }
 .notif-dot.inline { position: static; flex: none; border: 0; width: 6px; height: 6px; background: var(--ink); }
+
+/* Home notification control: calm paper button, ink bell, a real unread count. */
+.notif-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; flex: none; padding: 0; cursor: pointer;
+  border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  transition: transform .15s var(--ease), background .15s ease;
+}
+.notif-btn:active { transform: scale(.94); background: var(--surface-2); }
+.notif-btn .notif-count {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px;
+  padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--danger); color: #FFF6F4; border: 2px solid var(--paper);
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.notif-btn.has-unread { border-color: var(--line-strong); }
+.notif-btn.has-unread::after {
+  content: ""; position: absolute; inset: -1px; border-radius: 13px;
+  border: 1px solid var(--danger); opacity: 0;
+  animation: notifRing 2.6s var(--ease) infinite;
+}
+@keyframes notifRing {
+  0%, 68% { opacity: 0; transform: scale(1); }
+  76% { opacity: .55; }
+  100% { opacity: 0; transform: scale(1.18); }
+}
 
 .brandmark {
   display: inline-flex; align-items: center; justify-content: center;
@@ -143,6 +172,8 @@ img { max-width: 100%; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 2px 12px; }
 .section-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.2px; text-wrap: balance; }
 .section-head .link { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; background: none; border: 0; padding: 3px; }
+.section-head .link.busy svg { animation: spin .8s linear infinite; }
+.section-head .link:disabled { cursor: default; color: var(--muted); }
 .section-head .hint { font-size: 10.5px; color: var(--muted); }
 
 /* ----------------------------- cards ----------------------------- */
@@ -177,6 +208,9 @@ img { max-width: 100%; }
   font-size: 8px; font-weight: 600; padding: 2px 5px; border-radius: 999px;
   border: 2px solid var(--paper);
 }
+/* Badge colour is per service, as asked: credit card reads red, metro green. */
+.service .badge-dot.hot { background: #FBE9E7; color: #B42318; }
+.service .badge-dot.fresh { background: #E6F4EC; color: #177245; }
 
 /* ----------------------------- offers carousel ----------------------------- */
 .offers { margin-top: 2px; }
@@ -193,8 +227,8 @@ img { max-width: 100%; }
 .offer-card {
   position: relative; overflow: hidden; min-height: 150px; padding: 17px 18px 18px;
   display: flex; flex-direction: column; justify-content: flex-end;
-  border-radius: var(--radius-lg); background: var(--ink); color: var(--on-ink);
-  border: 1px solid rgba(248, 247, 243, .16); box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-lg); background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); box-shadow: var(--shadow);
   transition: transform .18s var(--ease);
 }
 .offer-slide:active .offer-card { transform: scale(.986); }
@@ -203,7 +237,7 @@ img { max-width: 100%; }
 }
 .offer-card.has-image::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: rgba(21, 21, 23, .64);
+  background: rgba(245, 244, 240, .84);
 }
 .offer-top {
   position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between;
@@ -211,19 +245,21 @@ img { max-width: 100%; }
 }
 .offer-eyebrow {
   font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--on-ink-muted);
+  color: var(--muted);
 }
 .offer-go {
   width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center;
-  background: var(--on-ink-soft); border: 1px solid var(--on-ink-line); color: var(--on-ink);
+  background: var(--ink); border: 1px solid var(--ink); color: var(--on-ink);
+  transition: transform .16s var(--ease);
 }
+.offer-slide:active .offer-go { transform: translateX(2px); }
 .offer-title {
-  position: relative; z-index: 1; margin-top: 16px; font-size: 19px; font-weight: 700;
-  letter-spacing: -.5px; line-height: 1.22; text-wrap: balance;
+  position: relative; z-index: 1; margin-top: 16px; font-size: 20px; font-weight: 700;
+  letter-spacing: -.55px; line-height: 1.2; text-wrap: balance; color: var(--ink);
 }
 .offer-sub {
   position: relative; z-index: 1; margin-top: 5px; max-width: 34ch;
-  font-size: 11.5px; line-height: 1.5; color: var(--on-ink-muted);
+  font-size: 11.5px; line-height: 1.5; color: var(--muted);
 }
 .offers-dots { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 11px; }
 .offers-dot {
@@ -232,6 +268,48 @@ img { max-width: 100%; }
   transition: width .22s var(--ease), background .22s ease;
 }
 .offers-dot.active { width: 20px; background: var(--ink); }
+
+/* ----------------------------- notifications ----------------------------- */
+.notif-intro {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 6px 2px 12px;
+}
+.notif-intro h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: -.2px; }
+.notif-intro span { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.notif-list { display: flex; flex-direction: column; gap: 10px; }
+.notif-card {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left;
+  padding: 14px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--surface); color: inherit; cursor: pointer; box-shadow: var(--shadow-sm);
+  transition: transform .15s var(--ease), border-color .15s ease, background .15s ease;
+}
+.notif-card:active { transform: scale(.987); background: var(--surface-2); }
+.notif-card.unread { border-color: var(--line-strong); }
+.notif-card .notif-icon {
+  width: 40px; height: 40px; border-radius: 12px; flex: none;
+  display: grid; place-items: center; background: var(--surface-2); color: var(--ink);
+}
+.notif-card .notif-icon.wallet { background: #E6F4EC; color: #177245; }
+.notif-card .notif-icon.orders { background: var(--info-soft); color: var(--info); }
+.notif-card .notif-icon.support { background: var(--warning-soft); color: var(--warning); }
+.notif-card .t { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.notif-card .unread-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex: none; }
+.notif-card .b {
+  margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.notif-card .f { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; }
+.notif-card .go {
+  width: 24px; height: 24px; border-radius: 999px; flex: none;
+  display: grid; place-items: center; background: var(--surface-2); color: var(--ink);
+}
+.notif-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 22px 40px; }
+.notif-empty-mark {
+  width: 66px; height: 66px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--ink); color: var(--on-ink); margin-bottom: 18px; box-shadow: var(--shadow);
+}
+.notif-empty h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.4px; }
+.notif-empty p { margin: 7px 0 0; max-width: 30ch; font-size: 12px; line-height: 1.55; color: var(--muted); }
 
 /* Legacy single banner card (kept for other surfaces). */
 .banner {
@@ -378,9 +456,12 @@ img { max-width: 100%; }
 .list-title { font-size: 13px; font-weight: 600; color: var(--text); }
 .list-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .list-right { text-align: right; flex: none; }
-.amount { font-size: 13px; font-weight: 700; }
-.amount.in { color: var(--ink); }
-.amount.out { color: var(--ink-2); }
+.amount { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The ledger is the one place colour carries meaning: money in is green,
+   money out is red. Everything else stays ink on paper. */
+.amount.in { color: #177245; }
+.amount.out { color: #B42318; }
+.amount.big { font-size: 15px; letter-spacing: -.2px; }
 
 /* ----------------------------- status ----------------------------- */
 .status { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 600; }
@@ -664,17 +745,17 @@ img { max-width: 100%; }
   display: flex; align-items: center; justify-content: center; width: 39px; height: 39px;
   flex: none; border-radius: 13px; background: #efeee9; color: #252528; border: 1px solid #e4e3dc;
 }
-.wallet-balance-kicker { font-size: 10px; line-height: 1.3; font-weight: 750; letter-spacing: .105em; color: #77777b; }
+.wallet-balance-kicker { font-size: 10px; line-height: 1.3; font-weight: 700; letter-spacing: .105em; color: #77777b; }
 .wallet-balance-caption { margin-top: 3px; font-size: 11px; color: #89898d; }
 .wallet-status {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 999px;
   border: 1px solid #e1e0d9; background: rgba(255,255,255,.76); color: #5d625d;
-  font-size: 9px; font-weight: 750; letter-spacing: .08em; flex: none;
+  font-size: 9px; font-weight: 700; letter-spacing: .08em; flex: none;
 }
 .wallet-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #71866d; }
 .wallet-balance-amount {
   margin-top: 20px; color: #171719; font-size: clamp(34px, 9vw, 42px);
-  font-weight: 740; line-height: 1.06; letter-spacing: -.055em; font-variant-numeric: tabular-nums;
+  font-weight: 700; line-height: 1.06; letter-spacing: -.055em; font-variant-numeric: tabular-nums;
 }
 .wallet-balance-divider { height: 1px; margin: 17px 0 12px; background: #e8e7e1; }
 .wallet-balance-foot { justify-content: space-between; gap: 10px; color: #77777b; font-size: 10.5px; }
@@ -686,7 +767,7 @@ img { max-width: 100%; }
 }
 .wallet-process-step { min-width: 0; display: flex; flex-direction: column; gap: 7px; padding: 13px 11px 14px; }
 .wallet-process-step + .wallet-process-step { border-left: 1px solid var(--line); }
-.wallet-process-number { color: #85858a; font-size: 9px; line-height: 1; font-weight: 750; letter-spacing: .12em; }
+.wallet-process-number { color: #85858a; font-size: 9px; line-height: 1; font-weight: 700; letter-spacing: .12em; }
 .wallet-process-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .wallet-process-copy strong { color: #29292c; font-size: 11px; line-height: 1.25; font-weight: 700; }
 .wallet-process-copy span { color: #828287; font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -1113,8 +1194,129 @@ pub fn BrandMark() -> Element {
     }
 }
 
+/// Pull-to-refresh gesture. The browser keeps the scroll position, so a pull
+/// only starts at the very top of the page; past the threshold the script
+/// pings Rust through `document::eval` and the screen refreshes for real.
+pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
+(function () {
+  var tries = 0;
+  function start() {
+    var root = document.querySelector('[data-ptr]');
+    if (!root) {
+      if (tries++ < 90) requestAnimationFrame(start);
+      return;
+    }
+    var old = document.getElementById('p2s-ptr');
+    if (old) old.remove();
+
+    var indicator = document.createElement('div');
+    indicator.id = 'p2s-ptr';
+    indicator.setAttribute('aria-hidden', 'true');
+    indicator.style.cssText = 'position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));z-index:140;display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;background:#151517;color:#F8F7F3;font-family:Satoshi,system-ui,sans-serif;font-size:11.5px;font-weight:600;letter-spacing:.01em;box-shadow:0 12px 32px rgba(21,21,23,.28);transform:translate(-50%,-160%);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none;';
+    var ring = document.createElement('span');
+    ring.id = 'p2s-ptr-ring';
+    ring.style.cssText = 'width:13px;height:13px;border-radius:50%;border:2px solid rgba(248,247,243,.32);border-top-color:#F8F7F3;';
+    var text = document.createElement('span');
+    text.textContent = 'Pull to refresh';
+    indicator.appendChild(ring);
+    indicator.appendChild(text);
+    document.body.appendChild(indicator);
+
+    var startY = 0;
+    var distance = 0;
+    var tracking = false;
+    var busy = false;
+
+    function setVisible(show) {
+      indicator.style.transform = show ? 'translate(-50%,0)' : 'translate(-50%,-160%)';
+      indicator.style.opacity = show ? '1' : '0';
+    }
+    function paint(label, spinning) {
+      text.textContent = label;
+      ring.style.animation = spinning ? 'spin .7s linear infinite' : 'none';
+    }
+
+    root.addEventListener('touchstart', function (event) {
+      if (busy || event.touches.length !== 1) return;
+      if (window.scrollY > 0) return;
+      tracking = true;
+      startY = event.touches[0].clientY;
+      distance = 0;
+    }, { passive: true });
+
+    root.addEventListener('touchmove', function (event) {
+      if (!tracking || event.touches.length !== 1) return;
+      var dy = event.touches[0].clientY - startY;
+      if (dy <= 0) {
+        distance = 0;
+        if (!busy) setVisible(false);
+        return;
+      }
+      if (window.scrollY > 0) {
+        tracking = false;
+        if (!busy) setVisible(false);
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
+      distance = Math.min(130, dy);
+      if (distance < 10) {
+        if (!busy) setVisible(false);
+        return;
+      }
+      setVisible(true);
+      paint(distance >= 78 ? 'Release to refresh' : 'Pull to refresh', false);
+    }, { passive: false });
+
+    function finish() {
+      if (!tracking) return;
+      tracking = false;
+      if (distance >= 78) {
+        busy = true;
+        paint('Refreshing…', true);
+        try { dioxus.send('refresh'); } catch (_) {}
+        setTimeout(function () {
+          busy = false;
+          distance = 0;
+          setVisible(false);
+        }, 1500);
+      } else {
+        distance = 0;
+        setVisible(false);
+      }
+    }
+    root.addEventListener('touchend', finish, { passive: true });
+    root.addEventListener('touchcancel', finish, { passive: true });
+
+    var guard = setInterval(function () {
+      if (!root.isConnected) {
+        clearInterval(guard);
+        if (indicator.parentNode) indicator.parentNode.removeChild(indicator);
+      }
+    }, 900);
+  }
+  start();
+})();
+"#;
+
+/// Mounts the pull gesture on the nearest `[data-ptr]` screen container.
+#[component]
+pub fn PullToRefresh(on_refresh: EventHandler<()>) -> Element {
+    use_hook(move || {
+        spawn(async move {
+            let mut eval = document::eval(PULL_TO_REFRESH_SCRIPT);
+            while let Ok(message) = eval.recv::<String>().await {
+                if message == "refresh" {
+                    on_refresh.call(());
+                }
+            }
+        });
+    });
+    rsx! {}
+}
+
 /// Sticky header with a working back button, used by every pushed screen.
-pub fn header(app: crate::app::App, title: String, subtitle: String) -> Element {
+/// Sub-headings are deliberately gone: the title alone names the task.
+pub fn header(app: crate::app::App, title: String) -> Element {
     rsx! {
         div { class: "topbar",
             button {
@@ -1124,9 +1326,6 @@ pub fn header(app: crate::app::App, title: String, subtitle: String) -> Element 
             }
             div { class: "grow",
                 h1 { "{title}" }
-                if !subtitle.trim().is_empty() {
-                    p { "{subtitle}" }
-                }
             }
         }
     }

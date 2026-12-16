@@ -148,7 +148,7 @@ fn PlanService(category: Category) -> Element {
     let draft_cat_icon = category.icon.clone();
 
     rsx! {
-        {header(app, cat_name.clone(), category.tagline.clone())}
+        {header(app, cat_name.clone())}
 
         div { class: "screen",
             div { class: "card pad",
@@ -423,7 +423,7 @@ fn BillerService(category: Category) -> Element {
         .unwrap_or(app.settings.read().max_recharge_paise);
 
     rsx! {
-        {header(app, cat_name.clone(), category.tagline.clone())}
+        {header(app, cat_name.clone())}
 
         div { class: "screen",
             if selected.is_none() {

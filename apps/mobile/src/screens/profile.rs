@@ -319,7 +319,7 @@ pub fn TpinPage() -> Element {
         new_pin().len() == 4 && new_pin() == confirm_pin() && (!has_tpin || old_pin().len() == 4);
 
     rsx! {
-        {header(app, if has_tpin { "Change TPIN".to_string() } else { "Create TPIN".to_string() }, String::new())}
+        {header(app, if has_tpin { "Change TPIN".to_string() } else { "Create TPIN".to_string() })}
 
         div { class: "screen",
             div { class: "card pad",

@@ -251,7 +251,7 @@ pub fn TicketPage(id: String, subject: String) -> Element {
     let list: Vec<Message> = messages.read().clone().unwrap_or_default();
 
     rsx! {
-        {header(app, subject.clone(), "Support ticket".to_string())}
+        {header(app, subject.clone())}
 
         div { class: "screen", style: "display:flex;flex-direction:column;min-height:calc(100dvh - 210px);",
             div { style: "flex:1;display:flex;flex-direction:column;gap:10px;padding:4px 0 16px;",

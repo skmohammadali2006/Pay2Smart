@@ -141,17 +141,19 @@ pub fn HomePage() -> Element {
                 h1 { "Hi, {first_name}" }
             }
             button {
-                class: "icon-btn",
+                class: if unread > 0 { "notif-btn has-unread" } else { "notif-btn" },
                 onclick: move |_| app.nav(Screen::Notifications),
-                style: "position: relative;width:38px;height:38px;border-radius:12px;",
-                Icon { name: "bell".to_string(), size: 18 }
+                aria_label: if unread > 0 { format!("Notifications, {unread} unread") } else { "Notifications".to_string() },
+                Icon { name: "bell".to_string(), size: 19 }
                 if unread > 0 {
-                    span { class: "notif-dot" }
+                    span { class: "notif-count",
+                        if unread > 9 { "9+" } else { "{unread}" }
+                    }
                 }
             }
         }
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "home",
             if settings.maintenance_mode {
                 div { class: "alert warn",
                     Icon { name: "warning".to_string(), size: 16 }
@@ -261,7 +263,7 @@ pub fn HomePage() -> Element {
             div { class: "section-head",
                 h2 { "All services" }
                 button {
-                    class: "link",
+                    class: if refreshing() { "link busy" } else { "link" },
                     disabled: refreshing(),
                     onclick: move |_| {
                         if refreshing() { return; }
@@ -269,7 +271,7 @@ pub fn HomePage() -> Element {
                         spawn(async move {
                             app.refresh_home_data().await;
                             refreshing.set(false);
-                            app.toast_msg("Services refreshed");
+                            app.toast_msg("Everything is up to date");
                         });
                     },
                     Icon { name: "refresh".to_string(), size: 12 }
@@ -333,6 +335,18 @@ pub fn HomePage() -> Element {
                 }
             }
         }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Everything is up to date");
+                });
+            }
+        }
     }
 }
 
@@ -340,6 +354,11 @@ fn service_tile(app: App, category: &crate::models::Category) -> Element {
     let id = category.id.clone();
     let icon = icon_for(&category.icon);
     let badge = category.badge.clone();
+    let badge_class = match category.id.as_str() {
+        "credit_card" => "badge-dot hot",
+        "metro" => "badge-dot fresh",
+        _ => "badge-dot",
+    };
     rsx! {
         button {
             class: "service",
@@ -348,7 +367,7 @@ fn service_tile(app: App, category: &crate::models::Category) -> Element {
                 class: "bubble tint",
                 Icon { name: icon.to_string(), size: 22 }
                 if let Some(text) = badge {
-                    span { class: "badge-dot", "{text}" }
+                    span { class: badge_class, "{text}" }
                 }
             }
             span { class: "label", "{category.name}" }
