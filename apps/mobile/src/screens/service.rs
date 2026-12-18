@@ -68,6 +68,7 @@ fn PlanService(category: Category) -> Element {
     let mut account = use_signal(String::new);
     let mut operator = use_signal(|| None::<String>);
     let mut circle = use_signal(String::new);
+    let mut custom_amount = use_signal(String::new);
     let mut error = use_signal(|| None::<String>);
 
     let api_ops = api.clone();
@@ -128,10 +129,24 @@ fn PlanService(category: Category) -> Element {
 
     let operator_list = operators.read().clone().unwrap_or_default();
     let circle_list = circles.read().clone().unwrap_or_default();
+    let plans_loading = plans.read().is_none();
     let plan_list = plans.read().clone().unwrap_or_default();
     let selected_operator = operator();
     let selected_circle = circle();
     let account_ready = account().trim().len() >= 3;
+    let min_amount = app.settings.read().min_recharge_paise.max(1);
+    let max_amount = app.settings.read().max_recharge_paise;
+    let parsed_custom = parse_rupees(&custom_amount());
+    let selected_op_name = operator_list
+        .iter()
+        .find(|o| Some(o.code.as_str()) == selected_operator.as_deref())
+        .map(|o| o.name.clone())
+        .unwrap_or_else(|| cat_name.clone());
+    let selected_circle_name = circle_list
+        .iter()
+        .find(|c| c.code == selected_circle)
+        .map(|c| c.name.clone())
+        .unwrap_or_default();
     let needs_circle = category.id == "mobile";
     let icon = icon_for(&category.icon);
     let op_step = if needs_circle { "3" } else { "2" };
@@ -146,6 +161,13 @@ fn PlanService(category: Category) -> Element {
     let draft_cat_id = category.id.clone();
     let draft_cat_name = category.name.clone();
     let draft_cat_icon = category.icon.clone();
+    let custom_cat_id = draft_cat_id.clone();
+    let custom_cat_name = draft_cat_name.clone();
+    let custom_cat_icon = draft_cat_icon.clone();
+    let custom_circle = selected_circle.clone();
+    let custom_circle_name = selected_circle_name.clone();
+    let custom_op_name = selected_op_name.clone();
+    let custom_account_label_lower = account_label_lower.clone();
 
     rsx! {
         {header(app, cat_name.clone())}
@@ -255,10 +277,17 @@ fn PlanService(category: Category) -> Element {
             }
 
             if plan_list.is_empty() {
-                div { class: "card pad",
-                    div { class: "loading",
-                        div { class: "spinner" }
-                        span { "Loading plans…" }
+                if plans_loading {
+                    div { class: "card pad",
+                        div { class: "loading",
+                            div { class: "spinner" }
+                            span { "Loading plans…" }
+                        }
+                    }
+                } else {
+                    div { class: "alert info",
+                        Icon { name: "info".to_string(), size: 16 }
+                        span { "No plans are listed for this operator. Enter a custom amount below." }
                     }
                 }
             } else {
@@ -329,6 +358,91 @@ fn PlanService(category: Category) -> Element {
                         }
                     }
                 }
+            }
+
+            div { class: "section-head", style: "margin-top:18px;",
+                h2 { "Or enter a custom amount" }
+                span { class: "hint", "Min {inr(min_amount)} · Max {inr(max_amount)}" }
+            }
+            div { class: "card pad",
+                div { class: "inline-amount",
+                    span { "₹" }
+                    input {
+                        r#type: "tel",
+                        inputmode: "decimal",
+                        placeholder: "Enter amount",
+                        value: "{custom_amount}",
+                        oninput: move |e| {
+                            let clean: String = e
+                                .value()
+                                .chars()
+                                .filter(|c| c.is_ascii_digit() || *c == '.')
+                                .take(10)
+                                .collect();
+                            custom_amount.set(clean);
+                            error.set(None);
+                        },
+                    }
+                }
+                div { class: "amount-quick",
+                    for preset in [100i64, 200, 300, 500, 1000] {
+                        button {
+                            class: "chip",
+                            onclick: move |_| {
+                                let value = (preset * 100).clamp(min_amount, max_amount.max(min_amount));
+                                custom_amount.set(input_rupees(value));
+                                error.set(None);
+                            },
+                            "₹{preset}"
+                        }
+                    }
+                }
+                button {
+                    class: "btn primary full mt-4",
+                    disabled: !account_ready || selected_operator.is_none() || parsed_custom.is_none(),
+                    onclick: move |_| {
+                        if !account_ready {
+                            error.set(Some(format!("Enter the {} above to continue.", custom_account_label_lower.clone())));
+                            return;
+                        }
+                        let Some(code) = operator() else {
+                            error.set(Some("Choose an operator first.".into()));
+                            return;
+                        };
+                        let Some(value) = parse_rupees(&custom_amount()) else {
+                            error.set(Some("Enter the recharge amount.".into()));
+                            return;
+                        };
+                        if value < min_amount {
+                            error.set(Some(format!("Minimum recharge amount is {}.", inr(min_amount))));
+                            return;
+                        }
+                        if value > max_amount {
+                            error.set(Some(format!("Maximum recharge amount is {}.", inr(max_amount))));
+                            return;
+                        }
+                        let draft = Draft {
+                            category_id: custom_cat_id.clone(),
+                            category_name: custom_cat_name.clone(),
+                            category_icon: custom_cat_icon.clone(),
+                            operator_code: Some(code),
+                            operator_name: custom_op_name.clone(),
+                            biller_id: None,
+                            biller_name: String::new(),
+                            account_ref: account().trim().to_string(),
+                            circle_code: if custom_circle.is_empty() { None } else { Some(custom_circle.clone()) },
+                            circle_name: custom_circle_name.clone(),
+                            plan_id: None,
+                            amount_paise: value,
+                            plan_label: "Custom amount".to_string(),
+                            coupon: String::new(),
+                        };
+                        app.nav(Screen::Confirm { draft });
+                    },
+                    "Continue"
+                    Icon { name: "arrow-right".to_string(), size: 18 }
+                }
+                div { class: "hint mt-2", "Use this if your plan or top-up amount is not listed above." }
             }
 
             if let Some(message) = error() {
