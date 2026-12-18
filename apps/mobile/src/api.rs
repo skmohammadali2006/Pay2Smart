@@ -596,6 +596,23 @@ impl Api {
             .ok_or_else(|| ApiError::new("Order not found.", "ORDER_NOT_FOUND", 404))
     }
 
+    /// Asks the recharge edge function to refresh a pending order. For live
+    /// Robotik orders this triggers a throttled (90s) provider status check;
+    /// for other orders it returns the latest database row.
+    pub async fn refresh_order(&self, id: &str) -> Result<Order, ApiError> {
+        let value = self
+            .function(
+                "recharge",
+                json!({ "action": "status", "order_id": id }),
+            )
+            .await?;
+        let envelope: OrderEnvelope = serde_json::from_value(value)
+            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected order.", "PARSE", 0))?;
+        envelope
+            .order
+            .ok_or_else(|| ApiError::new("Order not found.", "ORDER_NOT_FOUND", 404))
+    }
+
     pub async fn support_tickets(&self) -> Result<Vec<Ticket>, ApiError> {
         let value = self
             .function("support", json!({ "action": "list" }))

@@ -101,12 +101,11 @@ const orderRes2 = await one(
   [user.id, plan.id, plan.amount_paise, "idem-mobile-0002"]
 );
 const order2 = orderRes2.o;
-check("coupon discount recorded", Number(order2.cashback_paise) > 0
-  && Number(order2.coupon_code === "WELCOME10" ? 1 : 0) === 1);
-const couponPayable = Math.max(
-  Number(plan.amount_paise) - Number(order2.cashback_paise),
-  0
-);
+const order2Discount = Number(order2.meta?.coupon_discount_paise ?? 0);
+check("coupon discount recorded", order2Discount > 0
+  && Number(order2.cashback_paise) === 0
+  && order2.coupon_code === "WELCOME10");
+const couponPayable = Math.max(Number(plan.amount_paise) - order2Discount, 0);
 check("coupon reduces wallet debit", (await wallet(user.id)) === 50000
   - Number(plan.amount_paise)
   - couponPayable);
@@ -116,6 +115,12 @@ check("failed order refunds discounted payable amount", (await wallet(user.id)) 
 check("refund ledger written", (await one(
   "select count(*)::int n from wallet_ledger where user_id=$1 and entry_type='refund'", [user.id]
 )).n === 1);
+const failNote = await one(
+  "select body from notifications where action_value=$1 order by id desc limit 1",
+  [order2.id]
+);
+check("failure notification shows discounted payable",
+  failNote.body.includes((couponPayable / 100).toFixed(2)));
 
 // Second coupon use must be rejected
 let couponRejected = false;
@@ -175,5 +180,135 @@ try {
 }
 check("wallet writes blocked for customers", walletWriteBlocked);
 await db.query("reset role");
+
+// ---------------------------------------------------------------------------
+// Robotik provider flow, pending settlement and provider metadata
+// ---------------------------------------------------------------------------
+const operatorCodes = (await db.query(
+  "select code, provider_code from operators where category_id='mobile' and code in ('airtel','jio') order by code"
+)).rows;
+check("confirmed Robotik operator codes seeded",
+  operatorCodes.length === 2
+  && operatorCodes.every((o) => o.code === "airtel" ? o.provider_code === "1" : o.provider_code === "16"));
+
+await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
+const beforeProvider = await wallet(user.id);
+const providerOrder = (await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000010',null,$2,$3,null,'idem-provider-0001','{}'::jsonb) o`,
+  [user.id, plan.id, plan.amount_paise]
+)).o;
+check("live provider order can start", providerOrder.status === "processing");
+check("provider claim succeeds once",
+  (await one("select claim_recharge_provider($1) ok", [providerOrder.id])).ok === true
+  && (await one("select claim_recharge_provider($1) ok", [providerOrder.id])).ok === false);
+
+const pendingResult = await one(
+  `select record_provider_result($1,'pending',null,null,'pending','Awaiting operator',null,null,'{}'::jsonb,90) r`,
+  [providerOrder.id]
+);
+let row = await one("select status, provider_status, provider_message, provider_checked_at, provider_next_check_at from orders where id=$1", [providerOrder.id]);
+check("provider pending keeps order processing", pendingResult.r.status === "processing"
+  && row.status === "processing" && row.provider_status === "pending"
+  && row.provider_checked_at !== null && row.provider_next_check_at !== null);
+check("provider pending does not refund", (await wallet(user.id)) === beforeProvider - Number(plan.amount_paise));
+check("status check throttled for 90s",
+  (await one("select claim_status_check($1, 90) ok", [providerOrder.id])).ok === false);
+await db.query(
+  "update orders set provider_checked_at = now() - interval '91 seconds', provider_next_check_at = null where id=$1",
+  [providerOrder.id]
+);
+check("status check allowed after 90s",
+  (await one("select claim_status_check($1, 90) ok", [providerOrder.id])).ok === true);
+
+const settled = await one(
+  `select record_provider_result($1,'success','RTX-1',null,'success','Recharge successful','RID-1','REQ-1','{}'::jsonb,90) r`,
+  [providerOrder.id]
+);
+row = await one("select status, provider_status, provider_ref, provider_recharge_id, provider_req_id from orders where id=$1", [providerOrder.id]);
+check("provider success settles order and refs", settled.r.status === "success"
+  && row.status === "success" && row.provider_status === "success"
+  && row.provider_ref === "RTX-1" && row.provider_recharge_id === "RID-1" && row.provider_req_id === "REQ-1");
+const afterProviderSuccess = await wallet(user.id);
+const lateResult = await one(
+  `select record_provider_result($1,'failure',null,'late failure','failed','late',null,null,'{}'::jsonb,90) r`,
+  [providerOrder.id]
+);
+check("settled order ignores later provider result", lateResult.r.ignored === true
+  && (await one("select status from orders where id=$1", [providerOrder.id])).status === "success"
+  && (await wallet(user.id)) === afterProviderSuccess);
+
+// Cashback is credited on success without reducing the amount debited up front.
+await db.query("update app_settings set cashback_percent_bps = 200 where id = 1");
+const beforeCashback = await wallet(user.id);
+const cashbackOrder = (await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000011',null,$2,$3,null,'idem-cashback-0001','{}'::jsonb) o`,
+  [user.id, plan.id, plan.amount_paise]
+)).o;
+const expectedCashback = (Number(plan.amount_paise) * 200) / 10000;
+check("cashback does not reduce upfront debit", Number(cashbackOrder.cashback_paise) === expectedCashback
+  && (await wallet(user.id)) === beforeCashback - Number(plan.amount_paise));
+await db.query("select finish_recharge($1, true, 'CB-1', null)", [cashbackOrder.id]);
+check("cashback credited once on success", (await wallet(user.id)) === beforeCashback - Number(plan.amount_paise) + expectedCashback);
+await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
+
+// Admin manual refund on a successful coupon order returns the discounted payable.
+const refundOrder = (await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000012',null,$2,$3,'RECHARGE20','idem-adminrefund-0001','{}'::jsonb) o`,
+  [user.id, (await one("select id from plans where operator_code='jio' and amount_paise=19900")).id, 19900]
+)).o;
+const refundPayable = Number(refundOrder.meta.payable_amount_paise);
+const beforeAdminRefund = await wallet(user.id);
+await db.query("select finish_recharge($1, true, 'RF-1', null)", [refundOrder.id]);
+await asUser(staffAuth.id);
+const refunded = await one("select admin_refund_order($1, 'test refund') r", [refundOrder.id]);
+check("admin refund returns coupon-adjusted payable", refunded.r.status === "refunded"
+  && (await wallet(user.id)) === beforeAdminRefund + refundPayable
+  && Boolean(await one("select 1 from orders where id=$1 and status='refunded'", [refundOrder.id])));
+check("refund notification uses payable", (await one(
+  "select body from notifications where action_value=$1 order by id desc limit 1", [refundOrder.id]
+)).body.includes((refundPayable / 100).toFixed(2)));
+await asUser(user.id);
+
+// Pending submitted orders cannot be manually refunded; failures refund once.
+const failOrder = (await one(
+  `select start_recharge($1,'mobile','jio',null,'9000000013',null,$2,$3,null,'idem-provider-fail-0001','{}'::jsonb) o`,
+  [user.id, (await one("select id from plans where operator_code='jio' and amount_paise=19900")).id, 19900]
+)).o;
+await db.query("select claim_recharge_provider($1)", [failOrder.id]);
+const failPayable = Number(failOrder.meta.payable_amount_paise);
+const beforeFailProvider = await wallet(user.id);
+await db.query(
+  `select record_provider_result($1,'pending',null,null,'pending','Awaiting operator',null,null,'{}'::jsonb,90)`,
+  [failOrder.id]
+);
+await asUser(staffAuth.id);
+let blockedPendingRefund = false;
+try {
+  await db.query("select admin_refund_order($1, 'should not work')", [failOrder.id]);
+} catch (e) {
+  blockedPendingRefund = /ORDER_STILL_PROCESSING/.test(e.message);
+}
+check("pending submitted order cannot be manually refunded", blockedPendingRefund);
+await asUser(user.id);
+const failedProvider = await one(
+  `select record_provider_result($1,'failure',null,'Operator declined','failed','Operator declined',null,null,'{}'::jsonb,90) r`,
+  [failOrder.id]
+);
+check("provider failure refunds discounted payable once", failedProvider.r.status === "failed"
+  && (await wallet(user.id)) === beforeFailProvider + failPayable);
+const retryFail = await one(
+  `select record_provider_result($1,'failure',null,'duplicate','failed','duplicate',null,null,'{}'::jsonb,90) r`,
+  [failOrder.id]
+);
+check("failed order not refunded twice", retryFail.r.ignored === true
+  && (await wallet(user.id)) === beforeFailProvider + failPayable);
+
+const adminView = await one(
+  "select payable_paise, coupon_discount_paise, provider_status, provider_recharge_id from admin_orders where id=$1",
+  [providerOrder.id]
+);
+check("admin_orders exposes provider and payable fields",
+  Number(adminView.payable_paise) === Number(plan.amount_paise)
+  && adminView.provider_status === "success" && adminView.provider_recharge_id === "RID-1");
 
 console.log("\nDatabase checks finished.");

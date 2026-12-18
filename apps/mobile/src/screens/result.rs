@@ -8,6 +8,10 @@ use crate::ui::*;
 #[component]
 pub fn ResultPage(order: Order) -> Element {
     let app = use_context::<App>();
+    let mut current = use_signal(|| order.clone());
+    let mut refreshing = use_signal(|| false);
+    let order = current();
+    let order_id = order.id.clone();
     let success = order.status == "success";
     let pending = order.status == "processing" || order.status == "created";
     let service_title = if order.category_id == "mobile" {
@@ -154,6 +158,37 @@ pub fn ResultPage(order: Order) -> Element {
                     class: "btn primary",
                     onclick: move |_| app.reset(Screen::Home),
                     "Done"
+                }
+            }
+
+            if pending {
+                button {
+                    class: "btn ghost mt-2",
+                    disabled: refreshing(),
+                    onclick: move |_| {
+                        if refreshing() { return; }
+                        let Some(api) = app.client() else { return };
+                        let id = order_id.clone();
+                        refreshing.set(true);
+                        spawn(async move {
+                            let result = match api.refresh_order(&id).await {
+                                Ok(fresh) => Ok(fresh),
+                                Err(_) => api.order(&id).await,
+                            };
+                            refreshing.set(false);
+                            if let Ok(fresh) = result {
+                                let settled = fresh.status == "success"
+                                    || fresh.status == "failed"
+                                    || fresh.status == "refunded";
+                                current.set(fresh);
+                                if settled {
+                                    app.refresh_home_data().await;
+                                }
+                            }
+                        });
+                    },
+                    Icon { name: "refresh".to_string(), size: 16 }
+                    if refreshing() { "Checking…" } else { "Refresh status" }
                 }
             }
 

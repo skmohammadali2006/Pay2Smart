@@ -100,18 +100,24 @@ pending ──proof submitted──> pending (utr + screenshot set)
 ### Order lifecycle
 
 ```
-place_order (RPC)                      recharge edge function
-  lock wallet                            verify token + profile
-  verify TPIN (bcrypt)                   load order
-  check limits/maintenance               call provider.pay()
-  debit full amount  ────────────────>   success: mark_order_success
-  store order + ledger                   failure: mark_order_failed (refund)
+start_recharge (RPC)                    recharge edge function
+  lock wallet / verify TPIN             verify token + profile
+  check limits/maintenance               claim provider submission (once)
+  debit payable (after coupon)           call provider.pay(full order value)
+  store order + ledger          ────────> success: finish_recharge(success)
+                                           failure: finish_recharge(failure, refund payable)
+                                           pending: record_provider_result(pending)
+                                                    keep status = processing
+status check (90s throttle) ─────────────> success / failed settles exactly once
 ```
 
-- The payable amount is the full order amount. Coupon discounts are **not** subtracted at payment time; they are credited as cashback after success. This keeps the provider amount and the wallet debit identical and avoids “paid ₹95 for a ₹100 recharge” mismatches.
-- `mark_order_failed` refunds the full debit and writes a `refund` ledger entry. It is idempotent.
-- `mark_order_success` credits coupon cashback and referral/commission entries exactly once.
-- The provider adapter is `DemoProvider` or `LiveProvider` in `_shared/provider.ts`. Live is a documented placeholder to map to your BBAS/aggregator.
+- `amount_paise` is always the full recharge value sent to the provider. A coupon reduces the wallet debit once via `meta.payable_amount_paise`; it is never credited back on success. Site-wide `cashback_percent_bps` is credited only after success and does **not** reduce the upfront debit. The two are mutually exclusive on a single order.
+- `start_recharge` stores a stable idempotency key and the normalised provider name (`robotik` in live mode, `demo` otherwise). Replaying the same tap returns the existing order.
+- `claim_recharge_provider` marks `provider_submitted_at` / `provider_order_id` atomically. Only the winning request calls the provider; replays and already-submitted orders never resubmit. The Robotik `order_id` is the order number, which is also the provider idempotency key.
+- **Pending is never settled speculatively.** Robotik `pending`, timeouts, HTTP 5xx and ambiguous 409 responses keep the order `processing`. `claim_status_check` throttles status checks to once every 90 seconds; `record_provider_result` settles only on `success` or `failure` via `finish_recharge`. Failure refunds the discounted payable amount once; success credits cashback once. Settled orders ignore later provider results.
+- Robotik adapter lives in `_shared/robotik.ts` (typed in `_shared/provider.ts`). It handles recharge POST, status_check GET, balance check, error mapping (400/401/403/404/409/422/429/502/503), keeps tokens out of logs/audit, and only stores whitelisted provider fields on the order (`provider_ref`, `provider_recharge_id`, `provider_req_id`, `provider_payload`).
+- `provider` edge function (staff `admin`/`ops` only) exposes `requery` for pending Robotik orders and `balance` for LAPU balance checks. Admin Orders shows provider status/IDs and a **Requery Robotik** action; Admin Catalog shows `provider_code` and a **Balance** button per operator.
+- The demo adapter remains available for non-live testing and for bill categories outside mobile/DTH until live biller APIs are added.
 
 ### Admin money actions
 
@@ -185,6 +191,7 @@ Root (app.rs)
 - `lib/supabase.ts` creates the browser client with the anon key and persists the session.
 - `lib/auth.tsx` loads the `staff` row after login; `Protected` blocks non-staff; `canManage(role, area)` mirrors the database roles in the UI.
 - `lib/media.ts` requests a presigned URL from `media`, PUTs the file, returns the public URL.
+- `lib/functions.ts` calls staff-only edge functions (`provider`) with the current session token.
 - Pages are plain React with local state and Supabase queries; no server cache layer is required at this scale.
 - Every list is limited (100 rows) and searchable by the fields staff actually use (UTR, phone, order number, email).
 - Top-ups show the screenshot inline before approval; approval is a single RPC and is audited.
@@ -195,7 +202,8 @@ Root (app.rs)
 
 | Function | Key behaviour |
 | --- | --- |
-| `recharge` | Rate-limits attempts, checks maintenance and limits, verifies TPIN, creates the order through `place_order`, calls the provider, settles via RPC. Refuses amounts outside category limits. |
+| `recharge` | Rate-limits attempts, checks maintenance and limits, verifies TPIN, creates the order through `start_recharge`, claims provider submission once, calls Robotik/demo, settles via `record_provider_result`. `action: "status"` runs a throttled Robotik status check for the caller's pending order. Refuses live categories without a confirmed operator mapping. |
+| `provider` | Staff-only (`admin`/`ops`): `requery` runs the throttled Robotik status check for a pending order and returns the updated admin order; `balance` returns Robotik LAPU balances for an operator ID. |
 | `topup` | Creates pending top-ups, returns UPI details/QR, stores proof, serves status. Demo instant-credit requires `provider_mode = demo` and the explicit `ALLOW_DEMO_TOPUP=true` secret. |
 | `support` | Creates tickets, appends messages, closes tickets. Customer sees staff replies through RLS. |
 | `media` | Verifies the user, checks folder permission, signs a 15-minute PUT URL with `aws4fetch`, returns the public URL. Requires the five `R2_*` secrets. |
@@ -206,7 +214,7 @@ All functions return `{ ok: false, error }` JSON on failure with an appropriate 
 
 ## 8. Extension points
 
-- **Real payment provider:** implement `LiveProvider` against your aggregator, set `BBPS_*` secrets, switch admin settings to `live`.
+- **Real payment provider:** Robotik covers mobile and DTH. Additional categories (BBPS/FASTag/electricity/etc.) need their provider endpoints added to `_shared/robotik.ts` and `LIVE_CATEGORIES` in `_shared/provider.ts`; operator/biller codes go in `operators.provider_code` or a new mapping table. Secrets: `ROBOTIK_API_TOKEN` (required), `ROBOTIK_BASE_URL`, `ROBOTIK_TIMEOUT_MS`. Remember Robotik's IP allowlist is incompatible with non-static Edge Function egress unless disabled or proxied.
 - **Automatic UPI reconciliation:** a scheduled function could poll a payment gateway and call `approve_topup` with a service token; keep manual review as a fallback.
 - **Push notifications:** the `notifications` table is the source of truth; add FCM and a device-token table, then send on insert.
 - **Multi-language:** add a `language` column to `content_pages` and localise strings in `ui.rs`; the schema is intentionally text-first.
@@ -216,7 +224,7 @@ All functions return `{ ok: false, error }` JSON on failure with an appropriate 
 
 ## 9. Testing strategy
 
-- `pnpm test:db` applies every migration to PGlite and tests the money paths, RLS isolation, TPIN, coupon limits and top-up idempotency. Run it after **every** SQL change.
+- `pnpm test:db` applies every migration to PGlite and tests the money paths, RLS isolation, TPIN, coupon/cashback semantics, provider pending/settlement throttling, admin refund payable amounts and top-up idempotency. Run it after **every** SQL change.
 - `cargo check --target wasm32-unknown-unknown --features web` catches Rust and rsx type errors without an Android toolchain.
 - `pnpm admin:build` runs TypeScript and Vite production build.
 - Manual device tests are listed in [android-build.md](android-build.md#8-install-and-test-on-a-phone).

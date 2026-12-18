@@ -34,6 +34,17 @@ export type AdminOrder = {
   completed_at: string | null;
   phone: string;
   full_name: string;
+  coupon_code?: string | null;
+  provider_status?: string | null;
+  provider_message?: string | null;
+  provider_order_id?: string | null;
+  provider_recharge_id?: string | null;
+  provider_req_id?: string | null;
+  provider_submitted_at?: string | null;
+  provider_checked_at?: string | null;
+  provider_next_check_at?: string | null;
+  payable_paise?: number;
+  coupon_discount_paise?: number;
 };
 
 export type Topup = {
@@ -92,6 +103,7 @@ export type Operator = {
   short_name: string;
   color: string;
   logo_text: string;
+  provider_code?: string | null;
   is_active: boolean;
   sort_order: number;
 };

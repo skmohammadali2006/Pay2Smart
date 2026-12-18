@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { callStaffFunction, type BalanceResponse } from "../lib/functions";
 import { useToast } from "../lib/toast";
 import { inr, percent, titleCase } from "../lib/format";
 import type { Biller, Category, Circle, Operator, Plan } from "../lib/types";
@@ -646,7 +647,7 @@ function PlansTab() {
 /* -------------------------------------------------------------------------- */
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
-  logo_text: "", is_active: true, sort_order: 0,
+  logo_text: "", provider_code: "", is_active: true, sort_order: 0,
 };
 
 function OperatorsTab() {
@@ -656,6 +657,10 @@ function OperatorsTab() {
   const [form, setForm] = useState<Operator | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [balanceFor, setBalanceFor] = useState<Operator | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [balanceData, setBalanceData] = useState<BalanceResponse["result"] | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -678,7 +683,11 @@ function OperatorsTab() {
     }
     setSaving(true);
     const exists = rows.some((r) => r.code === form.code);
-    const payload = { ...form, code: form.code.trim().toLowerCase() };
+    const payload = {
+      ...form,
+      code: form.code.trim().toLowerCase(),
+      provider_code: form.provider_code?.trim() || null,
+    };
     const { error } = exists
       ? await supabase.from("operators").update(payload).eq("code", payload.code)
       : await supabase.from("operators").insert(payload);
@@ -691,10 +700,31 @@ function OperatorsTab() {
     }
   }
 
+  async function checkBalance(op: Operator) {
+    if (!op.provider_code) return;
+    setBalanceFor(op);
+    setBalanceLoading(true);
+    setBalanceData(null);
+    setBalanceError(null);
+    try {
+      const response = await callStaffFunction<BalanceResponse>("provider", {
+        action: "balance",
+        operator_id: op.provider_code,
+      });
+      setBalanceData(response.result ?? null);
+    } catch (e) {
+      setBalanceError(e instanceof Error ? e.message : "Could not check the balance.");
+    } finally {
+      setBalanceLoading(false);
+    }
+  }
+
   return (
     <>
       <Card className="mb-3 flex items-center justify-between gap-2 p-3">
-        <p className="text-xs text-slate-500">Operators appear in mobile and DTH recharge.</p>
+        <p className="text-xs text-slate-500">
+          Operators appear in mobile and DTH recharge. Robotik ID is the provider_code sent to robo.pers.in (leave blank to disable live recharge for that operator).
+        </p>
         <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyOperator })}>Add operator</Button>
       </Card>
       <Card>
@@ -705,9 +735,10 @@ function OperatorsTab() {
                 <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="px-5 py-3 font-semibold">Operator</th>
                   <th className="px-3 py-3 font-semibold">Category</th>
+                  <th className="px-3 py-3 font-semibold">Robotik ID</th>
                   <th className="px-3 py-3 font-semibold">Colour</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -718,9 +749,17 @@ function OperatorsTab() {
                       <p className="font-mono text-[10px] text-slate-400">{o.code}</p>
                     </td>
                     <td className="px-3 py-3 text-xs capitalize text-slate-600">{o.category_id}</td>
+                    <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{o.provider_code || <span className="text-slate-300">—</span>}</td>
                     <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
                     <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); load(); }} /></td>
-                    <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...o })}><Pencil size={13} /></Button></td>
+                    <td className="px-5 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {o.provider_code ? (
+                          <Button variant="outline" size="sm" onClick={() => checkBalance(o)}>Balance</Button>
+                        ) : null}
+                        <Button variant="ghost" size="sm" onClick={() => setForm({ ...o, provider_code: o.provider_code ?? "" })}><Pencil size={13} /></Button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -738,6 +777,9 @@ function OperatorsTab() {
         {form ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
+            <Field label="Robotik operator ID" hint="provider_code from the Robotik API docs (e.g. 1, 16, m22). Blank disables live recharge.">
+              <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="1" />
+            </Field>
             <Field label="Category">
               <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
                 {categories.filter((c) => c.kind === "plan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -751,6 +793,63 @@ function OperatorsTab() {
             <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(balanceFor)}
+        onClose={() => setBalanceFor(null)}
+        title={balanceFor ? `LAPU balance · ${balanceFor.name}` : "LAPU balance"}
+        description={balanceFor?.provider_code ? `Robotik operator ID ${balanceFor.provider_code}` : ""}
+        footer={<Button variant="outline" onClick={() => setBalanceFor(null)}>Close</Button>}
+      >
+        {balanceLoading ? <Spinner label="Checking Robotik…" /> : balanceError ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs leading-relaxed text-rose-700">{balanceError}</div>
+        ) : balanceData ? (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Status</p>
+                <p className="mt-0.5 text-xs font-semibold capitalize text-slate-800">{balanceData.status}</p>
+              </div>
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Operator</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.operator || "—"}</p>
+              </div>
+              <div className="rounded-lg border border-slate-100 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">LAPUs</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.lapu_count ?? balanceData.balances?.length ?? 0}</p>
+              </div>
+            </div>
+            {balanceData.message ? <p className="text-xs text-slate-500">{balanceData.message}</p> : null}
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-400">
+                    <th className="px-3 py-2 font-semibold">LAPU</th>
+                    <th className="px-3 py-2 font-semibold">Status</th>
+                    <th className="px-3 py-2 text-right font-semibold">Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(balanceData.balances ?? []).map((b, idx) => (
+                    <tr key={`${b.lapu_id ?? idx}`} className="border-b border-slate-50 last:border-0">
+                      <td className="px-3 py-2">
+                        <p className="font-medium text-slate-700">{b.lapu_no || b.lapu_id || "—"}</p>
+                        {b.lapu_id && b.lapu_no ? <p className="font-mono text-[10px] text-slate-400">ID {b.lapu_id}</p> : null}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">{b.error || b.status || "—"}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                        {typeof b.balance === "number" ? `₹${b.balance.toLocaleString("en-IN")}` : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">No balance was returned.</p>
+        )}
       </Modal>
     </>
   );

@@ -2,9 +2,9 @@
 
 This guide assumes you have never created a Supabase project. It ends with:
 
-- all four migrations applied,
+- every migration in `supabase/migrations` applied,
 - email/password auth configured for the app,
-- the four edge functions deployed with their secrets,
+- the five edge functions deployed with their secrets,
 - one staff admin who can sign in to the admin website,
 - a quick end-to-end test of top-up and recharge.
 
@@ -89,6 +89,10 @@ The migrations must run **in filename order**:
 2. `20261212000200_functions.sql` — money engine, auth trigger, RPCs, views
 3. `20261212000300_rls.sql` — grants, RLS policies
 4. `20261212000400_seed.sql` — catalogue, billers, legal pages, settings
+5. `20261213000100_rebrand_pay2smart.sql` — Pay2Smart rename
+6. `20261214000100_repair_customer_profiles.sql` — profile/wallet repair
+7. `20261215000100_rebrand_pay2smart.sql` — second rebrand pass
+8. `20261218000100_robotik_provider.sql` — Robotik order tracking, pending settlement RPCs, coupon/cashback fixes
 
 They are idempotent (`if not exists`, `create or replace`) and safe to re-run on a fresh project.
 
@@ -128,7 +132,7 @@ To run the files individually instead:
 2. Open the first file in this repository: `supabase/migrations/20261212000100_schema.sql`.
 3. Copy **all** of it, paste into the editor, click **Run** (or press `Ctrl/Cmd + Enter`).
 4. Wait for “Success. No rows returned”. Some statements return a notice; that is fine.
-5. Repeat with the other files **in order** (schema, functions, RLS, seed, then any later migrations such as the Pay2Smart rebrand).
+5. Repeat with the other files **in order** (schema, functions, RLS, seed, rebrand/repair migrations, then `20261218000100_robotik_provider.sql`).
 6. If a statement errors, stop and fix it before continuing. Common causes are a typo introduced while copying, or running the files out of order.
 7. If an Auth user was created before the trigger existed, also run the backfill block at the end of `supabase/apply_all.sql` so that user gets a profile and wallet.
 
@@ -197,11 +201,12 @@ You can also customise the email templates under **Authentication → Email Temp
 
 ## 5. Deploy the edge functions
 
-There are four functions. They all verify the caller’s Supabase token **inside** the function (`admin.auth.getUser`), so the platform JWT pre-check is disabled in `supabase/config.toml`. That is intentional: it keeps CORS preflights simple and works with both legacy and asymmetric Supabase JWT signing keys.
+There are five functions. They all verify the caller’s Supabase token **inside** the function (`admin.auth.getUser`), so the platform JWT pre-check is disabled in `supabase/config.toml`. That is intentional: it keeps CORS preflights simple and works with both legacy and asymmetric Supabase JWT signing keys.
 
 | Function | Purpose |
 | --- | --- |
-| `recharge` | Create orders, verify TPIN, debit wallet, call provider, settle/refund |
+| `recharge` | Create orders, verify TPIN, debit wallet, call Robotik (live) or demo provider, settle/refund, and requery pending orders (`action: "status"`) |
+| `provider` | Staff-only: requery a pending Robotik order and check Robotik LAPU balances |
 | `topup` | Create UPI top-up requests, accept UTR + screenshot proof, status |
 | `support` | Create/reply/close support tickets |
 | `media` | Presign Cloudflare R2 uploads for customers and staff |
@@ -210,6 +215,7 @@ There are four functions. They all verify the caller’s Supabase token **inside
 
 ```bash
 supabase functions deploy recharge
+supabase functions deploy provider
 supabase functions deploy topup
 supabase functions deploy support
 supabase functions deploy media
@@ -222,7 +228,7 @@ If a function fails to deploy with “entrypoint not found”, run the command f
 ### Dashboard deploy (fallback)
 
 1. Open **Edge Functions → Deploy a new function**.
-2. Name it exactly `recharge`, `topup`, `support` or `media`.
+2. Name it exactly `recharge`, `provider`, `topup`, `support` or `media`.
 3. Paste the function’s `index.ts`.
 4. The dashboard editor cannot import `../_shared/*` across files. For the dashboard path you must paste the shared helpers into the same file, or use the CLI. The CLI is much easier.
 5. Turn **Verify JWT** off for each function (matches `config.toml`).
@@ -247,11 +253,14 @@ Optional secrets:
 | Secret | Default | Meaning |
 | --- | --- | --- |
 | `R2_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | Only needed for a custom S3 endpoint |
-| `BBPS_BASE_URL` | empty | Live provider base URL; required when `provider_mode = live` |
-| `BBPS_API_KEY` | empty | Live provider key |
+| `ROBOTIK_API_TOKEN` | empty | **Required for live mode.** Robotik (robo.pers.in) API token; set only in Supabase secrets, never in the app or admin |
+| `ROBOTIK_BASE_URL` | `https://robo.pers.in` | Optional Robotik base URL |
+| `ROBOTIK_TIMEOUT_MS` | `30000` | Optional Robotik request timeout (5–60 seconds) |
 | `DEMO_FAIL_ACCOUNT_SUFFIX` | `0000` | Demo mode: accounts ending in this fail so refunds can be tested |
 | `DEMO_FORCE_FAIL` | unset | Set to `1` to force every demo payment to fail |
 | `ALLOW_DEMO_TOPUP` | unset (disabled) | Set explicitly to `true` only on a test project to enable instant demo wallet credits |
+
+> **Robotik IP allowlist:** Robotik tokens can enforce an IP allowlist. Supabase Edge Functions do not have static egress IPs, so either disable the allowlist for this token or route Robotik calls through a static-IP proxy. A 403 from Robotik is surfaced in the order audit log as an IP allowlist block.
 
 List what is set:
 
@@ -382,26 +391,32 @@ If the screenshot upload fails, fix Cloudflare R2 first ([docs/cloudflare-r2-set
 ### 8.4 Make a recharge
 
 1. Home → Mobile → enter a 10-digit number → choose an operator and circle → pick a plan.
-2. Confirm: enter the TPIN. The payable amount is the plan price; coupon cashback is separate.
-3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode the provider adapter is called.
+2. Confirm: enter the TPIN. A coupon reduces the amount debited from your wallet immediately; site-wide cashback is credited only after success and does not reduce the upfront debit.
+3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode Robotik is called with the full recharge value (before coupon discount). A `pending` response keeps the order `processing`; never resubmit it with a new order ID. Refresh status in the app or requery from Admin → Orders; pending orders are settled only by Robotik Status Check (throttled to one check per 90 seconds).
 4. To test a refund, use a demo account ending in `0000` (e.g. `9000000000`) or set `DEMO_FORCE_FAIL=1`. The order fails and the wallet is refunded in full; the ledger shows a `refund` entry.
 
 ---
 
-## 9. Switching from demo to live payments
+## 9. Switching from demo to live payments (Robotik / LAPU)
 
-1. Open **Admin → Settings → Payment provider** and choose **Live aggregator**. Save.
-2. Set `BBPS_BASE_URL` and `BBPS_API_KEY` in Supabase function secrets.
-3. Implement the request/response mapping in `supabase/functions/_shared/provider.ts` (`LiveProvider`) against your aggregator’s API. The placeholder expects a simple JSON API:
-   - `POST /fetch-bill`
-   - `POST /pay`
-4. Redeploy:
+1. Apply all migrations, including `20261218000100_robotik_provider.sql`. This adds provider tracking columns to `orders`, the `operators.provider_code` column and pending-settlement RPCs.
+2. Set the Robotik secret in Supabase (never paste it into chat or commit it):
 
 ```bash
-supabase functions deploy recharge
+supabase secrets set ROBOTIK_API_TOKEN=your-token-from-robo-pers-in
+# optional: ROBOTIK_BASE_URL=https://robo.pers.in  ROBOTIK_TIMEOUT_MS=30000
 ```
 
-5. Do a small real recharge and a deliberate failure before announcing the launch.
+3. Check the Robotik token's IP allowlist. Disable it or use a static-IP proxy; Edge Functions have non-static egress IPs and a blocked call returns HTTP 403.
+4. Confirm the operator mapping in **Admin → Services & plans → Operators → Robotik operator ID** (`provider_code`). Only confirmed codes are seeded (`airtel` = `1`, `jio` = `16`). Fill Vi, BSNL and DTH codes from the Robotik API docs before enabling those operators; operators without a Robotik ID are rejected before any wallet debit. Use the **Balance** button on an operator row to verify Robotik LAPU balances.
+5. Redeploy all changed functions:
+
+```bash
+supabase functions deploy recharge provider topup support media
+```
+
+6. Open **Admin → Settings → Payment provider**, choose **Live aggregator**, set the provider display name to `robotik` and save. Only mobile and DTH recharges are live in this phase; other categories are refused in live mode with a clear message.
+7. Do a small real recharge with a test number, verify success/pending/failure settlement, and use **Admin → Orders → Requery Robotik** for pending orders. A manual refund is blocked while a submitted order is still pending; failed orders are refunded automatically to the discounted payable.
 
 Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That is a product decision, not a limitation: it avoids a payment-gateway merchant account and chargebacks.
 
@@ -430,7 +445,11 @@ Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That i
 | Sign-in returns “Email not confirmed” | confirmations are ON | Confirm the email, or turn confirmations off in Auth settings |
 | Reset email never arrives | built-in SMTP rate limit or spam filtering | Configure custom SMTP; check spam; check Auth logs |
 | Edge function returns 401 `SESSION_EXPIRED` | access token expired or wrong project | Sign in again; confirm the anon key and URL belong to the same project |
-| App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all four functions (section 5): `supabase functions deploy recharge topup support media` |
+| Live recharge says "not enabled for live recharges" | `operators.provider_code` is blank | Set the Robotik operator ID in Admin → Services & plans → Operators |
+| Live recharge says "not configured yet" / `PROVIDER_NOT_CONFIGURED` | `ROBOTIK_API_TOKEN` secret missing | `supabase secrets set ROBOTIK_API_TOKEN=...`, then check `supabase secrets list` |
+| Robotik returns 403 / audit says IP allowlist blocked | token IP allowlist rejects Supabase egress | Disable the allowlist for the token or use a static-IP proxy |
+| Pending order requery says throttled | Robotik allows one status check per 90 seconds per order | Wait for the countdown; pending orders are never refunded or resubmitted |
+| App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all five functions (section 5): `supabase functions deploy recharge provider topup support media` |
 | `public_settings` returns `permission denied for table app_settings` | the rename migration was not applied (or an earlier full-setup script rolled back) | Run the rebrand/repair SQL from `supabase/apply_all.sql` |
 | Top-up approve fails `NOT_ALLOWED` | staff row missing/inactive or wrong role | Check `public.staff`; only `admin`/`ops` can approve |
 | Upload fails `MEDIA_NOT_CONFIGURED` | R2 secrets missing in function secrets | Add all five `R2_*` secrets |

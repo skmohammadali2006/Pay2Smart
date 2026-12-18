@@ -123,6 +123,47 @@ export async function requireCustomer(req: Request): Promise<Customer> {
   return profile;
 }
 
+export type StaffActor = {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: "admin" | "ops" | "support";
+};
+
+/** Verifies a staff member's Supabase session for staff-only edge functions. */
+export async function requireStaff(
+  req: Request,
+  roles: Array<StaffActor["role"]> = ["admin", "ops"],
+): Promise<StaffActor> {
+  const token = bearer(req);
+  const { data, error } = await admin.auth.getUser(token);
+  const user = data?.user;
+  if (error || !user) {
+    throw new ApiError("Your session has expired. Sign in again.", 401, "SESSION_EXPIRED");
+  }
+  const { data: staffRow, error: staffError } = await admin
+    .from("staff")
+    .select("user_id,email,full_name,role,is_active")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (staffError) {
+    console.error("staff lookup failed", staffError.code, staffError.message);
+    throw new ApiError("Could not verify your staff access.", 500, "STAFF_LOAD_FAILED");
+  }
+  if (!staffRow || !staffRow.is_active) {
+    throw new ApiError("Staff access is required.", 403, "NOT_STAFF");
+  }
+  if (!roles.includes(staffRow.role as StaffActor["role"])) {
+    throw new ApiError("Your role cannot perform this action.", 403, "NOT_ALLOWED");
+  }
+  return {
+    user_id: String(staffRow.user_id),
+    email: String(staffRow.email ?? ""),
+    full_name: String(staffRow.full_name ?? ""),
+    role: staffRow.role as StaffActor["role"],
+  };
+}
+
 export function errorResponse(err: unknown) {
   if (err instanceof ApiError) return fail(err.message, err.status, err.code);
   const message = err instanceof Error ? err.message : "Something went wrong.";

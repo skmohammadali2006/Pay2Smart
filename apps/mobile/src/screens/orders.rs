@@ -162,17 +162,30 @@ pub fn OrderDetailPage(order: Order) -> Element {
     let app = use_context::<App>();
     let mut current = use_signal(|| order.clone());
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
     let detail_id = order.id.clone();
+    let pending_before = order.status == "processing" || order.status == "created";
 
-    // The order passed from history opens instantly. Refresh quietly in the
-    // background so a recent recharge can move from processing to success.
+    // The order passed from history opens instantly. Refresh quietly through
+    // the recharge function so a pending Robotik order can be re-queried
+    // (throttled to once per 90s by the server).
     use_effect(move || {
         let _ = generation();
         let Some(api) = app.client() else { return };
         let id = detail_id.clone();
         spawn(async move {
-            if let Ok(fresh) = api.order(&id).await {
+            refreshing.set(true);
+            let result = match api.refresh_order(&id).await {
+                Ok(fresh) => Ok(fresh),
+                Err(_) => api.order(&id).await,
+            };
+            refreshing.set(false);
+            if let Ok(fresh) = result {
+                let settled = fresh.status == "success" || fresh.status == "failed" || fresh.status == "refunded";
                 current.set(fresh);
+                if pending_before && settled {
+                    app.refresh_home_data().await;
+                }
             }
         });
     });
@@ -276,9 +289,10 @@ pub fn OrderDetailPage(order: Order) -> Element {
             div { class: "btn-row mt-4",
                 button {
                     class: "btn outline",
-                    onclick: move |_| generation += 1,
+                    disabled: refreshing(),
+                    onclick: move |_| { generation += 1; },
                     Icon { name: "refresh".to_string(), size: 16 }
-                    "Refresh status"
+                    if refreshing() { "Checking…" } else { "Refresh status" }
                 }
                 button {
                     class: "btn primary",

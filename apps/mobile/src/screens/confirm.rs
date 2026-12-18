@@ -31,11 +31,9 @@ pub fn ConfirmPage(draft: Draft) -> Element {
     let fallback_cashback =
         (draft.amount_paise * app.settings.read().cashback_percent_bps) / 10_000;
     let payable = (draft.amount_paise - discount).max(0);
-    let cashback = if applied.is_some() {
-        fallback_cashback
-    } else {
-        fallback_cashback
-    };
+    // Coupons reduce the payable amount; automatic cashback is only granted
+    // when no coupon is applied (server enforces the same rule).
+    let cashback = if applied.is_some() { 0 } else { fallback_cashback };
     let balance = app.wallet();
     let short = balance < payable;
 

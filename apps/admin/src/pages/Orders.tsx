@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { callStaffFunction, type RequeryResponse } from "../lib/functions";
 import { useAuth, canManage } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import { inr, dateTime, timeAgo, titleCase } from "../lib/format";
@@ -54,6 +55,8 @@ export function OrdersPage() {
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundNote, setRefundNote] = useState("");
   const [refunding, setRefunding] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [requerying, setRequerying] = useState(false);
 
   useEffect(() => {
     supabase
@@ -109,7 +112,7 @@ export function OrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [status, category, q, page]);
+  }, [status, category, q, page, reloadKey]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canRefund = canManage(staff?.role, "money");
@@ -153,13 +156,51 @@ export function OrdersPage() {
     }
     setRefundOpen(false);
     setRefundNote("");
+    const refunded = selected.payable_paise ?? selected.amount_paise;
     setSelected(null);
-    push({ title: "Order refunded", description: `${inr(selected.amount_paise)} returned to the wallet.` });
-    setPage((p) => p);
-    setQ((v) => `${v}`);
-    // force a refetch by toggling status to current
-    setStatus((s) => s);
-    window.location.reload();
+    push({ title: "Order refunded", description: `${inr(refunded)} returned to the wallet.` });
+    setReloadKey((k) => k + 1);
+  }
+
+  async function requery() {
+    if (!selected || requerying) return;
+    setRequerying(true);
+    try {
+      const response = await callStaffFunction<RequeryResponse>("provider", {
+        action: "requery",
+        order_id: selected.id,
+      });
+      const next = response.order as AdminOrder | undefined;
+      if (next) {
+        setSelected(next);
+        setRows((list) => list.map((row) => (row.id === next.id ? next : row)));
+      }
+      if (response.checked) {
+        const state = next?.status;
+        push({
+          title: state === "success" ? "Requery: recharge successful" : state === "failed" ? "Requery: failed and refunded" : "Requery: still pending",
+          description: next?.provider_message || "Robotik status check recorded.",
+          tone: state === "failed" ? "error" : "success",
+        });
+      } else if (response.already_final) {
+        push({ title: "Order is already settled", tone: "info" });
+      } else {
+        push({
+          title: "Status check throttled",
+          description: `Robotik allows one status check every 90 seconds. Try again in ${response.retry_after_seconds ?? 90}s.`,
+          tone: "info",
+        });
+      }
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      push({
+        title: "Requery failed",
+        description: e instanceof Error ? e.message : "Try again.",
+        tone: "error",
+      });
+    } finally {
+      setRequerying(false);
+    }
   }
 
   const copy = (value: string, what: string) => {
@@ -187,10 +228,7 @@ export function OrdersPage() {
               variant="outline"
               size="sm"
               icon={<RefreshCw size={14} />}
-              onClick={() => {
-                setStatus((s) => s);
-                setPage((p) => p);
-              }}
+              onClick={() => setReloadKey((k) => k + 1)}
             >
               Refresh
             </Button>
@@ -324,11 +362,18 @@ export function OrdersPage() {
                   <Copy size={12} /> Copy ID
                 </button>
               </div>
-              {canRefund && selected.status === "success" ? (
-                <Button variant="danger" size="sm" icon={<RotateCcw size={14} />} onClick={() => setRefundOpen(true)}>
-                  Refund order
-                </Button>
-              ) : null}
+              <div className="flex items-center gap-2">
+                {canRefund && selected.status === "processing" && selected.provider === "robotik" && selected.provider_submitted_at ? (
+                  <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} loading={requerying} onClick={requery}>
+                    Requery Robotik
+                  </Button>
+                ) : null}
+                {canRefund && selected.status === "success" ? (
+                  <Button variant="danger" size="sm" icon={<RotateCcw size={14} />} onClick={() => setRefundOpen(true)}>
+                    Refund order
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : null
         }
@@ -338,8 +383,13 @@ export function OrdersPage() {
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Amount paid</p>
-                  <p className="mt-1 text-2xl font-extrabold text-slate-900">{inr(selected.amount_paise)}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Paid from wallet</p>
+                  <p className="mt-1 text-2xl font-extrabold text-slate-900">{inr(selected.payable_paise ?? selected.amount_paise)}</p>
+                  {(selected.coupon_discount_paise ?? 0) > 0 ? (
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Recharge {inr(selected.amount_paise)} · coupon −{inr(selected.coupon_discount_paise ?? 0)}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] text-slate-500">Cashback</p>
@@ -357,8 +407,16 @@ export function OrdersPage() {
                 ["Account", selected.account_ref],
                 ["Circle", selected.circle_code || "—"],
                 ["Commission", inr(selected.commission_paise)],
+                ["Coupon", selected.coupon_code ? `${selected.coupon_code} (−${inr(selected.coupon_discount_paise ?? 0)})` : "—"],
                 ["Provider", selected.provider],
                 ["Provider reference", selected.provider_ref || "—"],
+                ["Provider status", selected.provider_status || "—"],
+                ["Provider order ID", selected.provider_order_id || "—"],
+                ["Robotik recharge ID", selected.provider_recharge_id || "—"],
+                ["Robotik request ID", selected.provider_req_id || "—"],
+                ["Submitted", selected.provider_submitted_at ? dateTime(selected.provider_submitted_at) : "—"],
+                ["Last checked", selected.provider_checked_at ? dateTime(selected.provider_checked_at) : "—"],
+                ["Next check", selected.provider_next_check_at ? dateTime(selected.provider_next_check_at) : "—"],
                 ["Completed", selected.completed_at ? dateTime(selected.completed_at) : "—"],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg border border-slate-100 p-3">
@@ -367,6 +425,13 @@ export function OrdersPage() {
                 </div>
               ))}
             </div>
+
+            {selected.provider_message ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Provider message</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-700">{selected.provider_message}</p>
+              </div>
+            ) : null}
 
             {selected.failure_reason ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
@@ -391,7 +456,7 @@ export function OrdersPage() {
       <Modal
         open={refundOpen}
         onClose={() => setRefundOpen(false)}
-        title={selected ? `Refund ${inr(selected.amount_paise)}?` : "Refund"}
+        title={selected ? `Refund ${inr(selected.payable_paise ?? selected.amount_paise)}?` : "Refund"}
         description="The amount is credited to the customer wallet immediately. This cannot be undone from the console."
         footer={
           <>

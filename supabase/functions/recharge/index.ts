@@ -1,7 +1,13 @@
 import { ApiError, json, preflight, readJson, requiredString, toPaise } from "../_shared/http.ts";
-import { admin, getSettings } from "../_shared/db.ts";
+import { admin, audit, getSettings } from "../_shared/db.ts";
 import { requireCustomer, errorResponse } from "../_shared/auth.ts";
-import { getProvider } from "../_shared/provider.ts";
+import { getProvider, type PaymentOutcome } from "../_shared/provider.ts";
+import {
+  auditOutcome,
+  recordOutcome,
+  syncRobotikOrder,
+  type ProviderOrderRow,
+} from "../_shared/settlement.ts";
 
 type Body = {
   action?: "fetch-bill" | "create" | "status";
@@ -50,6 +56,7 @@ async function orderPayload(orderId: string, userId: string) {
   // Read the order row without embedded PostgREST relationships. Relationship
   // embedding can fail when a project has extra foreign keys or stale schema
   // cache, even though the transaction itself has already completed.
+  // Provider payload/message columns are intentionally not returned here.
   const { data: row, error } = await admin
     .from("orders")
     .select(
@@ -86,24 +93,52 @@ async function orderPayload(orderId: string, userId: string) {
   };
 }
 
+async function claimProvider(orderId: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("claim_recharge_provider", { p_order: orderId });
+  if (error) {
+    console.error("claim_recharge_provider failed", error.code, error.message);
+    throw new ApiError("Could not start the recharge with the provider.", 500, "PROVIDER_CLAIM_FAILED");
+  }
+  return data === true;
+}
+
 Deno.serve(async (req) => {
   const options = preflight(req);
   if (options) return options;
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 
+  let body: Body | null = null;
   try {
     const customer = await requireCustomer(req);
     const settings = await getSettings();
-    if (settings.maintenance_mode) {
-      throw new ApiError(settings.maintenance_message, 503, "MAINTENANCE");
-    }
-
-    const body = await readJson<Body>(req);
+    body = await readJson<Body>(req);
     const action = body.action;
 
     if (action === "status") {
-      const orderId = requiredString(body.order_id, "order_id");
+      const orderId = requiredString(body.order_id, "order_id", 8, 64);
+      const { data: row, error } = await admin
+        .from("orders")
+        .select("id,order_no,status,provider,provider_order_id,provider_submitted_at")
+        .eq("id", orderId)
+        .eq("user_id", customer.id)
+        .maybeSingle();
+      if (error) {
+        console.error("status order lookup failed", error.code, error.message);
+        throw new ApiError("Could not load this order.", 500, "ORDER_LOAD_FAILED");
+      }
+      if (!row) throw new ApiError("Order not found.", 404, "ORDER_NOT_FOUND");
+      if (row.status === "processing" && row.provider === "robotik" && row.provider_submitted_at) {
+        try {
+          await syncRobotikOrder(row as ProviderOrderRow);
+        } catch (err) {
+          console.error("status sync failed", err);
+        }
+      }
       return json({ ok: true, order: await orderPayload(orderId, customer.id) });
+    }
+
+    if (settings.maintenance_mode) {
+      throw new ApiError(settings.maintenance_message, 503, "MAINTENANCE");
     }
 
     const categoryId = requiredString(body.category_id, "category_id", 2, 40);
@@ -129,9 +164,31 @@ Deno.serve(async (req) => {
       biller = data;
     }
 
+    let operator: { code: string; name: string; provider_code: string | null } | null = null;
+    if (body.operator_code) {
+      const operatorCode = requiredString(body.operator_code, "operator_code", 1, 40);
+      const { data } = await admin
+        .from("operators")
+        .select("code,name,provider_code,category_id,is_active")
+        .eq("code", operatorCode)
+        .eq("category_id", categoryId)
+        .maybeSingle();
+      if (!data || !data.is_active) {
+        throw new ApiError("This operator is not available right now.", 422, "OPERATOR_UNAVAILABLE");
+      }
+      operator = data;
+    }
+
     const provider = getProvider(settings.provider_mode);
 
     if (action === "fetch-bill") {
+      if (!provider.supportsBillFetch) {
+        throw new ApiError(
+          "Bill fetch is not available in live mode yet. Only mobile and DTH recharges are supported.",
+          422,
+          "BILL_FETCH_UNSUPPORTED",
+        );
+      }
       if (!biller) throw new ApiError("Choose a biller first.", 400, "BILLER_REQUIRED");
       if (!biller.supports_fetch) {
         throw new ApiError("Enter the amount shown in your bill.", 422, "BILL_FETCH_UNSUPPORTED");
@@ -151,6 +208,33 @@ Deno.serve(async (req) => {
       const accountRef = requiredString(body.account_ref, "account_ref", 3, 64);
       const amount = toPaise(body.amount_paise);
       const idempotencyKey = requiredString(body.idempotency_key, "idempotency_key", 8, 80);
+
+      if (settings.provider_mode === "live") {
+        if (!provider.supportsCategory(categoryId)) {
+          throw new ApiError(
+            "This service is not available in live mode yet. Only mobile and DTH recharges are supported.",
+            422,
+            "SERVICE_UNAVAILABLE",
+          );
+        }
+        if (!provider.isConfigured()) {
+          throw new ApiError(
+            "Live recharges are not configured yet. Add ROBOTIK_API_TOKEN in Supabase function secrets.",
+            503,
+            "PROVIDER_NOT_CONFIGURED",
+          );
+        }
+        if (!operator) {
+          throw new ApiError("Choose an operator first.", 422, "OPERATOR_UNAVAILABLE");
+        }
+        if (!operator.provider_code) {
+          throw new ApiError(
+            "This operator is not enabled for live recharges yet.",
+            422,
+            "OPERATOR_UNAVAILABLE",
+          );
+        }
+      }
 
       const { count } = await admin
         .from("orders")
@@ -182,7 +266,7 @@ Deno.serve(async (req) => {
       const { data: started, error: startError } = await admin.rpc("start_recharge", {
         p_user: customer.id,
         p_category: categoryId,
-        p_operator: body.operator_code ? String(body.operator_code) : null,
+        p_operator: operator?.code ?? (body.operator_code ? String(body.operator_code) : null),
         p_biller: biller?.id ?? null,
         p_account: accountRef,
         p_circle: body.circle_code ? String(body.circle_code) : null,
@@ -197,43 +281,96 @@ Deno.serve(async (req) => {
       const order = started as Record<string, unknown>;
       const orderId = String(order.id);
       const orderNo = String(order.order_no);
-      const payableAmount = Number(order.meta && typeof order.meta === "object"
-        ? (order.meta as Record<string, unknown>).payable_amount_paise
-        : undefined) || amount;
+      const replayed = order.replayed === true;
+      let walletBalance = typeof order.wallet_balance === "number" ? order.wallet_balance : null;
+      const currentStatus = String(order.status ?? "");
+      const alreadySubmitted = Boolean(order.provider_submitted_at);
 
-      let pay;
+      // Replayed taps and already-submitted orders must never call the provider
+      // again: Robotik order_id is the idempotency key and uncertain results
+      // are settled through Status Check instead.
+      if (currentStatus !== "processing" || (replayed && alreadySubmitted)) {
+        return json({
+          ok: true,
+          order: await orderPayload(orderId, customer.id),
+          wallet_balance: walletBalance,
+        });
+      }
+
+      const claimed = await claimProvider(orderId);
+      if (!claimed) {
+        return json({
+          ok: true,
+          order: await orderPayload(orderId, customer.id),
+          wallet_balance: walletBalance,
+        });
+      }
+
+      const grossAmount = Number(order.amount_paise);
+      let outcome: PaymentOutcome;
       try {
-        pay = await provider.pay({
+        outcome = await provider.pay({
           categoryId,
           categoryName: category.name,
           billerCode: biller?.code,
-          operatorCode: body.operator_code ? String(body.operator_code) : undefined,
+          operatorCode: operator?.code,
+          operatorProviderCode: operator?.provider_code ?? undefined,
           accountRef,
-          amountPaise: payableAmount,
+          amountPaise: grossAmount,
           orderNo,
+          orderId,
         });
       } catch (providerError) {
-        console.error("provider threw", providerError);
-        pay = {
-          success: false,
-          providerRef: "",
-          failureReason: "The biller could not be reached. Your money has been refunded.",
-        };
+        const rawTechnical = providerError instanceof Error ? providerError.message : String(providerError);
+        const token = (Deno.env.get("ROBOTIK_API_TOKEN") ?? "").trim();
+        const technical = (token ? rawTechnical.split(token).join("[redacted]") : rawTechnical)
+          .replace(/api_token=[^&\s"']+/gi, "api_token=[redacted]")
+          .replace(/https?:\/\/\S+/gi, "[url]");
+        console.error("provider threw", technical);
+        await audit({
+          action: "order.provider_exception",
+          entity: "order",
+          entity_id: orderId,
+          details: {
+            order_no: Number(orderNo) || orderNo,
+            provider: provider.name,
+            message: technical,
+          },
+        });
+        if (providerError instanceof ApiError && providerError.code === "PROVIDER_NOT_CONFIGURED") {
+          outcome = {
+            status: "failed",
+            failureReason: "Recharge service is not available right now. Your money has been refunded.",
+            technicalMessage: technical,
+          };
+        } else if (settings.provider_mode === "live") {
+          outcome = {
+            status: "pending",
+            message: "Awaiting confirmation from the operator.",
+            technicalMessage: technical,
+            retryAfterSeconds: 90,
+          };
+        } else {
+          outcome = {
+            status: "failed",
+            failureReason: "The biller could not be reached. Your money has been refunded.",
+            technicalMessage: technical,
+          };
+        }
       }
 
-      const { data: finished, error: finishError } = await admin.rpc("finish_recharge", {
-        p_order: orderId,
-        p_success: pay.success,
-        p_provider_ref: pay.providerRef || null,
-        p_failure: pay.failureReason ?? null,
+      await auditOutcome("order.provider_submit", orderId, orderNo, outcome, {
+        provider: provider.name,
       });
-      if (finishError) console.error("finish_recharge failed", finishError);
+      const recorded = await recordOutcome(orderId, orderNo, outcome);
+      if (recorded && typeof recorded.wallet_balance === "number") {
+        walletBalance = recorded.wallet_balance;
+      }
 
       return json({
         ok: true,
         order: await orderPayload(orderId, customer.id),
-        wallet_balance: (finished as { wallet_balance?: number } | null)?.wallet_balance ??
-          order.wallet_balance,
+        wallet_balance: walletBalance,
       });
     }
 

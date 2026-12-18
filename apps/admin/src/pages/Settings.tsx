@@ -92,7 +92,11 @@ export function SettingsPage() {
           upi_qr_url: s.upi_qr_url,
           upi_instructions: text.upi_instructions,
           provider_mode: s.provider_mode,
-          provider_name: s.provider_name,
+          provider_name:
+            s.provider_mode === "live" &&
+            ["", "bbps", "live"].includes(String(s.provider_name ?? "").trim().toLowerCase())
+              ? "robotik"
+              : s.provider_name,
           min_topup: String(s.min_topup_paise / 100),
           max_topup: String(s.max_topup_paise / 100),
           min_recharge: String(s.min_recharge_paise / 100),
@@ -133,7 +137,7 @@ export function SettingsPage() {
         upi_qr_url: f.upi_qr_url.trim(),
         upi_instructions: replaceBrand(f.upi_instructions).trim(),
         provider_mode: f.provider_mode,
-        provider_name: f.provider_name.trim() || f.provider_mode,
+        provider_name: f.provider_name.trim() || (f.provider_mode === "live" ? "robotik" : "demo"),
         min_topup_paise: Math.round(Number(f.min_topup || 0) * 100),
         max_topup_paise: Math.round(Number(f.max_topup || 0) * 100),
         min_recharge_paise: Math.round(Number(f.min_recharge || 0) * 100),
@@ -357,7 +361,20 @@ export function SettingsPage() {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => set("provider_mode", mode)}
+                  onClick={() => {
+                    setForm((prev) => {
+                      if (!prev) return prev;
+                      const currentName = prev.provider_name.trim().toLowerCase();
+                      const autoName = mode === "live" ? "robotik" : "demo";
+                      const shouldReplace = !currentName || currentName === "demo" || currentName === "robotik" ||
+                        currentName === "live" || currentName === "bbps";
+                      return {
+                        ...prev,
+                        provider_mode: mode,
+                        provider_name: shouldReplace ? autoName : prev.provider_name,
+                      };
+                    });
+                  }}
                   className={`flex-1 rounded-xl border p-4 text-left transition-colors ${
                     form.provider_mode === mode
                       ? "border-emerald-400 bg-emerald-50"
@@ -368,20 +385,23 @@ export function SettingsPage() {
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                     {mode === "demo"
                       ? "Every payment succeeds instantly. Accounts ending 0000 fail so refunds can be tested."
-                      : "Uses the BBPS aggregator adapter configured in the edge function secrets."}
+                      : "Uses the Robotik (robo.pers.in) LAPU recharge adapter configured in the edge function secrets."}
                   </p>
                 </button>
               ))}
             </div>
             <Field label="Provider display name">
-              <Input value={form.provider_name} onChange={(e) => set("provider_name", e.target.value)} placeholder="demo / bbps" />
+              <Input value={form.provider_name} onChange={(e) => set("provider_name", e.target.value)} placeholder="robotik" />
             </Field>
             <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900">
               <Wallet size={15} className="mt-0.5 shrink-0" />
               <p>
-                The mode here is read by the mobile app and edge functions. Live mode additionally needs{" "}
-                <code className="rounded bg-white px-1">BBPS_BASE_URL</code> and{" "}
-                <code className="rounded bg-white px-1">BBPS_API_KEY</code> set as function secrets.
+                The mode here is read by the mobile app and edge functions. Live mode needs{" "}
+                <code className="rounded bg-white px-1">ROBOTIK_API_TOKEN</code> set as a function secret (and optionally{" "}
+                <code className="rounded bg-white px-1">ROBOTIK_BASE_URL</code>, default{" "}
+                <code className="rounded bg-white px-1">https://robo.pers.in</code>). Operators need a Robotik ID in
+                Services &amp; plans → Operators. If Robotik returns 403, disable the token&apos;s IP allowlist or route
+                through a static-IP proxy.
               </p>
             </div>
           </div>
