@@ -253,27 +253,23 @@ pub fn TicketPage(id: String, subject: String) -> Element {
     rsx! {
         {header(app, subject.clone())}
 
-        div { class: "screen", style: "display:flex;flex-direction:column;min-height:calc(100dvh - 210px);",
-            div { style: "flex:1;display:flex;flex-direction:column;gap:10px;padding:4px 0 16px;",
+        div { class: "screen chat-screen",
+            div { class: "chat-thread", "data-chat-thread": "1",
                 if list.is_empty() {
-                    div { class: "loading",
-                        div { class: "spinner" }
-                        span { "Loading conversation…" }
+                    div { class: "chat-empty",
+                        div { class: "loading",
+                            div { class: "spinner" }
+                            span { "Loading conversation…" }
+                        }
                     }
                 } else {
                     for item in &list {
                         {
                             let mine = item.sender == "user";
                             rsx! {
-                                div {
-                                    style: if mine {
-                                        "align-self:flex-end;max-width:84%;background:var(--navy);color:#fff;padding:11px 13px;border-radius:16px 16px 4px 16px;font-size:12.5px;line-height:1.45;"
-                                    } else {
-                                        "align-self:flex-start;max-width:84%;background:#fff;border:1px solid var(--line);padding:11px 13px;border-radius:16px 16px 16px 4px;font-size:12.5px;line-height:1.45;"
-                                    },
-                                    div { "{item.body}" }
-                                    div {
-                                        style: if mine { "font-size:9px;margin-top:5px;color:rgba(255,255,255,.55);text-align:right;" } else { "font-size:9px;margin-top:5px;color:#94A3B8;" },
+                                div { class: if mine { "chat-row mine" } else { "chat-row theirs" },
+                                    div { class: "chat-bubble", "{item.body}" }
+                                    div { class: "chat-meta",
                                         "{human_time(item.created_at.as_deref())}"
                                         if item.sender == "staff" { " · Support" }
                                     }
@@ -297,18 +293,18 @@ pub fn TicketPage(id: String, subject: String) -> Element {
                     span { "This ticket is closed. Create a new ticket if you need more help." }
                 }
             } else {
-                div { style: "display:flex;gap:8px;align-items:flex-end;padding-top:10px;border-top:1px solid var(--line);",
+                div { class: "chat-composer",
                     textarea {
                         class: "textarea",
-                        style: "min-height:46px;max-height:110px;flex:1;padding:12px 13px;",
                         maxlength: "2000",
+                        rows: "1",
                         placeholder: "Write a reply…",
                         value: "{reply}",
                         oninput: move |e| reply.set(e.value()),
                     }
                     button {
-                        class: "btn emerald",
-                        style: "width:48px;min-height:46px;padding:0;flex:none;",
+                        class: "btn emerald chat-send",
+                        aria_label: "Send reply",
                         disabled: busy() || reply().trim().is_empty(),
                         onclick: move |_| {
                             if busy() { return; }
@@ -332,7 +328,7 @@ pub fn TicketPage(id: String, subject: String) -> Element {
                     }
                 }
                 button {
-                    class: "btn ghost mt-2",
+                    class: "btn ghost chat-close",
                     disabled: busy(),
                     onclick: move |_| {
                         let Some(api) = app.client() else { return };

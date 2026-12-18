@@ -482,11 +482,77 @@ pub struct Banner {
     #[serde(default)]
     pub subtitle: String,
     #[serde(default)]
+    pub eyebrow: String,
+    #[serde(default)]
     pub image_url: Option<String>,
     #[serde(default)]
     pub action_type: String,
     #[serde(default)]
     pub action_value: Option<String>,
+    #[serde(default)]
+    pub bg_start: String,
+    #[serde(default)]
+    pub bg_end: String,
+    #[serde(default)]
+    pub text_color: String,
+    #[serde(default)]
+    pub accent_color: String,
+}
+
+fn safe_hex_color(value: &str, fallback: &str) -> String {
+    let digits = value.trim().strip_prefix('#').unwrap_or("");
+    if (digits.len() == 3 || digits.len() == 6) && digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        format!("#{}", digits.to_ascii_uppercase())
+    } else {
+        fallback.to_string()
+    }
+}
+
+fn hex_luminance(hex: &str) -> f64 {
+    let full = match hex.len() {
+        4 => hex[1..].chars().flat_map(|c| [c, c]).collect::<String>(),
+        _ => hex.trim_start_matches('#').to_string(),
+    };
+    if full.len() != 6 {
+        return 0.0;
+    }
+    let channel = |part: &str| -> f64 {
+        let value = u8::from_str_radix(part, 16).unwrap_or(0) as f64 / 255.0;
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(&full[0..2]) + 0.7152 * channel(&full[2..4]) + 0.0722 * channel(&full[4..6])
+}
+
+impl Banner {
+    pub fn eyebrow_label(&self) -> String {
+        let text = self.eyebrow.trim();
+        if text.is_empty() {
+            "Pay2Smart offer".to_string()
+        } else {
+            brand_copy(text)
+        }
+    }
+
+    /// Safe CSS variables for the colourful offer card. Every colour is
+    /// validated as a hex value before it reaches the inline style.
+    pub fn style_vars(&self) -> String {
+        let start = safe_hex_color(&self.bg_start, "#FF7A18");
+        let end = safe_hex_color(&self.bg_end, "#D92D6B");
+        let text = safe_hex_color(&self.text_color, "#FFFFFF");
+        let accent = safe_hex_color(&self.accent_color, "#FFE28A");
+        let on_accent = if hex_luminance(&accent) > 0.5 {
+            "#111111"
+        } else {
+            "#FFFFFF"
+        };
+        format!(
+            "--offer-start:{start};--offer-end:{end};--offer-text:{text};--offer-accent:{accent};--offer-on-accent:{on_accent};"
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]

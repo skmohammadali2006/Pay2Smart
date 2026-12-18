@@ -240,9 +240,14 @@ export type Banner = {
   id: string;
   title: string;
   subtitle: string;
+  eyebrow: string;
   image_url: string | null;
   action_type: string;
   action_value: string | null;
+  bg_start: string;
+  bg_end: string;
+  text_color: string;
+  accent_color: string;
   sort_order: number;
   is_active: boolean;
 };

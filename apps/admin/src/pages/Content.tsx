@@ -29,9 +29,87 @@ import {
 } from "../components/ui";
 
 const emptyBanner: Banner = {
-  id: "", title: "", subtitle: "", image_url: null, action_type: "none",
-  action_value: null, sort_order: 0, is_active: true,
+  id: "", title: "", subtitle: "", eyebrow: "Pay2Smart offer", image_url: null,
+  action_type: "none", action_value: null,
+  bg_start: "#FF7A18", bg_end: "#D92D6B", text_color: "#FFFFFF", accent_color: "#FFE28A",
+  sort_order: 0, is_active: true,
 };
+
+const BANNER_PRESETS = [
+  { name: "Sunset", bg_start: "#FF7A18", bg_end: "#D92D6B", text_color: "#FFFFFF", accent_color: "#FFE28A" },
+  { name: "Violet", bg_start: "#6D28D9", bg_end: "#2563EB", text_color: "#FFFFFF", accent_color: "#A7F3D0" },
+  { name: "Emerald", bg_start: "#047857", bg_end: "#0E7490", text_color: "#FFFFFF", accent_color: "#FDE68A" },
+  { name: "Berry", bg_start: "#BE123C", bg_end: "#7C3AED", text_color: "#FFFFFF", accent_color: "#FBCFE8" },
+  { name: "Citrus", bg_start: "#F59E0B", bg_end: "#EA580C", text_color: "#FFFFFF", accent_color: "#FEF3C7" },
+  { name: "Ocean", bg_start: "#1D4ED8", bg_end: "#0891B2", text_color: "#FFFFFF", accent_color: "#CFFAFE" },
+];
+
+function safeHex(value: string | undefined, fallback: string): string {
+  const digits = (value ?? "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(digits) || /^[0-9a-fA-F]{6}$/.test(digits)) {
+    return `#${digits.toUpperCase()}`;
+  }
+  return fallback;
+}
+
+function colorInputValue(value: string | undefined, fallback: string): string {
+  const hex = safeHex(value, fallback);
+  if (hex.length === 4) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
+  }
+  return hex.toLowerCase();
+}
+
+function onColor(hex: string): string {
+  const full = colorInputValue(hex, "#FFE28A").slice(1);
+  const channel = (part: string) => {
+    const value = parseInt(part, 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * channel(full.slice(0, 2)) +
+    0.7152 * channel(full.slice(2, 4)) +
+    0.0722 * channel(full.slice(4, 6));
+  return luminance > 0.5 ? "#111111" : "#FFFFFF";
+}
+
+function bannerWithDefaults(banner: Banner): Banner {
+  return {
+    ...banner,
+    eyebrow: banner.eyebrow ?? "Pay2Smart offer",
+    bg_start: safeHex(banner.bg_start, "#FF7A18"),
+    bg_end: safeHex(banner.bg_end, "#D92D6B"),
+    text_color: safeHex(banner.text_color, "#FFFFFF"),
+    accent_color: safeHex(banner.accent_color, "#FFE28A"),
+  };
+}
+
+function BannerColorField({
+  label,
+  value,
+  fallback,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  fallback: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={`${label} picker`}
+          value={colorInputValue(value, fallback)}
+          onChange={(e) => onChange(e.target.value.toUpperCase())}
+          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+        />
+        <Input value={value} onChange={(e) => onChange(e.target.value)} className="font-mono uppercase" maxLength={7} />
+      </div>
+    </Field>
+  );
+}
 
 const emptyPage: ContentDoc = {
   slug: "", title: "", body: "", is_active: true, updated_at: "",
@@ -78,7 +156,7 @@ export function ContentPage() {
     setLoading(false);
     if (b.error) push({ title: "Could not load banners", description: b.error.message, tone: "error" });
     if (p.error) push({ title: "Could not load pages", description: p.error.message, tone: "error" });
-    setRows((b.data ?? []) as Banner[]);
+    setRows(((b.data ?? []) as Banner[]).map(bannerWithDefaults));
     setCategories((c.data ?? []) as Category[]);
     setPages((p.data ?? []) as ContentDoc[]);
   }, [push]);
@@ -92,9 +170,18 @@ export function ContentPage() {
     }
     setSaving(true);
     const payload = {
-      title: form.title, subtitle: form.subtitle, image_url: form.image_url,
-      action_type: form.action_type, action_value: form.action_value,
-      sort_order: form.sort_order, is_active: form.is_active,
+      title: form.title.trim(),
+      subtitle: form.subtitle.trim(),
+      eyebrow: form.eyebrow.trim(),
+      image_url: form.image_url,
+      action_type: form.action_type,
+      action_value: form.action_value,
+      bg_start: safeHex(form.bg_start, "#FF7A18"),
+      bg_end: safeHex(form.bg_end, "#D92D6B"),
+      text_color: safeHex(form.text_color, "#FFFFFF"),
+      accent_color: safeHex(form.accent_color, "#FFE28A"),
+      sort_order: form.sort_order,
+      is_active: form.is_active,
     };
     const { error } = form.id
       ? await supabase.from("banners").update(payload).eq("id", form.id)
@@ -219,38 +306,69 @@ export function ContentPage() {
           <Card><EmptyState icon={<ImagePlus size={20} />} title="No banners yet" description="Add a banner to highlight an offer or a service." /></Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {rows.map((b) => (
+            {rows.map((b) => {
+              const start = safeHex(b.bg_start, "#FF7A18");
+              const end = safeHex(b.bg_end, "#D92D6B");
+              const text = safeHex(b.text_color, "#FFFFFF");
+              const accent = safeHex(b.accent_color, "#FFE28A");
+              return (
               <Card key={b.id} className="overflow-hidden">
                 <div
-                  className="relative flex h-36 items-end bg-[#0B1F33] p-4"
-                  style={
-                    b.image_url
-                      ? { backgroundImage: `linear-gradient(180deg, rgba(8,23,38,0.15), rgba(8,23,38,0.8)), url(${b.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }
-                      : { backgroundImage: "linear-gradient(135deg, #0B1F33 0%, #12304A 55%, #0E9F6E 160%)" }
-                  }
+                  className="relative flex h-40 flex-col justify-end overflow-hidden bg-[#0B1F33] p-4"
+                  style={{ backgroundImage: `linear-gradient(135deg, ${start} 0%, ${end} 100%)`, color: text }}
                 >
-                  <div className="relative">
-                    <p className="text-sm font-bold text-white">{b.title}</p>
-                    <p className="text-[11px] text-white/70">{b.subtitle}</p>
+                  {b.image_url ? (
+                    <>
+                      <img src={b.image_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+                      <div
+                        className="absolute inset-0"
+                        style={{ backgroundImage: `linear-gradient(90deg, ${start} 0%, transparent 88%)` }}
+                      />
+                    </>
+                  ) : null}
+                  <div
+                    className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full opacity-20"
+                    style={{ backgroundColor: accent }}
+                  />
+                  <div className="relative z-10 flex items-center justify-between gap-2">
+                    <span
+                      className="max-w-[70%] truncate rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest"
+                      style={{ backgroundColor: accent, color: onColor(accent) }}
+                    >
+                      {b.eyebrow || "Pay2Smart offer"}
+                    </span>
+                    <span
+                      className="grid h-7 w-7 place-items-center rounded-full text-xs font-bold"
+                      style={{ backgroundColor: accent, color: onColor(accent) }}
+                    >
+                      →
+                    </span>
                   </div>
-                  <span className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-semibold ${b.is_active ? "bg-emerald-500 text-white" : "bg-slate-700 text-slate-300"}`}>
-                    {b.is_active ? "Live" : "Hidden"}
-                  </span>
+                  <div className="relative z-10 mt-4">
+                    <p className="text-base font-bold leading-tight" style={{ color: text }}>{b.title}</p>
+                    {b.subtitle ? <p className="mt-1 line-clamp-2 text-[11px] opacity-85" style={{ color: text }}>{b.subtitle}</p> : null}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 p-3">
-                  <div className="text-[11px] text-slate-500">
-                    <p className="capitalize">Action: {b.action_type}{b.action_value ? ` → ${b.action_value}` : ""}</p>
-                    <p>Sort {b.sort_order}</p>
+                  <div className="min-w-0 text-[11px] text-slate-500">
+                    <p className="truncate capitalize">Action: {b.action_type}{b.action_value ? ` → ${b.action_value}` : ""}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5">
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${b.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                        {b.is_active ? "Live" : "Hidden"}
+                      </span>
+                      <span>Sort {b.sort_order}</span>
+                    </p>
                   </div>
                   {canEdit ? (
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => setForm({ ...b })}><Pencil size={13} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => setForm(bannerWithDefaults({ ...b }))}><Pencil size={13} /></Button>
                       <Button variant="ghost" size="sm" className="text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(b)}><Trash2 size={13} /></Button>
                     </div>
                   ) : null}
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )
       ) : pages.length === 0 ? (
@@ -299,24 +417,83 @@ export function ContentPage() {
         footer={<><Button variant="outline" onClick={() => setForm(null)}>Cancel</Button><Button loading={saving} onClick={save}>Save banner</Button></>}
       >
         {form ? (
+          (() => {
+            const start = safeHex(form.bg_start, "#FF7A18");
+            const end = safeHex(form.bg_end, "#D92D6B");
+            const text = safeHex(form.text_color, "#FFFFFF");
+            const accent = safeHex(form.accent_color, "#FFE28A");
+            return (
           <div className="space-y-4">
             <div
-              className="flex h-32 items-end rounded-xl bg-[#0B1F33] p-4"
-              style={
-                form.image_url
-                  ? { backgroundImage: `linear-gradient(180deg, rgba(8,23,38,0.15), rgba(8,23,38,0.8)), url(${form.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }
-                  : { backgroundImage: "linear-gradient(135deg, #0B1F33 0%, #12304A 55%, #0E9F6E 160%)" }
-              }
+              className="relative flex h-44 flex-col justify-end overflow-hidden rounded-2xl p-4 shadow-sm"
+              style={{ backgroundImage: `linear-gradient(135deg, ${start} 0%, ${end} 100%)`, color: text }}
             >
-              <div>
-                <p className="text-sm font-bold text-white">{form.title || "Banner title"}</p>
-                <p className="text-[11px] text-white/70">{form.subtitle || "Supporting line"}</p>
+              {form.image_url ? (
+                <>
+                  <img src={form.image_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+                  <div
+                    className="absolute inset-0"
+                    style={{ backgroundImage: `linear-gradient(90deg, ${start} 0%, transparent 88%)` }}
+                  />
+                </>
+              ) : null}
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span
+                  className="max-w-[75%] truncate rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest"
+                  style={{ backgroundColor: accent, color: onColor(accent) }}
+                >
+                  {form.eyebrow.trim() || "Pay2Smart offer"}
+                </span>
+                <span
+                  className="grid h-7 w-7 place-items-center rounded-full text-sm font-bold"
+                  style={{ backgroundColor: accent, color: onColor(accent) }}
+                >
+                  →
+                </span>
+              </div>
+              <div className="relative z-10 mt-5">
+                <p className="text-xl font-bold leading-tight" style={{ color: text }}>
+                  {form.title.trim() || "Banner title"}
+                </p>
+                {form.subtitle.trim() ? (
+                  <p className="mt-1 max-w-[34ch] text-[11.5px] leading-relaxed opacity-85" style={{ color: text }}>
+                    {form.subtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-slate-700">Quick palettes</p>
+              <div className="flex flex-wrap gap-2">
+                {BANNER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        bg_start: preset.bg_start,
+                        bg_end: preset.bg_end,
+                        text_color: preset.text_color,
+                        accent_color: preset.accent_color,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-slate-400"
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full"
+                      style={{ backgroundImage: `linear-gradient(135deg, ${preset.bg_start}, ${preset.bg_end})` }}
+                    />
+                    {preset.name}
+                  </button>
+                ))}
               </div>
             </div>
 
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs font-semibold text-slate-600 hover:border-emerald-400 hover:text-emerald-700">
               <ImagePlus size={16} />
-              {uploading ? "Uploading to Cloudflare…" : form.image_url ? "Replace image" : "Upload banner image (JPG/PNG, 16:9)"}
+              {uploading ? "Uploading to Cloudflare…" : form.image_url ? "Replace image" : "Upload optional banner image (JPG/PNG, 16:9)"}
               <input
                 type="file"
                 accept="image/*"
@@ -330,11 +507,68 @@ export function ContentPage() {
               />
             </label>
             <p className="text-[11px] text-slate-500">
-              Stored in Cloudflare R2. Keep the important part of the picture on the left; the app overlays the title.
+              Stored in Cloudflare R2. The app tints the picture with your first colour and keeps text on the left.
+              {form.image_url ? (
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, image_url: null })}
+                  className="ml-1 font-semibold text-rose-600 hover:underline"
+                >
+                  Remove image
+                </button>
+              ) : null}
             </p>
 
-            <Field label="Title"><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
-            <Field label="Subtitle"><Input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} /></Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Eyebrow badge" hint="Short pill label above the title.">
+                <Input
+                  value={form.eyebrow}
+                  maxLength={32}
+                  placeholder="Pay2Smart offer"
+                  onChange={(e) => setForm({ ...form, eyebrow: e.target.value })}
+                />
+              </Field>
+              <Field label="Title">
+                <Input value={form.title} maxLength={60} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </Field>
+            </div>
+            <Field label="Subtitle">
+              <Input value={form.subtitle} maxLength={120} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />
+            </Field>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-slate-700">Banner colours</p>
+              <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+                <BannerColorField
+                  label="Gradient start"
+                  value={form.bg_start}
+                  fallback="#FF7A18"
+                  onChange={(value) => setForm({ ...form, bg_start: value })}
+                />
+                <BannerColorField
+                  label="Gradient end"
+                  value={form.bg_end}
+                  fallback="#D92D6B"
+                  onChange={(value) => setForm({ ...form, bg_end: value })}
+                />
+                <BannerColorField
+                  label="Text"
+                  value={form.text_color}
+                  fallback="#FFFFFF"
+                  onChange={(value) => setForm({ ...form, text_color: value })}
+                />
+                <BannerColorField
+                  label="Badge & arrow accent"
+                  value={form.accent_color}
+                  fallback="#FFE28A"
+                  onChange={(value) => setForm({ ...form, accent_color: value })}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                Use hex colours like #FF7A18. Keep text light on dark gradients, or dark on bright gradients.
+              </p>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Action">
                 <Select value={form.action_type} onChange={(e) => setForm({ ...form, action_type: e.target.value, action_value: null })}>
@@ -358,6 +592,8 @@ export function ContentPage() {
             </div>
             <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Show in app" />
           </div>
+            );
+          })()
         ) : null}
       </Modal>
 

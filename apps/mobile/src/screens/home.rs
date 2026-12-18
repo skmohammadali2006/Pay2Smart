@@ -207,6 +207,10 @@ pub fn HomePage() -> Element {
                                     .clone()
                                     .filter(|url| !url.trim().is_empty());
                                 let has_image = image.is_some();
+                                let style = banner.style_vars();
+                                let eyebrow = banner.eyebrow_label();
+                                let title = brand_copy(&banner.title);
+                                let subtitle = brand_copy(&banner.subtitle);
                                 rsx! {
                                     button {
                                         class: "offer-slide",
@@ -222,6 +226,7 @@ pub fn HomePage() -> Element {
                                         },
                                         div {
                                             class: if has_image { "offer-card has-image" } else { "offer-card" },
+                                            style: "{style}",
                                             if let Some(image) = image {
                                                 img {
                                                     class: "offer-image",
@@ -229,16 +234,19 @@ pub fn HomePage() -> Element {
                                                     alt: "",
                                                     loading: "lazy",
                                                 }
+                                                div { class: "offer-scrim" }
                                             }
                                             div { class: "offer-top",
-                                                span { class: "offer-eyebrow", "Pay2Smart offer" }
+                                                span { class: "offer-eyebrow", "{eyebrow}" }
                                                 span { class: "offer-go",
                                                     Icon { name: "arrow-right".to_string(), size: 15 }
                                                 }
                                             }
-                                            div { class: "offer-title", "{banner.title}" }
-                                            if !banner.subtitle.trim().is_empty() {
-                                                div { class: "offer-sub", "{banner.subtitle}" }
+                                            div { class: "offer-copy",
+                                                div { class: "offer-title", "{title}" }
+                                                if !subtitle.trim().is_empty() {
+                                                    div { class: "offer-sub", "{subtitle}" }
+                                                }
                                             }
                                         }
                                     }

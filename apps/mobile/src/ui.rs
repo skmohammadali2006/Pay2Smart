@@ -225,41 +225,58 @@ img { max-width: 100%; }
   padding: 0; margin: 0; border: 0; background: transparent; text-align: left; cursor: pointer;
 }
 .offer-card {
-  position: relative; overflow: hidden; min-height: 150px; padding: 17px 18px 18px;
+  position: relative; overflow: hidden; min-height: 164px; padding: 17px 18px 18px;
   display: flex; flex-direction: column; justify-content: flex-end;
-  border-radius: var(--radius-lg); background: var(--surface); color: var(--text);
-  border: 1px solid var(--line); box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--offer-start, #FF7A18) 0%, var(--offer-end, #D92D6B) 100%);
+  color: var(--offer-text, #FFFFFF);
+  border: 1px solid rgba(21, 21, 23, .08);
+  box-shadow: 0 12px 28px rgba(21, 21, 23, .16);
   transition: transform .18s var(--ease);
 }
+.offer-card::before, .offer-card::after {
+  content: ""; position: absolute; z-index: 1; border-radius: 50%;
+  background: var(--offer-accent, #FFE28A); pointer-events: none;
+}
+.offer-card::before { width: 190px; height: 190px; right: -62px; top: -82px; opacity: .18; }
+.offer-card::after { width: 112px; height: 112px; right: 34px; bottom: -58px; opacity: .11; }
 .offer-slide:active .offer-card { transform: scale(.986); }
 .offer-image {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: .72;
 }
-.offer-card.has-image::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: rgba(245, 244, 240, .84);
+.offer-scrim {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, var(--offer-start, #FF7A18) 0%, transparent 88%);
 }
 .offer-top {
-  position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
   margin-bottom: auto; gap: 10px;
 }
 .offer-eyebrow {
-  font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--muted);
+  display: inline-flex; align-items: center; max-width: calc(100% - 44px);
+  padding: 4px 9px; border-radius: 999px; overflow: hidden;
+  font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  text-overflow: ellipsis; white-space: nowrap;
+  background: var(--offer-accent, #FFE28A); color: var(--offer-on-accent, #111111);
 }
 .offer-go {
-  width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center;
-  background: var(--ink); border: 1px solid var(--ink); color: var(--on-ink);
+  width: 31px; height: 31px; flex: none; border-radius: 999px; display: grid; place-items: center;
+  background: var(--offer-accent, #FFE28A); color: var(--offer-on-accent, #111111);
+  border: 1px solid rgba(255, 255, 255, .22);
   transition: transform .16s var(--ease);
 }
 .offer-slide:active .offer-go { transform: translateX(2px); }
+.offer-copy { position: relative; z-index: 2; }
 .offer-title {
-  position: relative; z-index: 1; margin-top: 16px; font-size: 20px; font-weight: 700;
-  letter-spacing: -.55px; line-height: 1.2; text-wrap: balance; color: var(--ink);
+  margin-top: 16px; font-size: 21px; font-weight: 700;
+  letter-spacing: -.55px; line-height: 1.18; text-wrap: balance;
+  color: var(--offer-text, #FFFFFF);
 }
 .offer-sub {
-  position: relative; z-index: 1; margin-top: 5px; max-width: 34ch;
-  font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  margin-top: 5px; max-width: 34ch;
+  font-size: 11.5px; line-height: 1.5;
+  color: var(--offer-text, #FFFFFF); opacity: .86;
 }
 .offers-dots { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 11px; }
 .offers-dot {
@@ -630,6 +647,47 @@ img { max-width: 100%; }
 .notice-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 14px; font-size: 11px; line-height: 1.55; color: var(--ink-2); }
 .whatsapp-btn { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .support-icon { width: 46px; height: 46px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); display: flex; align-items: center; justify-content: center; flex: none; }
+
+/* ----------------------------- support conversation ----------------------------- */
+.chat-screen {
+  flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.chat-thread {
+  flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px;
+  padding: 4px 0 18px;
+}
+.chat-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 32px 0; }
+.chat-row { display: flex; flex-direction: column; max-width: 84%; }
+.chat-row.mine { align-self: flex-end; align-items: flex-end; }
+.chat-row.theirs { align-self: flex-start; align-items: flex-start; }
+.chat-bubble {
+  padding: 11px 14px; border-radius: 18px;
+  font-size: 12.5px; line-height: 1.48; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chat-row.mine .chat-bubble {
+  background: var(--ink); color: var(--on-ink); border: 1px solid var(--ink);
+  border-bottom-right-radius: 5px;
+}
+.chat-row.theirs .chat-bubble {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line);
+  border-bottom-left-radius: 5px; box-shadow: var(--shadow-sm);
+}
+.chat-meta { margin-top: 4px; padding: 0 4px; font-size: 9.5px; color: var(--muted-2); }
+.chat-row.mine .chat-meta { text-align: right; }
+.chat-composer {
+  display: flex; gap: 8px; align-items: flex-end; padding-top: 10px;
+  border-top: 1px solid var(--line); background: var(--paper);
+}
+.chat-composer .textarea {
+  min-height: 48px; max-height: 120px; flex: 1; padding: 13px 14px;
+  border-radius: 16px; resize: none; line-height: 1.45;
+}
+.chat-send {
+  width: 48px; min-height: 48px; padding: 0; flex: none; border-radius: 16px;
+}
+.chat-send:disabled { opacity: .45; }
+.chat-close { align-self: center; margin-top: 8px; width: auto; padding: 0 16px; }
 .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; } .mt-5 { margin-top: 20px; }
 .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; } .mb-4 { margin-bottom: 16px; }
 .full { width: 100%; }

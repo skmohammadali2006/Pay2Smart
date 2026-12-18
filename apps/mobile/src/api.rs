@@ -533,11 +533,24 @@ impl Api {
     }
 
     pub async fn banners(&self) -> Result<Vec<Banner>, ApiError> {
-        self.get(
-            "banners",
-            "select=id,title,subtitle,image_url,action_type,action_value&is_active=eq.true&order=sort_order",
-        )
-        .await
+        let rows: Result<Vec<Banner>, ApiError> = self
+            .get(
+                "banners",
+                "select=id,title,subtitle,eyebrow,image_url,action_type,action_value,bg_start,bg_end,text_color,accent_color&is_active=eq.true&order=sort_order",
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            // Live databases not yet migrated keep working with the classic
+            // monochrome banners; the new colour fields load after apply_all.sql.
+            Err(_) => {
+                self.get(
+                    "banners",
+                    "select=id,title,subtitle,image_url,action_type,action_value&is_active=eq.true&order=sort_order",
+                )
+                .await
+            }
+        }
     }
 
     /* --------------------------------------------------------------------- */
