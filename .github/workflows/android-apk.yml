@@ -47,13 +47,37 @@ jobs:
       - name: Install Android SDK and NDK
         shell: bash
         run: |
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
+          set -euo pipefail
+          ndk_dir="$ANDROID_HOME/ndk/27.2.12479018"
+          packages=(
+            "platform-tools"
+            "platforms;android-35"
+            "build-tools;35.0.0"
             "ndk;27.2.12479018"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          )
+          for attempt in 1 2 3; do
+            echo "Installing Android SDK packages (attempt ${attempt}/3)..."
+            if sdkmanager --sdk_root="$ANDROID_HOME" "${packages[@]}"; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "sdkmanager failed after 3 attempts" >&2
+              exit 1
+            fi
+            # A truncated NDK download leaves an invalid archive in the SDK
+            # manager's temp area; clear it before retrying.
+            rm -rf "$ndk_dir" "$ANDROID_HOME/.temp"
+            if [[ -n "${ANDROID_SDK_ROOT:-}" && "$ANDROID_SDK_ROOT" != "$ANDROID_HOME" ]]; then
+              rm -rf "$ANDROID_SDK_ROOT/.temp"
+            fi
+            sleep $((attempt * 10))
+          done
+          if [[ ! -f "$ndk_dir/source.properties" ]]; then
+            echo "NDK 27.2.12479018 was not installed correctly." >&2
+            exit 1
+          fi
+          echo "NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
