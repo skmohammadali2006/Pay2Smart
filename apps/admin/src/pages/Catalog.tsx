@@ -723,7 +723,7 @@ function OperatorsTab() {
     <>
       <Card className="mb-3 flex items-center justify-between gap-2 p-3">
         <p className="text-xs text-slate-500">
-          Operators appear in mobile and DTH recharge. Robotik ID is the provider_code sent to robo.pers.in (leave blank to disable live recharge for that operator).
+          Operators appear in mobile and DTH recharge. Robotik ID is the provider_code sent to robo.pers.in (leave blank to disable live recharge for that operator). The Balance check verifies the LAPU wallet only; it does not confirm the operator plan is active.
         </p>
         <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyOperator })}>Add operator</Button>
       </Card>
@@ -777,7 +777,7 @@ function OperatorsTab() {
         {form ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
-            <Field label="Robotik operator ID" hint="provider_code from the Robotik API docs (e.g. 1, 16, m22). Blank disables live recharge.">
+            <Field label="Robotik operator ID" hint="provider_code from the Robotik API docs (e.g. 1, 16). Live recharge also requires an active operator plan in the Robotik/LAPU portal. Blank disables live recharge.">
               <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="1" />
             </Field>
             <Field label="Category">
@@ -799,7 +799,7 @@ function OperatorsTab() {
         open={Boolean(balanceFor)}
         onClose={() => setBalanceFor(null)}
         title={balanceFor ? `LAPU balance · ${balanceFor.name}` : "LAPU balance"}
-        description={balanceFor?.provider_code ? `Robotik operator ID ${balanceFor.provider_code}` : ""}
+        description={balanceFor?.provider_code ? `Robotik operator ID ${balanceFor.provider_code} · wallet balance only, not operator plan status` : ""}
         footer={<Button variant="outline" onClick={() => setBalanceFor(null)}>Close</Button>}
       >
         {balanceLoading ? <Spinner label="Checking Robotik…" /> : balanceError ? (

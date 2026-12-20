@@ -40,7 +40,8 @@ The product is complete as source. It has **not** been connected to a live Supab
 │   │   └── _shared/            Auth, HTTP, DB, Robotik/settlement helpers
 │   └── config.toml             Local Supabase stack settings
 ├── scripts/
-│   └── test-db.mjs             Runs every migration in PGlite and exercises money paths
+│   ├── test-db.mjs             Runs every migration in PGlite and exercises money paths
+│   └── test-provider.mjs       Checks Robotik customer-safe failure mapping/redaction
 ├── docs/                       Setup and deployment guides
 └── .env.example                Public client configuration template
 ```
@@ -92,9 +93,10 @@ Follow [docs/cloudflare-r2-setup.md](docs/cloudflare-r2-setup.md). It covers the
 ```bash
 pnpm install
 pnpm test:db
+pnpm test:provider
 ```
 
-This boots an in-process Postgres (PGlite), applies all migrations, and asserts the money rules: top-up credit once, order debit, idempotent replay, refunds, coupon/cashback accounting, Robotik pending/settlement throttling, TPIN, RLS isolation and blocked direct wallet writes.
+`test:db` boots an in-process Postgres (PGlite), applies all migrations, and asserts the money rules: top-up credit once, order debit, idempotent replay, refunds, coupon/cashback accounting, Robotik pending/settlement throttling, TPIN, RLS isolation and blocked direct wallet writes. `test:provider` uses Node’s built-in TypeScript support to check Robotik failure sanitisation, including hiding “No active MyJio plan” operator-plan diagnostics from customer receipts while keeping API tokens out of technical output.
 
 ### 5. Run the admin locally
 

@@ -49,12 +49,24 @@ function joinTechnical(data: Record<string, unknown> | null, fallback = ""): str
 }
 
 const SENSITIVE_PROVIDER_TEXT =
-  /lapu|token|session|bridge|login|log[- ]?in|allowlist|whitelist|\bip\b|internal|database|server|gateway|upstream|timed? ?out|timeout|insufficient|balance|api[ _-]?key|credential|portal|socket|network|json|html|exception|fatal|upstream/i;
+  /lapu|token|session|bridge|login|log[- ]?in|allowlist|whitelist|\bip\b|internal|database|server|gateway|upstream|timed? ?out|timeout|insufficient|balance|api[ _-]?key|credential|portal|socket|network|json|html|exception|fatal|no active .{0,40}plan|operator plan|myjio plan|buy or renew|api plan/i;
+const OPERATOR_PLAN_OUTAGE =
+  /no active .{0,40}plan|operator plan|myjio plan|buy or renew|renew (?:this|the|your) .{0,20}plan|plan .{0,20}(?:expired|inactive|not active)|api plan/i;
+
+/** Safe customer copy when Robotik reports the operator/LAPU plan is inactive. */
+export const OPERATOR_UNAVAILABLE_FAILURE =
+  "This operator is temporarily unavailable for recharges. Your money has been refunded.";
 
 /** Returns a short failure message that is safe to show to a customer. */
 export function safeFailureReason(data: Record<string, unknown> | null): string | undefined {
   if (!data) return undefined;
-  for (const candidate of [str(data.detail), str(data.remark), str(data.message)]) {
+  const candidates = [str(data.detail), str(data.remark), str(data.message)];
+  // Robotik account/plan diagnostics (for example "No active MyJio plan")
+  // describe our LAPU subscription, not a customer mistake. Never surface them.
+  if (candidates.some((candidate) => candidate && OPERATOR_PLAN_OUTAGE.test(candidate))) {
+    return OPERATOR_UNAVAILABLE_FAILURE;
+  }
+  for (const candidate of candidates) {
     if (!candidate || candidate.length < 4) continue;
     if (SENSITIVE_PROVIDER_TEXT.test(candidate)) continue;
     return candidate.slice(0, 180);

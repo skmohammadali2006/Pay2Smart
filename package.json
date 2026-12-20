@@ -6,6 +6,7 @@
     "seed": "node scripts/generate-seed.mjs",
     "sql:all": "node scripts/build-apply-all.mjs",
     "test:db": "node scripts/test-db.mjs",
+    "test:provider": "node scripts/test-provider.mjs",
     "admin:dev": "pnpm --dir apps/admin dev",
     "admin:build": "pnpm --dir apps/admin build",
     "icons": "python3 scripts/generate-icon.py",

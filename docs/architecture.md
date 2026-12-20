@@ -225,6 +225,7 @@ All functions return `{ ok: false, error }` JSON on failure with an appropriate 
 ## 9. Testing strategy
 
 - `pnpm test:db` applies every migration to PGlite and tests the money paths, RLS isolation, TPIN, coupon/cashback semantics, provider pending/settlement throttling, admin refund payable amounts and top-up idempotency. Run it after **every** SQL change.
+- `pnpm test:provider` tests the Robotik adapter’s failure copy: internal operator-plan/LAPU diagnostics are replaced with customer-safe messages and API tokens never appear in technical output.
 - `cargo check --target wasm32-unknown-unknown --features web` catches Rust and rsx type errors without an Android toolchain.
 - `pnpm admin:build` runs TypeScript and Vite production build.
 - Manual device tests are listed in [android-build.md](android-build.md#8-install-and-test-on-a-phone).

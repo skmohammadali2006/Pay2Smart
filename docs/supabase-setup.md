@@ -93,6 +93,8 @@ The migrations must run **in filename order**:
 6. `20261214000100_repair_customer_profiles.sql` — profile/wallet repair
 7. `20261215000100_rebrand_pay2smart.sql` — second rebrand pass
 8. `20261218000100_robotik_provider.sql` — Robotik order tracking, pending settlement RPCs, coupon/cashback fixes
+9. `20261219000100_banner_customization.sql` — editable offer banner colours, eyebrow and image
+10. `20261220000100_sanitize_provider_failure_reason.sql` — replaces stored provider plan diagnostics (e.g. “No active MyJio plan”) with safe customer copy
 
 They are idempotent (`if not exists`, `create or replace`) and safe to re-run on a fresh project.
 
@@ -399,7 +401,7 @@ If the screenshot upload fails, fix Cloudflare R2 first ([docs/cloudflare-r2-set
 
 ## 9. Switching from demo to live payments (Robotik / LAPU)
 
-1. Apply all migrations, including `20261218000100_robotik_provider.sql`. This adds provider tracking columns to `orders`, the `operators.provider_code` column and pending-settlement RPCs.
+1. Apply all migrations, including the latest `20261218000100_robotik_provider.sql`, `20261219000100_banner_customization.sql` and `20261220000100_sanitize_provider_failure_reason.sql`. Never skip the latest migration files when live Robotik orders already exist.
 2. Set the Robotik secret in Supabase (never paste it into chat or commit it):
 
 ```bash
@@ -408,7 +410,7 @@ supabase secrets set ROBOTIK_API_TOKEN=your-token-from-robo-pers-in
 ```
 
 3. Check the Robotik token's IP allowlist. Disable it or use a static-IP proxy; Edge Functions have non-static egress IPs and a blocked call returns HTTP 403.
-4. Confirm the operator mapping in **Admin → Services & plans → Operators → Robotik operator ID** (`provider_code`). Only confirmed codes are seeded (`airtel` = `1`, `jio` = `16`). Fill Vi, BSNL and DTH codes from the Robotik API docs before enabling those operators; operators without a Robotik ID are rejected before any wallet debit. Use the **Balance** button on an operator row to verify Robotik LAPU balances.
+4. Confirm the operator mapping in **Admin → Services & plans → Operators → Robotik operator ID** (`provider_code`). Only confirmed codes are seeded (`airtel` = `1`, `jio` = `16`). Fill Vi, BSNL and DTH codes from the Robotik API docs before enabling those operators; operators without a Robotik ID are rejected before any wallet debit. Use the **Balance** button on an operator row to verify Robotik LAPU balances — it checks the LAPU wallet only and does **not** confirm the operator plan is active. Robotik accepts `16` for Jio, so a failure saying “No active MyJio plan. Buy or renew this operator plan to use its API” means the MyJio/operator plan on the Robotik/LAPU account is inactive/expired, not that the ID is wrong: buy or renew that operator plan in the Robotik portal before retrying. No provider API call is made for such failures; customers see “This operator is temporarily unavailable for recharges. Your money has been refunded.” and are refunded automatically.
 5. Redeploy all changed functions:
 
 ```bash
@@ -447,6 +449,7 @@ Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That i
 | Edge function returns 401 `SESSION_EXPIRED` | access token expired or wrong project | Sign in again; confirm the anon key and URL belong to the same project |
 | Live recharge says "not enabled for live recharges" | `operators.provider_code` is blank | Set the Robotik operator ID in Admin → Services & plans → Operators |
 | Live recharge says "not configured yet" / `PROVIDER_NOT_CONFIGURED` | `ROBOTIK_API_TOKEN` secret missing | `supabase secrets set ROBOTIK_API_TOKEN=...`, then check `supabase secrets list` |
+| Robotik says “No active MyJio plan” / “Buy or renew this operator plan” | The LAPU/MyJio operator plan on the Robotik account is inactive or expired, or operator ID `16` is not active for Jio | Buy/renew the operator plan in the Robotik/LAPU portal. No operator API call is made and the customer is auto-refunded; the receipt shows a safe “temporarily unavailable” message. A LAPU balance is separate from the operator plan status |
 | Robotik returns 403 / audit says IP allowlist blocked | token IP allowlist rejects Supabase egress | Disable the allowlist for the token or use a static-IP proxy |
 | Pending order requery says throttled | Robotik allows one status check per 90 seconds per order | Wait for the countdown; pending orders are never refunded or resubmitted |
 | App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all five functions (section 5): `supabase functions deploy recharge provider topup support media` |

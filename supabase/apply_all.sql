@@ -1,6 +1,6 @@
 -- Pay2Smart — one-shot Supabase setup
 -- Paste this entire file into Supabase Dashboard → SQL Editor → New query → Run.
--- It applies the 9 migrations in order, then backfills profiles and
+-- It applies the 10 migrations in order, then backfills profiles and
 -- wallets for Auth users that were created before the trigger existed. Safe to
 -- re-run.
 --
@@ -2924,6 +2924,21 @@ update public.banners
  where title = 'Add money, pay instantly'
    and bg_start = '#FF6A3D'
    and bg_end = '#D62976';
+
+
+-- ===========================================================================
+-- supabase/migrations/20261220000100_sanitize_provider_failure_reason.sql
+-- ===========================================================================
+
+-- Robotik account/plan diagnostics such as "No active MyJio plan" are
+-- internal to our LAPU subscription, not customer-facing failure reasons.
+-- Replace any already-stored copies with the safe message the live adapter now
+-- returns. Order status, provider status and ledger/refund rows are untouched.
+update public.orders
+   set failure_reason = 'This operator is temporarily unavailable for recharges. Your money has been refunded.',
+       provider_message = 'This operator is temporarily unavailable for recharges. Your money has been refunded.'
+ where failure_reason ~* '(no active .{0,40}plan|operator plan|myjio plan|buy or renew|api plan)'
+    or provider_message ~* '(no active .{0,40}plan|operator plan|myjio plan|buy or renew|api plan)';
 
 
 -- ===========================================================================
