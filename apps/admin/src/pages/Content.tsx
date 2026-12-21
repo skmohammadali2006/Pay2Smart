@@ -593,7 +593,7 @@ export function ContentPage() {
             </div>
             <div className="flex flex-wrap gap-5">
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Show in app" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
             );
