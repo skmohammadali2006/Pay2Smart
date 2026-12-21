@@ -5,15 +5,16 @@ The locked system for the Pay2Smart operations console. Every admin screen uses 
 ## System
 - Genre: modern-minimal
 - Shape of the first page: app screen, ledger-first operations workbench
-- Theme: Console, graphite
-- Axes: dark graphite paper / grotesk sans / amber signal, restrained posture
+- Theme: Console, light-only
+- Axes: clean white surfaces / soft neutral canvas / charcoal typography / amber actions
 - Brand: Pay2Smart name and existing chart-mark retained
 - Material: existing screens, Supabase-backed metrics, order and top-up records, support threads and settings. No figures or testimonials added.
+- Color mode: light only. The application sets `color-scheme: light` and does not respond to system dark-mode preferences.
 
 ## Tokens
 `apps/admin/src/tokens.css` is the source of truth. The roles:
-- Paper: deep graphite ground, two lighter reading surfaces.
-- Ink: pale neutral text with a muted supporting scale.
+- Paper: soft neutral page canvas with white reading surfaces and subtle raised panels.
+- Ink: charcoal primary text with a muted supporting scale.
 - Amber: one primary operator action and the active selection.
 - Cool blue: provider and instrument information.
 - Green and red: success and failure only.
@@ -23,9 +24,9 @@ The locked system for the Pay2Smart operations console. Every admin screen uses 
 
 ## Controls
 - Primary: amber fill, dark ink, 7px radius, 38px high.
-- Secondary: transparent graphite, 1px rule, same radius and height.
+- Secondary: white surface, neutral rule, same radius and height.
 - Destructive: semantic red outline or fill, with explicit confirmation.
-- Inputs: graphite inset, 1px rule, 38px high, visible focus ring.
+- Inputs: white inset, 1px rule, 38px high, visible focus ring.
 - Tabs: single horizontal ruled strip. On phones they scroll rather than wrap.
 - Status: sentence-case text tag with semantic border and subdued background.
 
@@ -38,7 +39,7 @@ The locked system for the Pay2Smart operations console. Every admin screen uses 
 
 ## Navigation and responsive behaviour
 - Existing role-filtered sidebar remains the navigation model because the console has more than seven destinations.
-- Sidebar becomes an overlay menu below 60rem.
+- Sidebar uses a white surface with a subtle neutral divider and becomes an overlay menu below 60rem.
 - Filters and form toolbars wrap into a vertical stack on phones.
 - Data tables scroll horizontally with the identifying and action columns pinned.
 - Support inbox changes from split panes to a stacked ticket list and conversation view on phones.

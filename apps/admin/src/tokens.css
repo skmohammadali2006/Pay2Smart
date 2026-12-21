@@ -1,5 +1,5 @@
-/* Hallmark · v2.0.0 · redesign: full · scope: app · genre: modern-minimal · theme: Console · console: graphite · signature: ledger-first operations workspace */
-/* critique: generic white cards and pastel status pills concealed the transactional hierarchy; preserve every route, label, query, action and permission. */
+/* Hallmark · v2.0.0 · redesign: full · scope: app · genre: modern-minimal · theme: Console · console: light · signature: ledger-first operations workspace */
+/* Light-only palette. The admin console never follows the operating system color preference. */
 
 @font-face {
   font-family: "Satoshi";
@@ -31,27 +31,27 @@
 }
 
 :root {
-  color-scheme: dark;
-  --color-paper: oklch(17% 0.008 250);
-  --color-paper-2: oklch(21% 0.009 250);
-  --color-paper-3: oklch(13.5% 0.007 250);
-  --color-ink: oklch(95% 0.005 250);
-  --color-ink-2: oklch(83% 0.008 250);
-  --color-muted: oklch(71% 0.01 250);
-  --color-rule: oklch(31% 0.01 250);
-  --color-rule-2: oklch(42% 0.012 250);
-  --color-accent: oklch(82% 0.15 80);
-  --color-accent-ink: oklch(18% 0.04 75);
-  --color-accent-soft: oklch(29% 0.05 80);
-  --color-focus: oklch(82% 0.15 80);
-  --color-cool: oklch(77% 0.12 245);
-  --color-cool-soft: oklch(29% 0.05 245);
-  --color-ok: oklch(76% 0.15 150);
-  --color-ok-soft: oklch(24.5% 0.03 150);
-  --color-bad: oklch(70% 0.17 25);
-  --color-bad-soft: oklch(24.5% 0.035 25);
-  --color-on-dark: oklch(95% 0.005 250);
-  --color-dark-control: oklch(10% 0.007 250);
+  color-scheme: light;
+  --color-paper: oklch(98.5% 0.003 250);
+  --color-paper-2: oklch(100% 0 0);
+  --color-paper-3: oklch(96% 0.006 250);
+  --color-ink: oklch(23% 0.018 255);
+  --color-ink-2: oklch(38% 0.018 255);
+  --color-muted: oklch(53% 0.018 255);
+  --color-rule: oklch(90% 0.009 250);
+  --color-rule-2: oklch(82% 0.012 250);
+  --color-accent: oklch(67% 0.16 67);
+  --color-accent-ink: oklch(99% 0.003 80);
+  --color-accent-soft: oklch(96% 0.035 78);
+  --color-focus: oklch(62% 0.16 250);
+  --color-cool: oklch(56% 0.17 250);
+  --color-cool-soft: oklch(95% 0.025 250);
+  --color-ok: oklch(55% 0.14 150);
+  --color-ok-soft: oklch(95% 0.025 150);
+  --color-bad: oklch(57% 0.19 25);
+  --color-bad-soft: oklch(95% 0.025 25);
+  --color-on-dark: oklch(99% 0.003 250);
+  --color-dark-control: oklch(100% 0 0);
   --font-display: "Satoshi", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Satoshi", ui-sans-serif, system-ui, sans-serif;
   --font-outlier: ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -59,7 +59,7 @@
   --radius-control: 7px;
   --radius-pill: 999px;
   --rule-hair: 1px;
-  --shadow-card: none;
+  --shadow-card: 0 1px 2px oklch(20% 0.02 255 / 5%), 0 8px 24px oklch(20% 0.02 255 / 4%);
   --tracking-display: -0.035em;
   --display-weight: 700;
   --space-1: 4px;
@@ -84,22 +84,22 @@
   --color-accent-500: var(--color-accent);
   --color-accent-600: var(--color-accent);
 
-  --color-slate-50: var(--color-paper-2);
+  --color-slate-50: oklch(98% 0.003 250);
   --color-slate-100: var(--color-paper-3);
   --color-slate-200: var(--color-rule);
-  --color-slate-300: var(--color-muted);
+  --color-slate-300: var(--color-rule-2);
   --color-slate-400: var(--color-muted);
   --color-slate-500: var(--color-muted);
   --color-slate-600: var(--color-ink-2);
   --color-slate-700: var(--color-ink);
   --color-slate-800: var(--color-ink);
   --color-slate-900: var(--color-ink);
-  --color-white: var(--color-ink);
-  --color-black: var(--color-paper-3);
+  --color-white: var(--color-paper-2);
+  --color-black: var(--color-ink);
 
   --color-emerald-50: var(--color-ok-soft);
   --color-emerald-100: var(--color-ok-soft);
-  --color-emerald-200: var(--color-ok-soft);
+  --color-emerald-200: oklch(88% 0.06 150);
   --color-emerald-300: var(--color-ok);
   --color-emerald-400: var(--color-ok);
   --color-emerald-500: var(--color-ok);
@@ -109,7 +109,7 @@
   --color-emerald-900: var(--color-ok);
   --color-sky-50: var(--color-cool-soft);
   --color-sky-100: var(--color-cool-soft);
-  --color-sky-200: var(--color-cool);
+  --color-sky-200: oklch(88% 0.06 250);
   --color-sky-300: var(--color-cool);
   --color-sky-400: var(--color-cool);
   --color-sky-500: var(--color-cool);
@@ -118,7 +118,7 @@
   --color-sky-900: var(--color-cool);
   --color-amber-50: var(--color-accent-soft);
   --color-amber-100: var(--color-accent-soft);
-  --color-amber-200: var(--color-accent);
+  --color-amber-200: oklch(88% 0.08 75);
   --color-amber-300: var(--color-accent);
   --color-amber-400: var(--color-accent);
   --color-amber-500: var(--color-accent);
@@ -128,7 +128,7 @@
   --color-amber-900: var(--color-accent);
   --color-rose-50: var(--color-bad-soft);
   --color-rose-100: var(--color-bad-soft);
-  --color-rose-200: var(--color-bad);
+  --color-rose-200: oklch(88% 0.06 25);
   --color-rose-300: var(--color-bad);
   --color-rose-400: var(--color-bad);
   --color-rose-500: var(--color-bad);
