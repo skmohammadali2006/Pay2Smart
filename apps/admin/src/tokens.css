@@ -94,7 +94,7 @@
   --color-slate-700: var(--color-ink);
   --color-slate-800: var(--color-ink);
   --color-slate-900: var(--color-ink);
-  --color-white: var(--color-paper-2);
+  --color-white: var(--color-ink);
   --color-black: var(--color-paper-3);
 
   --color-emerald-50: var(--color-ok-soft);
@@ -118,7 +118,6 @@
   --color-sky-900: var(--color-cool);
   --color-amber-50: var(--color-accent-soft);
   --color-amber-100: var(--color-accent-soft);
-  --color-amber-100: var(--color-accent-soft);
   --color-amber-200: var(--color-accent);
   --color-amber-300: var(--color-accent);
   --color-amber-400: var(--color-accent);
@@ -132,7 +131,6 @@
   --color-rose-200: var(--color-bad);
   --color-rose-300: var(--color-bad);
   --color-rose-400: var(--color-bad);
-  --color-rose-500: var(--color-bad);
   --color-rose-500: var(--color-bad);
   --color-rose-600: var(--color-bad);
   --color-rose-700: var(--color-bad);
