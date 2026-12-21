@@ -673,3 +673,5 @@ hr { border: 0; border-top: 1px solid var(--color-rule); }
 
 
 .border-slate-300 { border-color: var(--color-rule-2) !important; }
+
+.border-slate-50 { border-color: var(--color-rule) !important; }
