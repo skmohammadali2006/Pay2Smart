@@ -32,7 +32,7 @@ const emptyBanner: Banner = {
   id: "", title: "", subtitle: "", eyebrow: "Pay2Smart offer", image_url: null,
   action_type: "none", action_value: null,
   bg_start: "#FF7A18", bg_end: "#D92D6B", text_color: "#FFFFFF", accent_color: "#FFE28A",
-  sort_order: 0, is_active: true,
+  sort_order: 0, is_active: true, is_coming_soon: false,
 };
 
 const BANNER_PRESETS = [
@@ -182,6 +182,7 @@ export function ContentPage() {
       accent_color: safeHex(form.accent_color, "#FFE28A"),
       sort_order: form.sort_order,
       is_active: form.is_active,
+      is_coming_soon: form.is_coming_soon,
     };
     const { error } = form.id
       ? await supabase.from("banners").update(payload).eq("id", form.id)
@@ -353,8 +354,8 @@ export function ContentPage() {
                   <div className="min-w-0 text-[11px] text-slate-500">
                     <p className="truncate capitalize">Action: {b.action_type}{b.action_value ? ` → ${b.action_value}` : ""}</p>
                     <p className="mt-0.5 flex items-center gap-1.5">
-                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${b.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                        {b.is_active ? "Live" : "Hidden"}
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${b.is_coming_soon ? "bg-amber-100 text-amber-800" : b.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                        {b.is_coming_soon ? "Coming soon" : b.is_active ? "Live" : "Hidden"}
                       </span>
                       <span>Sort {b.sort_order}</span>
                     </p>
@@ -590,7 +591,10 @@ export function ContentPage() {
               ) : null}
               <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
             </div>
-            <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Show in app" />
+            <div className="flex flex-wrap gap-5">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Show in app" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+            </div>
           </div>
             );
           })()
