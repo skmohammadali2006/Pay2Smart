@@ -441,3 +441,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Shared building blocks for a consistent admin experience. */
+.admin-card { overflow: hidden; background: rgb(255 255 255 / .96); }
+.admin-card-header { align-items: center; padding: 18px 21px; }
+.admin-card-header h3 { color: #182a40; font-size: 13px; font-weight: 850; letter-spacing: -.02em; }
+.admin-card-header p { color: #8998a9; font-size: 10px; }
+.admin-page-header { align-items: flex-end; }
+.admin-page-title { color: #14263c; }
+.admin-page-subtitle { color: #7d8da0; }
+.admin-stat-card { position: relative; min-height: 132px; overflow: hidden; }
+.admin-stat-card::after {
+  position: absolute;
+  right: -25px;
+  bottom: -45px;
+  width: 112px;
+  height: 112px;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(16 168 121 / .07), transparent 68%);
+}
+.admin-stat-label { color: #7e8ea1; font-size: 10px; letter-spacing: .08em; }
+.admin-stat-value { color: #172b42; font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -.055em; }
+.admin-stat-hint { color: #93a0af; font-size: 10px; }
+.admin-control {
+  min-height: 42px;
+  border-color: #e2e9f0;
+  border-radius: 11px;
+  background-color: #fbfcfe;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.admin-control:hover { border-color: #cbd8e4; background-color: #fff; }
+.admin-button { min-height: 38px; border-radius: 11px; font-weight: 750; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+.admin-button:active { transform: translateY(1px); }
+.admin-button.bg-emerald-600 { box-shadow: 0 5px 13px rgb(5 150 105 / .16); }
+.admin-button.bg-emerald-600:hover { box-shadow: 0 8px 18px rgb(5 150 105 / .22); }
+.admin-table-wrap { border-radius: 0 0 17px 17px; }
+@media (max-width: 640px) {
+  .admin-card-header { flex-wrap: wrap; padding: 15px; }
+  .admin-stat-card { min-height: 118px; padding: 15px; }
+  .admin-stat-value { font-size: 23px; }
+  .admin-control { min-height: 41px; }
+  .admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
