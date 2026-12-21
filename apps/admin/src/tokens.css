@@ -87,7 +87,7 @@
   --color-slate-50: var(--color-paper-2);
   --color-slate-100: var(--color-paper-3);
   --color-slate-200: var(--color-rule);
-  --color-slate-300: var(--color-rule-2);
+  --color-slate-300: var(--color-muted);
   --color-slate-400: var(--color-muted);
   --color-slate-500: var(--color-muted);
   --color-slate-600: var(--color-ink-2);
