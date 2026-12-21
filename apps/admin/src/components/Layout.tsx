@@ -179,7 +179,7 @@ export function Layout() {
             <strong>Operations</strong>
             <small>Management workspace</small>
           </span>
-          <span className="admin-workspace-dot" />
+          <span className="admin-workspace-state">Ready</span>
         </div>
 
         <nav className="admin-nav">
@@ -214,7 +214,6 @@ export function Layout() {
 
         <div className="admin-sidebar-bottom">
           <div className="admin-sidebar-status">
-            <span className={cn("admin-status-indicator", maintenance ? "is-warning" : "is-ready")} />
             <div>
               <strong>{maintenance ? "Maintenance enabled" : "Workspace ready"}</strong>
               <small>{mode === "live" ? "Live provider mode" : mode === "demo" ? "Demo provider mode" : "Pay2Smart admin"}</small>
@@ -283,12 +282,11 @@ export function Layout() {
             </div>
             {maintenance ? (
               <span className="admin-mode-pill is-warning">
-                <span className="admin-mode-dot" /> Maintenance
+                Maintenance
               </span>
             ) : null}
             {mode ? (
               <span className={cn("admin-mode-pill", mode === "live" ? "is-live" : "is-demo")}>
-                <span className="admin-mode-dot" />
                 {mode === "demo" ? "Demo mode" : "Live mode"}
               </span>
             ) : null}
@@ -308,10 +306,9 @@ export function Layout() {
 
         <footer className="admin-footer">
           <span>Pay2Smart Admin</span>
-          <span className="admin-footer-separator">•</span>
           <span>Secure operations workspace</span>
           <span className="admin-footer-spacer" />
-          <span><CircleDollarSign size={13} /> INR · Paise ledger</span>
+          <span><CircleDollarSign size={13} /> INR. Paise ledger</span>
         </footer>
       </div>
     </div>
