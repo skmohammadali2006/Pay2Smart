@@ -158,7 +158,7 @@ export function DashboardPage() {
           <div className="admin-dashboard-main">
             <Card>
               <CardHeader
-                title="Successful order value"
+                title="Gross merchandise value"
                 subtitle={`Daily GMV for the last ${days} days`}
                 action={
                   <div className="text-right">
