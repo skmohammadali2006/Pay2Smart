@@ -225,7 +225,7 @@ function CategoriesTab() {
                     <td className="px-5 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <Button variant="ghost" size="sm" onClick={() => setForm({ ...c })} aria-label={`Edit ${c.name}`}><Pencil size={13} /></Button>
-                        {canDeleteCategory ? <Button variant="ghost" size="sm" className="text-rose-600 hover:bg-rose-50" onClick={() => prepareDelete(c)} aria-label={`Delete ${c.name}`}><Trash2 size={13} /></Button> : null}
+                        {canDeleteCategory ? <Button variant="ghost" size="sm" className="text-rose-600 hover:bg-rose-50" onClick={() => prepareDelete(c)} aria-label={`Delete ${c.name}`}><Trash2 size={13} />Delete</Button> : null}
                       </div>
                     </td>
                   </tr>
