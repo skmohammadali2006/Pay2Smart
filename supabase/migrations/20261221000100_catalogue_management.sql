@@ -71,6 +71,13 @@ begin
     raise exception 'PLAN_COMING_SOON';
   end if;
 
+  if new.circle_code is not null and exists (
+    select 1 from public.circles
+     where code = new.circle_code and is_coming_soon
+  ) then
+    raise exception 'CIRCLE_COMING_SOON';
+  end if;
+
   return new;
 end;
 $$;
