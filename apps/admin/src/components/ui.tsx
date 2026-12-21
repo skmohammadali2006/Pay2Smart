@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -62,11 +63,9 @@ export function Button({
 export function Card({
   className,
   children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return <section className={cn("admin-panel", className)}>{children}</section>;
+  ...rest
+}: HTMLAttributes<HTMLElement>) {
+  return <section {...rest} className={cn("admin-panel", className)}>{children}</section>;
 }
 
 export function CardHeader({
