@@ -29,9 +29,14 @@ function friendlyError(message: string): ApiError {
   const map: Record<string, [string, number, string]> = {
     INSUFFICIENT_BALANCE: ["Wallet balance is too low. Add money and try again.", 402, "INSUFFICIENT_BALANCE"],
     MAINTENANCE: ["Recharges are paused for maintenance. Please try later.", 503, "MAINTENANCE"],
+    SERVICE_COMING_SOON: ["This service is coming soon.", 422, "SERVICE_UNAVAILABLE"],
     SERVICE_UNAVAILABLE: ["This service is not available right now.", 422, "SERVICE_UNAVAILABLE"],
+    OPERATOR_COMING_SOON: ["This operator is coming soon.", 422, "OPERATOR_UNAVAILABLE"],
     OPERATOR_UNAVAILABLE: ["This operator is not available right now.", 422, "OPERATOR_UNAVAILABLE"],
+    BILLER_COMING_SOON: ["This biller is coming soon.", 422, "BILLER_UNAVAILABLE"],
     BILLER_UNAVAILABLE: ["This biller is not available right now.", 422, "BILLER_UNAVAILABLE"],
+    PLAN_COMING_SOON: ["This plan is coming soon.", 422, "PLAN_UNAVAILABLE"],
+    CIRCLE_COMING_SOON: ["Plans in this region are coming soon.", 422, "CIRCLE_UNAVAILABLE"],
     PLAN_UNAVAILABLE: ["This plan is no longer available.", 422, "PLAN_UNAVAILABLE"],
     PLAN_MISMATCH: ["The selected plan does not match the operator.", 422, "PLAN_MISMATCH"],
     PLAN_AMOUNT_MISMATCH: ["The plan amount changed. Pick the plan again.", 409, "PLAN_CHANGED"],
@@ -144,22 +149,30 @@ Deno.serve(async (req) => {
     const categoryId = requiredString(body.category_id, "category_id", 2, 40);
     const { data: category } = await admin
       .from("categories")
-      .select("id,name,kind,is_active")
+      .select("id,name,kind,is_active,is_coming_soon")
       .eq("id", categoryId)
       .maybeSingle();
-    if (!category || !category.is_active) {
-      throw new ApiError("This service is not available.", 422, "SERVICE_UNAVAILABLE");
+    if (!category || !category.is_active || category.is_coming_soon) {
+      throw new ApiError(
+        category?.is_coming_soon ? "This service is coming soon." : "This service is not available.",
+        422,
+        "SERVICE_UNAVAILABLE",
+      );
     }
 
     let biller: { id: string; name: string; code: string; supports_fetch: boolean } | null = null;
     if (body.biller_id) {
       const { data } = await admin
         .from("billers")
-        .select("id,name,code,supports_fetch,category_id,is_active")
+        .select("id,name,code,supports_fetch,category_id,is_active,is_coming_soon")
         .eq("id", body.biller_id)
         .maybeSingle();
-      if (!data || !data.is_active || data.category_id !== categoryId) {
-        throw new ApiError("This biller is not available.", 422, "BILLER_UNAVAILABLE");
+      if (!data || !data.is_active || data.is_coming_soon || data.category_id !== categoryId) {
+        throw new ApiError(
+          data?.is_coming_soon ? "This biller is coming soon." : "This biller is not available.",
+          422,
+          "BILLER_UNAVAILABLE",
+        );
       }
       biller = data;
     }
@@ -169,12 +182,16 @@ Deno.serve(async (req) => {
       const operatorCode = requiredString(body.operator_code, "operator_code", 1, 40);
       const { data } = await admin
         .from("operators")
-        .select("code,name,provider_code,category_id,is_active")
+        .select("code,name,provider_code,category_id,is_active,is_coming_soon")
         .eq("code", operatorCode)
         .eq("category_id", categoryId)
         .maybeSingle();
-      if (!data || !data.is_active) {
-        throw new ApiError("This operator is not available right now.", 422, "OPERATOR_UNAVAILABLE");
+      if (!data || !data.is_active || data.is_coming_soon) {
+        throw new ApiError(
+          data?.is_coming_soon ? "This operator is coming soon." : "This operator is not available right now.",
+          422,
+          "OPERATOR_UNAVAILABLE",
+        );
       }
       operator = data;
     }
@@ -257,6 +274,35 @@ Deno.serve(async (req) => {
       const planId = body.plan_id === null || body.plan_id === undefined || body.plan_id === ""
         ? null
         : Number(body.plan_id);
+      if (planId !== null) {
+        if (!Number.isSafeInteger(planId) || planId <= 0) {
+          throw new ApiError("Choose a valid plan.", 400, "INVALID_PLAN");
+        }
+        const { data: plan, error: planError } = await admin
+          .from("plans")
+          .select("id,operator_code,circle_code,is_active,is_coming_soon")
+          .eq("id", planId)
+          .maybeSingle();
+        if (planError) throw new ApiError("Could not verify this plan.", 500, "PLAN_LOOKUP_FAILED");
+        if (!plan || !plan.is_active || plan.is_coming_soon || plan.operator_code !== (operator?.code ?? body.operator_code)) {
+          throw new ApiError(
+            plan?.is_coming_soon ? "This plan is coming soon." : "This plan is not available.",
+            422,
+            "PLAN_UNAVAILABLE",
+          );
+        }
+        if (plan.circle_code) {
+          const { data: circle, error: circleError } = await admin
+            .from("circles")
+            .select("code,is_coming_soon")
+            .eq("code", plan.circle_code)
+            .maybeSingle();
+          if (circleError) throw new ApiError("Could not verify the plan region.", 500, "CIRCLE_LOOKUP_FAILED");
+          if (circle?.is_coming_soon) {
+            throw new ApiError("This plan region is coming soon.", 422, "CIRCLE_UNAVAILABLE");
+          }
+        }
+      }
       const meta: Record<string, unknown> = {
         account_ref: accountRef,
         category_kind: category.kind,

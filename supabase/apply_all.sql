@@ -111,6 +111,7 @@ create table if not exists public.categories (
   commission_bps integer not null default 150 check (commission_bps between 0 and 10000),
   sort_order     integer not null default 0,
   is_active      boolean not null default true,
+  is_coming_soon boolean not null default false,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
 );
@@ -122,8 +123,9 @@ create table if not exists public.operators (
   short_name   text not null default '',
   color        text not null default '#0F172A',
   logo_text    text not null default '',
-  is_active    boolean not null default true,
-  sort_order   integer not null default 0
+  is_active      boolean not null default true,
+  is_coming_soon boolean not null default false,
+  sort_order     integer not null default 0
 );
 
 create index if not exists operators_category_idx on public.operators (category_id, sort_order);
@@ -131,8 +133,9 @@ create index if not exists operators_category_idx on public.operators (category_
 create table if not exists public.circles (
   code       text primary key,
   name       text not null,
-  is_active  boolean not null default true,
-  sort_order integer not null default 0
+  is_active      boolean not null default true,
+  is_coming_soon boolean not null default false,
+  sort_order     integer not null default 0
 );
 
 create table if not exists public.plans (
@@ -147,6 +150,7 @@ create table if not exists public.plans (
   description    text not null default '',
   is_popular     boolean not null default false,
   is_active      boolean not null default true,
+  is_coming_soon boolean not null default false,
   sort_order     integer not null default 0,
   created_at     timestamptz not null default now()
 );
@@ -166,6 +170,7 @@ create table if not exists public.billers (
   max_amount_paise bigint not null default 5000000,
   commission_bps integer,
   is_active      boolean not null default true,
+  is_coming_soon boolean not null default false,
   sort_order     integer not null default 0,
   created_at     timestamptz not null default now()
 );
@@ -314,6 +319,12 @@ create table if not exists public.notifications (
 
 create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
 
+alter table public.categories add column if not exists is_coming_soon boolean not null default false;
+alter table public.operators add column if not exists is_coming_soon boolean not null default false;
+alter table public.circles add column if not exists is_coming_soon boolean not null default false;
+alter table public.plans add column if not exists is_coming_soon boolean not null default false;
+alter table public.billers add column if not exists is_coming_soon boolean not null default false;
+
 create table if not exists public.banners (
   id          uuid primary key default gen_random_uuid(),
   title       text not null,
@@ -322,10 +333,13 @@ create table if not exists public.banners (
   action_type text not null default 'none'
               check (action_type in ('none', 'category', 'url', 'wallet')),
   action_value text,
-  sort_order  integer not null default 0,
-  is_active   boolean not null default true,
-  created_at  timestamptz not null default now()
+  sort_order      integer not null default 0,
+  is_active       boolean not null default true,
+  is_coming_soon  boolean not null default false,
+  created_at      timestamptz not null default now()
 );
+
+alter table public.banners add column if not exists is_coming_soon boolean not null default false;
 
 -- ---------------------------------------------------------------------------
 -- Admin configuration & audit
@@ -1514,10 +1528,19 @@ create policy categories_read on public.categories
   for select to authenticated using (is_active or public.is_staff());
 
 drop policy if exists categories_staff_write on public.categories;
-create policy categories_staff_write on public.categories
-  for all to authenticated
+drop policy if exists categories_staff_insert on public.categories;
+drop policy if exists categories_staff_update on public.categories;
+drop policy if exists categories_admin_delete on public.categories;
+create policy categories_staff_insert on public.categories
+  for insert to authenticated
+  with check (public.is_staff(array['admin', 'ops']));
+create policy categories_staff_update on public.categories
+  for update to authenticated
   using (public.is_staff(array['admin', 'ops']))
   with check (public.is_staff(array['admin', 'ops']));
+create policy categories_admin_delete on public.categories
+  for delete to authenticated
+  using (public.is_staff(array['admin']));
 
 drop policy if exists operators_read on public.operators;
 create policy operators_read on public.operators
@@ -2957,3 +2980,35 @@ where not exists (
 
 -- Ask PostgREST to pick up the new functions immediately.
 notify pgrst, 'reload schema';
+
+
+-- Coming soon items are visible but cannot be purchased through any order path.
+create or replace function public.reject_coming_soon_order_items()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.categories where id = new.category_id and is_coming_soon) then
+    raise exception 'SERVICE_COMING_SOON';
+  end if;
+  if new.biller_id is not null and exists (select 1 from public.billers where id = new.biller_id and is_coming_soon) then
+    raise exception 'BILLER_COMING_SOON';
+  end if;
+  if new.operator_code is not null and exists (select 1 from public.operators where code = new.operator_code and is_coming_soon) then
+    raise exception 'OPERATOR_COMING_SOON';
+  end if;
+  if new.plan_id is not null and exists (select 1 from public.plans where id = new.plan_id and is_coming_soon) then
+    raise exception 'PLAN_COMING_SOON';
+  end if;
+  if new.circle_code is not null and exists (select 1 from public.circles where code = new.circle_code and is_coming_soon) then
+    raise exception 'CIRCLE_COMING_SOON';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists orders_reject_coming_soon_items on public.orders;
+create trigger orders_reject_coming_soon_items
+  before insert or update of category_id, biller_id, operator_code, circle_code, plan_id
+  on public.orders
+  for each row execute function public.reject_coming_soon_order_items();

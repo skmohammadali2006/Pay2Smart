@@ -3,6 +3,7 @@ import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { callStaffFunction, type BalanceResponse } from "../lib/functions";
 import { useToast } from "../lib/toast";
+import { useAuth } from "../lib/auth";
 import { inr, percent, titleCase } from "../lib/format";
 import type { Biller, Category, Circle, Operator, Plan } from "../lib/types";
 import {
@@ -38,7 +39,7 @@ export function CatalogPage() {
       <PageHeader
         eyebrow="Catalogue"
         title="Services, billers and plans"
-        subtitle="Everything the mobile app shows comes from these tables. Inactive rows disappear from the app."
+        subtitle="Manage categories, billers, operators and plans. Inactive items are hidden. Coming soon items stay visible but cannot be purchased."
       />
       <div className="mb-4">
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
@@ -58,16 +59,22 @@ export function CatalogPage() {
 const emptyCategory: Category = {
   id: "", name: "", group_name: "Recharge", kind: "biller", icon: "receipt",
   badge: null, tagline: "", input_label: "Customer number", input_hint: "",
-  input_type: "text", commission_bps: 150, sort_order: 0, is_active: true,
+  input_type: "text", commission_bps: 150, sort_order: 0, is_active: true, is_coming_soon: false,
 };
 
 function CategoriesTab() {
   const { push } = useToast();
+  const { staff } = useAuth();
+  const canDeleteCategory = staff?.role === "admin";
   const [rows, setRows] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<Category | null>(null);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [deleting, setDeleting] = useState<Category | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<{ orders: number; billers: number; operators: number; plans: number } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,6 +117,72 @@ function CategoriesTab() {
     else load();
   }
 
+  async function toggleComingSoon(row: Category) {
+    const { error } = await supabase.from("categories").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
+    if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
+    else load();
+  }
+
+  async function prepareDelete(row: Category) {
+    setDeleting(row);
+    setDeleteImpact(null);
+    setDeleteError(null);
+    setDeleteLoading(true);
+    try {
+      const [orders, billers, operators] = await Promise.all([
+        supabase.from("orders").select("id", { count: "exact", head: true }).eq("category_id", row.id),
+        supabase.from("billers").select("id", { count: "exact", head: true }).eq("category_id", row.id),
+        supabase.from("operators").select("code").eq("category_id", row.id),
+      ]);
+      const failed = orders.error || billers.error || operators.error;
+      if (failed) throw failed;
+      const operatorCodes = (operators.data ?? []).map((item) => item.code);
+      let plans = 0;
+      if (operatorCodes.length) {
+        const result = await supabase.from("plans").select("id", { count: "exact", head: true }).in("operator_code", operatorCodes);
+        if (result.error) throw result.error;
+        plans = result.count ?? 0;
+      }
+      setDeleteImpact({
+        orders: orders.count ?? 0,
+        billers: billers.count ?? 0,
+        operators: operatorCodes.length,
+        plans,
+      });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not check category dependencies.");
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
+  async function removeCategory() {
+    if (!deleting || !canDeleteCategory || !deleteImpact || deleteImpact.orders > 0) return;
+    setDeleteLoading(true);
+    setDeleteError(null);
+    try {
+      const { count, error: countError } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("category_id", deleting.id);
+      if (countError) throw countError;
+      if ((count ?? 0) > 0) {
+        setDeleteImpact({ ...deleteImpact, orders: count ?? 0 });
+        throw new Error("This category now has order history and cannot be deleted. Set it inactive instead.");
+      }
+      const { error } = await supabase.from("categories").delete().eq("id", deleting.id);
+      if (error) throw error;
+      push({ title: "Category deleted", description: "Linked billers, operators and plans were removed. Historical orders are preserved." });
+      setDeleting(null);
+      setDeleteImpact(null);
+      load();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete category.");
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
   return (
     <>
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
@@ -132,7 +205,8 @@ function CategoriesTab() {
                   <th className="px-3 py-3 text-right font-semibold">Commission</th>
                   <th className="px-3 py-3 font-semibold">Badge</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,8 +221,12 @@ function CategoriesTab() {
                     <td className="px-3 py-3 text-right text-xs">{percent(c.commission_bps)}</td>
                     <td className="px-3 py-3 text-xs text-slate-500">{c.badge || "—"}</td>
                     <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={() => toggle(c)} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_coming_soon} onChange={() => toggleComingSoon(c)} /></td>
                     <td className="px-5 py-3 text-right">
-                      <Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button>
+                      <div className="inline-flex items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setForm({ ...c })} aria-label={`Edit ${c.name}`}><Pencil size={13} /></Button>
+                        {canDeleteCategory ? <Button variant="ghost" size="sm" className="text-rose-600 hover:bg-rose-50" onClick={() => prepareDelete(c)} aria-label={`Delete ${c.name}`}><Trash2 size={13} />Delete</Button> : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -223,9 +301,48 @@ function CategoriesTab() {
                 {["text", "mobile", "number", "vehicle"].map((t) => <option key={t}>{t}</option>)}
               </Select>
             </Field>
-            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active in app" /></div>
+            <div className="flex flex-wrap items-end gap-5 pb-2">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active in app" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
+            </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleting)}
+        onClose={() => { setDeleting(null); setDeleteImpact(null); setDeleteError(null); }}
+        title={deleting ? `Delete category: ${deleting.name}?` : "Delete category"}
+        description="Permanent deletion is available to admins only. Historical orders are never deleted."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => { setDeleting(null); setDeleteImpact(null); setDeleteError(null); }}>Cancel</Button>
+            <Button variant="danger" loading={deleteLoading} disabled={!deleteImpact || deleteImpact.orders > 0 || deleteLoading} onClick={removeCategory}>Delete category</Button>
+          </>
+        }
+      >
+        {deleteLoading && !deleteImpact ? <Spinner label="Checking category dependencies…" /> : null}
+        {deleteImpact ? (
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">Linked catalogue entries are removed with the category.</p>
+            <dl className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3">
+              <div><dt className="text-xs text-slate-500">Historical orders</dt><dd className="font-semibold">{deleteImpact.orders}</dd></div>
+              <div><dt className="text-xs text-slate-500">Billers to remove</dt><dd className="font-semibold">{deleteImpact.billers}</dd></div>
+              <div><dt className="text-xs text-slate-500">Operators to remove</dt><dd className="font-semibold">{deleteImpact.operators}</dd></div>
+              <div><dt className="text-xs text-slate-500">Plans to remove</dt><dd className="font-semibold">{deleteImpact.plans}</dd></div>
+            </dl>
+            {deleteImpact.orders > 0 ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                This category has order history and cannot be deleted. Turn it inactive instead. Order and financial records remain intact.
+              </div>
+            ) : (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                This cannot be undone. The linked billers, operators and plans listed above will be deleted. No historical orders are linked to this category.
+              </div>
+            )}
+          </div>
+        ) : null}
+        {deleteError ? <p className="mt-3 text-xs text-rose-700">{deleteError}</p> : null}
       </Modal>
     </>
   );
@@ -237,7 +354,7 @@ function CategoriesTab() {
 const emptyBiller: Biller = {
   id: "", category_id: "electricity", code: "", name: "", short_name: "", state: "All India",
   supports_fetch: true, min_amount_paise: 1000, max_amount_paise: 5000000,
-  commission_bps: null, is_active: true, sort_order: 0,
+  commission_bps: null, is_active: true, is_coming_soon: false, sort_order: 0,
 };
 
 function BillersTab() {
@@ -297,6 +414,12 @@ function BillersTab() {
     else load();
   }
 
+  async function toggleComingSoon(row: Biller) {
+    const { error } = await supabase.from("billers").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
+    if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
+    else load();
+  }
+
   return (
     <>
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
@@ -323,7 +446,8 @@ function BillersTab() {
                   <th className="px-3 py-3 font-semibold">Bill fetch</th>
                   <th className="px-3 py-3 text-right font-semibold">Commission</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -338,6 +462,7 @@ function BillersTab() {
                     <td className="px-3 py-3 text-xs text-slate-600">{b.supports_fetch ? "Yes" : "Amount only"}</td>
                     <td className="px-3 py-3 text-right text-xs">{b.commission_bps == null ? <span className="text-slate-400">Category</span> : percent(b.commission_bps)}</td>
                     <td className="px-3 py-3"><Toggle checked={b.is_active} onChange={() => toggle(b)} /></td>
+                    <td className="px-3 py-3"><Toggle checked={b.is_coming_soon} onChange={() => toggleComingSoon(b)} /></td>
                     <td className="px-5 py-3 text-right">
                       <Button variant="ghost" size="sm" onClick={() => setForm({ ...b })}><Pencil size={13} /></Button>
                     </td>
@@ -400,6 +525,7 @@ function BillersTab() {
             <div className="space-y-3 pb-2">
               <Toggle checked={form.supports_fetch} onChange={(v) => setForm({ ...form, supports_fetch: v })} label="Bill fetch supported" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -422,6 +548,7 @@ type PlanForm = {
   description: string;
   is_popular: boolean;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: string;
 };
 
@@ -457,7 +584,7 @@ function PlansTab() {
       id: p.id, operator_code: p.operator_code, circle_code: p.circle_code ?? "",
       amount: String(p.amount_paise / 100), plan_type: p.plan_type,
       validity_label: p.validity_label, data_label: p.data_label,
-      description: p.description, is_popular: p.is_popular, is_active: p.is_active,
+      description: p.description, is_popular: p.is_popular, is_active: p.is_active, is_coming_soon: p.is_coming_soon,
       sort_order: String(p.sort_order),
     });
   }
@@ -465,7 +592,7 @@ function PlansTab() {
   function startCreate() {
     setForm({
       operator_code: operator, circle_code: "", amount: "", plan_type: operator === "tata_play" ? "dth" : "prepaid",
-      validity_label: "28 days", data_label: "", description: "", is_popular: false, is_active: true, sort_order: "0",
+      validity_label: "28 days", data_label: "", description: "", is_popular: false, is_active: true, is_coming_soon: false, sort_order: "0",
     });
   }
 
@@ -487,6 +614,7 @@ function PlansTab() {
       description: form.description,
       is_popular: form.is_popular,
       is_active: form.is_active,
+      is_coming_soon: form.is_coming_soon,
       sort_order: Number(form.sort_order || 0),
     };
     const { error } = form.id
@@ -504,6 +632,12 @@ function PlansTab() {
   async function toggle(row: Plan) {
     const { error } = await supabase.from("plans").update({ is_active: !row.is_active }).eq("id", row.id);
     if (error) push({ title: "Could not update", description: error.message, tone: "error" });
+    else load();
+  }
+
+  async function toggleComingSoon(row: Plan) {
+    const { error } = await supabase.from("plans").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
+    if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
     else load();
   }
 
@@ -540,7 +674,8 @@ function PlansTab() {
                   <th className="px-3 py-3 font-semibold">Benefit</th>
                   <th className="px-3 py-3 text-center font-semibold">Popular</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -555,6 +690,7 @@ function PlansTab() {
                     </td>
                     <td className="px-3 py-3 text-center text-xs">{p.is_popular ? "★" : "—"}</td>
                     <td className="px-3 py-3"><Toggle checked={p.is_active} onChange={() => toggle(p)} /></td>
+                    <td className="px-3 py-3"><Toggle checked={p.is_coming_soon} onChange={() => toggleComingSoon(p)} /></td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => startEdit(p)}><Pencil size={13} /></Button>
@@ -619,6 +755,7 @@ function PlansTab() {
             <div className="flex items-end gap-5 pb-2">
               <Toggle checked={form.is_popular} onChange={(v) => setForm({ ...form, is_popular: v })} label="Popular" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -647,7 +784,7 @@ function PlansTab() {
 /* -------------------------------------------------------------------------- */
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
-  logo_text: "", provider_code: "", is_active: true, sort_order: 0,
+  logo_text: "", provider_code: "", is_active: true, is_coming_soon: false, sort_order: 0,
 };
 
 function OperatorsTab() {
@@ -738,6 +875,7 @@ function OperatorsTab() {
                   <th className="px-3 py-3 font-semibold">Robotik ID</th>
                   <th className="px-3 py-3 font-semibold">Colour</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
                   <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -751,7 +889,8 @@ function OperatorsTab() {
                     <td className="px-3 py-3 text-xs capitalize text-slate-600">{o.category_id}</td>
                     <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{o.provider_code || <span className="text-slate-300">—</span>}</td>
                     <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
-                    <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { const { error } = await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_coming_soon} onChange={async () => { const { error } = await supabase.from("operators").update({ is_coming_soon: !o.is_coming_soon, is_active: o.is_coming_soon ? o.is_active : true }).eq("code", o.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         {o.provider_code ? (
@@ -790,7 +929,10 @@ function OperatorsTab() {
             <Field label="Logo text"><Input value={form.logo_text} onChange={(e) => setForm({ ...form, logo_text: e.target.value })} /></Field>
             <Field label="Colour"><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="p-1" /></Field>
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+            <div className="flex flex-wrap items-end gap-5 pb-2">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
+            </div>
           </div>
         ) : null}
       </Modal>
@@ -890,7 +1032,7 @@ function CirclesTab() {
     <>
       <Card className="mb-3 flex items-center justify-between p-3">
         <p className="text-xs text-slate-500">Telecom circles used for mobile prepaid plans.</p>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ code: "", name: "", is_active: true, sort_order: rows.length * 10 + 10 })}>Add circle</Button>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ code: "", name: "", is_active: true, is_coming_soon: false, sort_order: rows.length * 10 + 10 })}>Add circle</Button>
       </Card>
       <Card>
         {loading ? <Spinner /> : (
@@ -901,6 +1043,7 @@ function CirclesTab() {
                   <th className="px-5 py-3 font-semibold">Name</th>
                   <th className="px-3 py-3 font-semibold">Code</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
                   <th className="px-5 py-3 text-right font-semibold">Edit</th>
                 </tr>
               </thead>
@@ -909,7 +1052,8 @@ function CirclesTab() {
                   <tr key={c.code} className="border-b border-slate-50 last:border-0">
                     <td className="px-5 py-3 text-xs font-semibold text-slate-800">{c.name}</td>
                     <td className="px-3 py-3 font-mono text-[10px] text-slate-500">{c.code}</td>
-                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { const { error } = await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_coming_soon} onChange={async () => { const { error } = await supabase.from("circles").update({ is_coming_soon: !c.is_coming_soon, is_active: c.is_coming_soon ? c.is_active : true }).eq("code", c.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button></td>
                   </tr>
                 ))}
@@ -930,7 +1074,10 @@ function CirclesTab() {
             <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="Code" hint="lowercase slug"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase().replace(/\s+/g, "_") })} /></Field>
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+            <div className="flex flex-wrap items-end gap-5 pb-2">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
+            </div>
           </div>
         ) : null}
       </Modal>

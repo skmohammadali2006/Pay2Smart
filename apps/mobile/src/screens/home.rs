@@ -211,10 +211,13 @@ pub fn HomePage() -> Element {
                                 let eyebrow = banner.eyebrow_label();
                                 let title = brand_copy(&banner.title);
                                 let subtitle = brand_copy(&banner.subtitle);
+                                let coming_soon = banner.is_coming_soon;
                                 rsx! {
                                     button {
                                         class: "offer-slide",
+                                        disabled: coming_soon,
                                         onclick: move |_| {
+                                            if coming_soon { return; }
                                             match action_type.as_str() {
                                                 "category" => app.nav(Screen::Service { category_id: action_value.clone() }),
                                                 "wallet" => app.nav(Screen::Wallet),
@@ -238,8 +241,12 @@ pub fn HomePage() -> Element {
                                             }
                                             div { class: "offer-top",
                                                 span { class: "offer-eyebrow", "{eyebrow}" }
-                                                span { class: "offer-go",
-                                                    Icon { name: "arrow-right".to_string(), size: 15 }
+                                                if coming_soon {
+                                                    span { class: "offer-eyebrow", "Coming soon" }
+                                                } else {
+                                                    span { class: "offer-go",
+                                                        Icon { name: "arrow-right".to_string(), size: 15 }
+                                                    }
                                                 }
                                             }
                                             div { class: "offer-copy",
@@ -362,6 +369,7 @@ fn service_tile(app: App, category: &crate::models::Category) -> Element {
     let id = category.id.clone();
     let icon = icon_for(&category.icon);
     let badge = category.badge.clone();
+    let coming_soon = category.is_coming_soon;
     let badge_class = match category.id.as_str() {
         "credit_card" => "badge-dot hot",
         "metro" => "badge-dot fresh",
@@ -370,11 +378,14 @@ fn service_tile(app: App, category: &crate::models::Category) -> Element {
     rsx! {
         button {
             class: "service",
-            onclick: move |_| app.nav(Screen::Service { category_id: id.clone() }),
+            disabled: coming_soon,
+            onclick: move |_| { if !coming_soon { app.nav(Screen::Service { category_id: id.clone() }); } },
             div {
                 class: "bubble tint",
                 Icon { name: icon.to_string(), size: 22 }
-                if let Some(text) = badge {
+                if coming_soon {
+                    span { class: "badge-dot fresh", "Coming soon" }
+                } else if let Some(text) = badge {
                     span { class: badge_class, "{text}" }
                 }
             }

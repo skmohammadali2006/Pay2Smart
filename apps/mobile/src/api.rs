@@ -463,30 +463,64 @@ impl Api {
     }
 
     pub async fn categories(&self) -> Result<Vec<Category>, ApiError> {
-        self.get(
-            "categories",
-            "select=id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active&is_active=eq.true&order=sort_order",
-        )
-        .await
+        let rows: Result<Vec<Category>, ApiError> = self
+            .get(
+                "categories",
+                "select=id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active,is_coming_soon&is_active=eq.true&order=sort_order",
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            // Older databases continue to serve the catalogue until the
+            // Coming soon migration has been applied.
+            Err(_) => {
+                self.get(
+                    "categories",
+                    "select=id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active&is_active=eq.true&order=sort_order",
+                )
+                .await
+            }
+        }
     }
 
     pub async fn operators(&self, category: &str) -> Result<Vec<Operator>, ApiError> {
-        self.get(
-            "operators",
-            &format!(
-                "select=code,category_id,name,short_name,color,logo_text,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
-                urlencode(category)
-            ),
-        )
-        .await
+        let rows: Result<Vec<Operator>, ApiError> = self
+            .get(
+                "operators",
+                &format!(
+                    "select=code,category_id,name,short_name,color,logo_text,sort_order,is_coming_soon&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                    urlencode(category)
+                ),
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            Err(_) => self
+                .get(
+                    "operators",
+                    &format!(
+                        "select=code,category_id,name,short_name,color,logo_text,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                        urlencode(category)
+                    ),
+                )
+                .await,
+        }
     }
 
     pub async fn circles(&self) -> Result<Vec<Circle>, ApiError> {
-        self.get(
-            "circles",
-            "select=code,name,sort_order&is_active=eq.true&order=sort_order",
-        )
-        .await
+        let rows: Result<Vec<Circle>, ApiError> = self
+            .get(
+                "circles",
+                "select=code,name,sort_order,is_coming_soon&is_active=eq.true&order=sort_order",
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            Err(_) => {
+                self.get("circles", "select=code,name,sort_order&is_active=eq.true&order=sort_order")
+                    .await
+            }
+        }
     }
 
     pub async fn plans(&self, operator: &str, circle: Option<&str>) -> Result<Vec<Plan>, ApiError> {
@@ -497,26 +531,54 @@ impl Api {
             ),
             _ => String::new(),
         };
-        self.get(
-            "plans",
-            &format!(
-                "select=id,operator_code,circle_code,amount_paise,plan_type,validity_label,data_label,description,is_popular&operator_code=eq.{}&is_active=eq.true{}&order=amount_paise",
-                urlencode(operator),
-                circle_filter
-            ),
-        )
-        .await
+        let rows: Result<Vec<Plan>, ApiError> = self
+            .get(
+                "plans",
+                &format!(
+                    "select=id,operator_code,circle_code,amount_paise,plan_type,validity_label,data_label,description,is_popular,is_coming_soon&operator_code=eq.{}&is_active=eq.true{}&order=amount_paise",
+                    urlencode(operator),
+                    circle_filter
+                ),
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            Err(_) => {
+                self.get(
+                    "plans",
+                    &format!(
+                        "select=id,operator_code,circle_code,amount_paise,plan_type,validity_label,data_label,description,is_popular&operator_code=eq.{}&is_active=eq.true{}&order=amount_paise",
+                        urlencode(operator),
+                        circle_filter
+                    ),
+                )
+                .await
+            }
+        }
     }
 
     pub async fn billers(&self, category: &str) -> Result<Vec<Biller>, ApiError> {
-        self.get(
-            "billers",
-            &format!(
-                "select=id,category_id,code,name,short_name,state,supports_fetch,min_amount_paise,max_amount_paise,commission_bps,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
-                urlencode(category)
-            ),
-        )
-        .await
+        let rows: Result<Vec<Biller>, ApiError> = self
+            .get(
+                "billers",
+                &format!(
+                    "select=id,category_id,code,name,short_name,state,supports_fetch,min_amount_paise,max_amount_paise,commission_bps,sort_order,is_coming_soon&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                    urlencode(category)
+                ),
+            )
+            .await;
+        match rows {
+            Ok(rows) => Ok(rows),
+            Err(_) => self
+                .get(
+                    "billers",
+                    &format!(
+                        "select=id,category_id,code,name,short_name,state,supports_fetch,min_amount_paise,max_amount_paise,commission_bps,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                        urlencode(category)
+                    ),
+                )
+                .await,
+        }
     }
 
     pub async fn coupon(&self, code: &str) -> Result<Option<Coupon>, ApiError> {
@@ -536,7 +598,7 @@ impl Api {
         let rows: Result<Vec<Banner>, ApiError> = self
             .get(
                 "banners",
-                "select=id,title,subtitle,eyebrow,image_url,action_type,action_value,bg_start,bg_end,text_color,accent_color&is_active=eq.true&order=sort_order",
+                "select=id,title,subtitle,eyebrow,image_url,action_type,action_value,bg_start,bg_end,text_color,accent_color,is_coming_soon&is_active=eq.true&order=sort_order",
             )
             .await;
         match rows {

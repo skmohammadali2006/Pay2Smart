@@ -94,6 +94,7 @@ export type Category = {
   commission_bps: number;
   sort_order: number;
   is_active: boolean;
+  is_coming_soon: boolean;
 };
 
 export type Operator = {
@@ -105,6 +106,7 @@ export type Operator = {
   logo_text: string;
   provider_code?: string | null;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: number;
 };
 
@@ -112,6 +114,7 @@ export type Circle = {
   code: string;
   name: string;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: number;
 };
 
@@ -126,6 +129,7 @@ export type Plan = {
   description: string;
   is_popular: boolean;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: number;
 };
 
@@ -141,6 +145,7 @@ export type Biller = {
   max_amount_paise: number;
   commission_bps: number | null;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: number;
 };
 
@@ -250,6 +255,7 @@ export type Banner = {
   accent_color: string;
   sort_order: number;
   is_active: boolean;
+  is_coming_soon: boolean;
 };
 
 export type ContentPage = {

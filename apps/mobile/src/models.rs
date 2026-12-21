@@ -210,6 +210,8 @@ pub struct Category {
     pub sort_order: i64,
     #[serde(default)]
     pub is_active: bool,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 impl Category {
@@ -233,6 +235,8 @@ pub struct Operator {
     pub logo_text: String,
     #[serde(default)]
     pub sort_order: i64,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
@@ -242,6 +246,8 @@ pub struct Circle {
     pub name: String,
     #[serde(default)]
     pub sort_order: i64,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
@@ -263,6 +269,8 @@ pub struct Plan {
     pub description: String,
     #[serde(default)]
     pub is_popular: bool,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
@@ -288,6 +296,8 @@ pub struct Biller {
     pub commission_bps: Option<i64>,
     #[serde(default)]
     pub sort_order: i64,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
@@ -497,6 +507,8 @@ pub struct Banner {
     pub text_color: String,
     #[serde(default)]
     pub accent_color: String,
+    #[serde(default)]
+    pub is_coming_soon: bool,
 }
 
 fn safe_hex_color(value: &str, fallback: &str) -> String {
