@@ -317,7 +317,7 @@ function CategoriesTab() {
         footer={
           <>
             <Button variant="outline" onClick={() => { setDeleting(null); setDeleteImpact(null); setDeleteError(null); }}>Cancel</Button>
-            <Button variant="danger" loading={deleteLoading} disabled={!deleteImpact || deleteImpact.orders > 0 || Boolean(deleteError)} onClick={removeCategory}>Delete category</Button>
+            <Button variant="danger" loading={deleteLoading} disabled={!deleteImpact || deleteImpact.orders > 0 || deleteLoading} onClick={removeCategory}>Delete category</Button>
           </>
         }
       >
