@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  Activity,
   Bell,
   BookOpen,
+  CalendarDays,
   ChevronDown,
+  ChevronRight,
   CircleDollarSign,
   ClipboardList,
   Headphones,
@@ -21,41 +24,40 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
-import { cn } from "./ui";
-import { Avatar } from "./ui";
+import { Avatar, cn } from "./ui";
 
 const NAV = [
   {
     section: "Workspace",
     items: [
-      { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "ops", "support"] },
+      { to: "/", label: "Overview", icon: LayoutDashboard, roles: ["admin", "ops", "support"] },
       { to: "/orders", label: "Orders", icon: ReceiptText, roles: ["admin", "ops", "support"] },
       { to: "/users", label: "Customers", icon: Users, roles: ["admin", "ops", "support"] },
     ],
   },
   {
-    section: "Money",
+    section: "Money movement",
     items: [
       { to: "/topups", label: "Top-ups & UTR", icon: Wallet, roles: ["admin", "ops", "support"] },
       { to: "/coupons", label: "Coupons", icon: Ticket, roles: ["admin", "ops"] },
     ],
   },
   {
-    section: "Catalogue",
+    section: "Product setup",
     items: [
       { to: "/catalog", label: "Services & plans", icon: BookOpen, roles: ["admin", "ops"] },
       { to: "/content", label: "Banners & offers", icon: Star, roles: ["admin", "ops"] },
     ],
   },
   {
-    section: "Customer care",
+    section: "Customer experience",
     items: [
       { to: "/support", label: "Support inbox", icon: Headphones, roles: ["admin", "ops", "support"] },
       { to: "/notifications", label: "Notifications", icon: Bell, roles: ["admin", "ops", "support"] },
     ],
   },
   {
-    section: "System",
+    section: "Administration",
     items: [
       { to: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
       { to: "/audit", label: "Audit log", icon: ClipboardList, roles: ["admin", "ops"] },
@@ -64,19 +66,25 @@ const NAV = [
   },
 ];
 
-const TITLES: Record<string, string> = {
-  "/": "Dashboard",
-  "/orders": "Orders",
-  "/users": "Customers",
-  "/topups": "Top-ups & UTR",
-  "/coupons": "Coupons",
-  "/catalog": "Services & plans",
-  "/content": "Banners & offers",
-  "/support": "Support inbox",
-  "/notifications": "Notifications",
-  "/settings": "Settings",
-  "/audit": "Audit log",
-  "/staff": "Staff & roles",
+const PAGE_INFO: Record<string, { title: string; subtitle: string }> = {
+  "/": { title: "Overview", subtitle: "A clear view of activity across Pay2Smart." },
+  "/orders": { title: "Orders", subtitle: "Track recharge requests, outcomes and customer receipts." },
+  "/users": { title: "Customers", subtitle: "Customer accounts, wallet status and activity." },
+  "/topups": { title: "Top-ups & UTR", subtitle: "Review payment proofs and manage wallet credits." },
+  "/coupons": { title: "Coupons", subtitle: "Manage discounts, limits and campaign availability." },
+  "/catalog": { title: "Services & plans", subtitle: "Control the services and plans available in the app." },
+  "/content": { title: "Banners & offers", subtitle: "Publish app banners, offers and customer-facing pages." },
+  "/support": { title: "Support inbox", subtitle: "Resolve customer questions and support conversations." },
+  "/notifications": { title: "Notifications", subtitle: "Send updates to customers and manage announcements." },
+  "/settings": { title: "Settings", subtitle: "Configure payment, provider and app-wide behaviour." },
+  "/audit": { title: "Audit log", subtitle: "Review staff actions and operational events." },
+  "/staff": { title: "Staff & roles", subtitle: "Manage console access and staff permissions." },
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Administrator",
+  ops: "Operations",
+  support: "Support",
 };
 
 export function Layout() {
@@ -89,15 +97,20 @@ export function Layout() {
   const [maintenance, setMaintenance] = useState(false);
 
   useEffect(() => {
+    let active = true;
     supabase
       .from("app_settings")
       .select("provider_mode,maintenance_mode")
       .eq("id", 1)
       .maybeSingle()
       .then(({ data }) => {
+        if (!active) return;
         setMode((data?.provider_mode as "demo" | "live") ?? null);
         setMaintenance(Boolean(data?.maintenance_mode));
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -105,148 +118,201 @@ export function Layout() {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  const role = staff?.role;
-  const pageTitle = location.pathname.startsWith("/users/")
-    ? "Customer profile"
-    : TITLES[location.pathname] ?? "Pay2Smart";
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
+
+  const role = staff?.role ?? "";
+  const routeKey = location.pathname.startsWith("/users/") ? "/users" : location.pathname;
+  const page = PAGE_INFO[routeKey] ?? { title: "Pay2Smart", subtitle: "Operations workspace." };
+  const dateLabel = new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date());
 
   return (
-    <div className="min-h-screen bg-[#F5F7F8] text-slate-900">
-      {open ? (
-        <div className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setOpen(false)} />
-      ) : null}
+    <div className="admin-shell">
+      <button
+        type="button"
+        aria-label="Close navigation"
+        className={cn("admin-sidebar-backdrop", open && "is-visible")}
+        onClick={() => setOpen(false)}
+      />
 
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-[#0B1F33] text-slate-300 transition-transform lg:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="flex h-[68px] items-center gap-3 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-            <svg viewBox="0 0 64 64" className="h-6 w-6" aria-hidden>
-              <g fill="#F5F4F0">
-                <rect x="16" y="37" width="8" height="15" rx="3.5" />
-                <rect x="28" y="29" width="8" height="23" rx="3.5" />
-                <rect x="40" y="21" width="8" height="31" rx="3.5" />
-                <circle cx="46" cy="16" r="3.6" />
+      <aside className={cn("admin-sidebar", open && "is-open")} aria-label="Main navigation">
+        <div className="admin-brand">
+          <div className="admin-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64">
+              <g fill="currentColor">
+                <rect x="12" y="37" width="8" height="15" rx="3.5" />
+                <rect x="25" y="28" width="8" height="24" rx="3.5" />
+                <rect x="38" y="19" width="8" height="33" rx="3.5" />
+                <circle cx="46" cy="14" r="4" />
               </g>
             </svg>
           </div>
-          <div className="leading-tight">
-            <p className="text-sm font-extrabold tracking-tight text-white">Pay2Smart</p>
-            <p className="text-[11px] font-medium text-slate-400">Admin console</p>
+          <div className="admin-brand-copy">
+            <span className="admin-brand-name">Pay2Smart</span>
+            <span className="admin-brand-caption">Control centre</span>
           </div>
           <button
+            type="button"
+            className="admin-icon-button admin-sidebar-close"
             onClick={() => setOpen(false)}
-            className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-white/5 lg:hidden"
+            aria-label="Close menu"
           >
             <X size={18} />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        <div className="admin-workspace-chip">
+          <span className="admin-workspace-avatar"><Activity size={15} /></span>
+          <span>
+            <strong>Operations</strong>
+            <small>Management workspace</small>
+          </span>
+          <span className="admin-workspace-dot" />
+        </div>
+
+        <nav className="admin-nav">
           {NAV.map((group) => {
-            const items = group.items.filter((i) => role && i.roles.includes(role));
+            const items = group.items.filter((item) => item.roles.includes(role));
             if (!items.length) return null;
             return (
-              <div key={group.section} className="mt-4 first:mt-2">
-                <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                  {group.section}
-                </p>
-                <div className="space-y-0.5">
+              <section className="admin-nav-group" key={group.section}>
+                <p className="admin-nav-heading">{group.section}</p>
+                <div className="admin-nav-items">
                   {items.map((item) => (
                     <NavLink
                       key={item.to}
                       to={item.to}
                       end={item.to === "/"}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
-                          isActive
-                            ? "bg-white/[0.08] text-white shadow-inner"
-                            : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100",
-                        )
-                      }
+                      className={({ isActive }) => cn("admin-nav-link", isActive && "is-active")}
                     >
                       {({ isActive }) => (
                         <>
-                          <item.icon size={17} className={isActive ? "text-emerald-400" : ""} />
-                          {item.label}
+                          <span className="admin-nav-icon"><item.icon size={18} strokeWidth={1.9} /></span>
+                          <span className="admin-nav-label">{item.label}</span>
+                          {isActive ? <span className="admin-nav-current" /> : null}
                         </>
                       )}
                     </NavLink>
                   ))}
                 </div>
-              </div>
+              </section>
             );
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <button
-            onClick={() => setMenuOpen((v) => !v)}
-            className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/5"
-          >
-            <Avatar name={staff?.full_name || staff?.email || "S"} className="bg-emerald-600" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">{staff?.full_name || "Staff"}</p>
-              <p className="truncate text-[10px] uppercase tracking-wide text-emerald-400/80">{role}</p>
+        <div className="admin-sidebar-bottom">
+          <div className="admin-sidebar-status">
+            <span className={cn("admin-status-indicator", maintenance ? "is-warning" : "is-ready")} />
+            <div>
+              <strong>{maintenance ? "Maintenance enabled" : "Workspace ready"}</strong>
+              <small>{mode === "live" ? "Live provider mode" : mode === "demo" ? "Demo provider mode" : "Pay2Smart admin"}</small>
             </div>
-            <ChevronDown size={14} className={cn("text-slate-500 transition-transform", menuOpen && "rotate-180")} />
-          </button>
-          {menuOpen ? (
-            <div className="mt-1 overflow-hidden rounded-lg border border-white/10 bg-[#0F2A44]">
-              <p className="truncate px-3 py-2 text-[11px] text-slate-400">{staff?.email}</p>
-              <button
-                onClick={async () => {
-                  await signOut();
-                  navigate("/login");
-                }}
-                className="flex w-full items-center gap-2 border-t border-white/10 px-3 py-2 text-xs text-rose-300 hover:bg-white/5"
-              >
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
-          ) : null}
+          </div>
+
+          <div className="admin-account-wrap">
+            <button
+              type="button"
+              className="admin-account-button"
+              onClick={() => setMenuOpen((value) => !value)}
+              aria-expanded={menuOpen}
+            >
+              <Avatar name={staff?.full_name || staff?.email || "Staff"} className="admin-account-avatar" />
+              <span className="admin-account-copy">
+                <strong>{staff?.full_name || "Staff account"}</strong>
+                <small>{ROLE_LABELS[role] ?? role}</small>
+              </span>
+              <ChevronDown size={16} className={cn("admin-account-chevron", menuOpen && "is-open")} />
+            </button>
+            {menuOpen ? (
+              <div className="admin-account-menu">
+                <p className="admin-account-email">{staff?.email}</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    navigate("/login");
+                  }}
+                >
+                  <LogOut size={15} /> Sign out
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </aside>
 
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center gap-3 border-b border-slate-200/80 bg-[#F5F7F8]/85 px-4 backdrop-blur-md sm:px-6">
-          <button onClick={() => setOpen(true)} className="rounded-lg p-2 text-slate-600 hover:bg-white lg:hidden">
-            <Menu size={20} />
-          </button>
-          <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-bold text-slate-900">{pageTitle}</h1>
+      <div className="admin-main-column">
+        <header className="admin-topbar">
+          <div className="admin-topbar-leading">
+            <button
+              type="button"
+              className="admin-icon-button admin-mobile-menu"
+              onClick={() => setOpen(true)}
+              aria-label="Open navigation"
+              aria-expanded={open}
+            >
+              <Menu size={20} />
+            </button>
+            <div className="admin-heading-copy">
+              <div className="admin-breadcrumb">
+                <span>Pay2Smart</span>
+                <ChevronRight size={13} />
+                <strong>{page.title}</strong>
+              </div>
+              <h1>{page.title}</h1>
+              <p>{page.subtitle}</p>
+            </div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+
+          <div className="admin-topbar-actions">
+            <div className="admin-date-chip">
+              <CalendarDays size={15} />
+              <span>{dateLabel}</span>
+            </div>
             {maintenance ? (
-              <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 sm:inline">
-                Maintenance mode
+              <span className="admin-mode-pill is-warning">
+                <span className="admin-mode-dot" /> Maintenance
               </span>
             ) : null}
             {mode ? (
-              <span
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
-                  mode === "demo"
-                    ? "border-sky-200 bg-sky-50 text-sky-700"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-700",
-                )}
-              >
-                {mode === "demo" ? "Demo provider" : "Live provider"}
+              <span className={cn("admin-mode-pill", mode === "live" ? "is-live" : "is-demo")}>
+                <span className="admin-mode-dot" />
+                {mode === "demo" ? "Demo mode" : "Live mode"}
               </span>
             ) : null}
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
-              <CircleDollarSign size={17} />
+            <span className="admin-topbar-divider" />
+            <span className="admin-protected-chip" title="Staff-only workspace">
+              <ShieldCheck size={16} />
+              <span>Staff console</span>
             </span>
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:py-8">
-          <Outlet />
+        <main className="admin-main-content">
+          <div className="admin-content-inner">
+            <Outlet />
+          </div>
         </main>
+
+        <footer className="admin-footer">
+          <span>Pay2Smart Admin</span>
+          <span className="admin-footer-separator">•</span>
+          <span>Secure operations workspace</span>
+          <span className="admin-footer-spacer" />
+          <span><CircleDollarSign size={13} /> INR · Paise ledger</span>
+        </footer>
       </div>
     </div>
   );

@@ -38,7 +38,7 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50",
+        "admin-button inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
         variant === "primary" && "bg-emerald-600 text-white hover:bg-emerald-700",
         variant === "secondary" && "bg-slate-900 text-white hover:bg-slate-800",
@@ -65,7 +65,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03]", className)}>
+    <div className={cn("admin-card rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03]", className)}>
       {children}
     </div>
   );
@@ -81,7 +81,7 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+    <div className="admin-card-header flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
       <div>
         <h3 className="text-sm font-bold text-slate-900">{title}</h3>
         {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
@@ -102,10 +102,10 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="admin-page-header mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-        {subtitle ? <p className="mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p> : null}
+        <h1 className="admin-page-title text-2xl font-extrabold tracking-tight text-slate-900">{title}</h1>
+        {subtitle ? <p className="admin-page-subtitle mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p> : null}
       </div>
       {action ? <div className="flex items-center gap-2">{action}</div> : null}
     </div>
@@ -152,13 +152,13 @@ export function StatCard({
     rose: "bg-rose-50 text-rose-700",
   };
   return (
-    <Card className="p-5">
+    <Card className="admin-stat-card p-5">
       <div className="flex items-start justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="admin-stat-label text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
         {icon ? <span className={cn("rounded-lg p-2", tones[tone])}>{icon}</span> : null}
       </div>
-      <p className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+      <p className="admin-stat-value mt-3 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
+      {hint ? <p className="admin-stat-hint mt-1 text-xs text-slate-500">{hint}</p> : null}
     </Card>
   );
 }
@@ -167,7 +167,7 @@ export function StatCard({
 /* Form controls                                                              */
 /* -------------------------------------------------------------------------- */
 const controlClass =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50 disabled:text-slate-400";
+  "admin-control h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50 disabled:text-slate-400";
 
 export function Field({
   label,
@@ -379,7 +379,7 @@ export function Drawer({
 /* Table helpers                                                              */
 /* -------------------------------------------------------------------------- */
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>;
+  return <div className="admin-table-wrap overflow-x-auto">{children}</div>;
 }
 
 export function EmptyState({
