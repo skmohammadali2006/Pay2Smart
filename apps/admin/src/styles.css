@@ -658,7 +658,6 @@ hr { border: 0; border-top: 1px solid var(--color-rule); }
 .text-slate-800 { color: var(--color-ink) !important; }
 .text-slate-700 { color: var(--color-ink-2) !important; }
 .border-slate-100 { border-color: var(--color-rule) !important; }
-.border-slate-200 { border-color: var(--color-rule) !important; }
 .admin-control.w-auto { width: auto; }
 .admin-control.pl-9 { padding-left: 34px; }
 .admin-control.px-9 { padding-left: 34px; padding-right: 34px; }
@@ -672,9 +671,5 @@ hr { border: 0; border-top: 1px solid var(--color-rule); }
 }
 
 
-.text-slate-300 { color: var(--color-muted) !important; }
-.text-slate-400, .text-slate-500 { color: var(--color-muted) !important; }
-.text-slate-600, .text-slate-700 { color: var(--color-ink-2) !important; }
-.text-slate-800, .text-slate-900, .text-white { color: var(--color-ink) !important; }
-.text-emerald-100, .text-emerald-300, .text-emerald-400 { color: var(--color-ok) !important; }
-.text-amber-800, .text-amber-900 { color: var(--color-accent) !important; }
+
+.border-slate-300 { border-color: var(--color-rule-2) !important; }
