@@ -28,10 +28,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-[#0B1F33] p-12 text-white lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-24 top-10 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
+    <div className="admin-login">
+      <div className="admin-login-aside relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col">
+        <div className="login-orb pointer-events-none absolute -right-24 top-10 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
+        <div className="login-orb pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
             <svg viewBox="0 0 64 64" className="h-7 w-7">
@@ -50,10 +50,10 @@ export function LoginPage() {
         </div>
 
         <div className="relative mt-auto max-w-lg">
-          <h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">
+          <h1 className="admin-login-headline mt-3 text-4xl font-extrabold leading-tight tracking-tight">
             Recharges, bills and wallets — under control.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-300">
+          <p className="admin-login-copy mt-4 text-sm leading-relaxed text-slate-300">
             Approve UTR top-ups, watch settlement in real time, manage every biller, and answer customers
             without leaving one screen.
           </p>
@@ -64,7 +64,7 @@ export function LoginPage() {
               { icon: ShieldCheck, title: "Controlled", text: "Roles & audit" },
               { icon: LockKeyhole, title: "Private", text: "RLS by default" },
             ].map((f) => (
-              <div key={f.title} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+              <div key={f.title} className="admin-login-feature rounded-xl border border-white/10 bg-white/[0.04] p-4">
                 <f.icon size={18} className="text-emerald-400" />
                 <p className="mt-3 text-sm font-semibold">{f.title}</p>
                 <p className="text-[11px] text-slate-400">{f.text}</p>
@@ -73,14 +73,14 @@ export function LoginPage() {
           </div>
         </div>
 
-        <p className="relative mt-auto pt-12 text-[11px] text-slate-500">
+        <p className="admin-login-footnote relative mt-auto pt-12 text-[11px] text-slate-500">
           India-first recharge & bill payments · Built on Supabase
         </p>
       </div>
 
-      <div className="flex items-center justify-center px-5 py-10">
-        <div className="w-full max-w-[390px]">
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
+      <div className="admin-login-main flex items-center justify-center px-5 py-10">
+        <div className="admin-login-card w-full max-w-[390px]">
+          <div className="admin-login-mobile-brand mb-8 flex items-center gap-2 lg:hidden">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F33]">
               <svg viewBox="0 0 64 64" className="h-5 w-5">
                 <g fill="#F5F4F0">
@@ -139,7 +139,7 @@ export function LoginPage() {
             </label>
 
             {error ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700">
+              <div className="admin-login-error rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700">
                 {error}
               </div>
             ) : null}
@@ -149,7 +149,7 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-[11px] leading-relaxed text-slate-500">
+          <div className="admin-login-note mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-[11px] leading-relaxed text-slate-500">
             <p className="font-semibold text-slate-700">First time here?</p>
             <p className="mt-1">
               Create the first staff user in Supabase Auth, then insert their <code>user_id</code> into{" "}

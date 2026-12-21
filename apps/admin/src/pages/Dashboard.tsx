@@ -1,20 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Banknote,
-  CircleDollarSign,
-  Headphones,
-  RefreshCw,
-  ShoppingBag,
-  TrendingUp,
-  UserPlus,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, RefreshCw, ShoppingBag, Wallet } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { inr, timeAgo, statusMeta, titleCase } from "../lib/format";
-import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Spinner, StatCard, Tabs } from "../components/ui";
+import { inr, timeAgo, titleCase } from "../lib/format";
+import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Spinner, Tabs, TableWrap } from "../components/ui";
 
 type Daily = { day: string; orders: number; gmv_paise: number; revenue_paise: number };
 type Metrics = {
@@ -58,8 +47,8 @@ function buildSeries(daily: Daily[], days: number): Daily[] {
 
 function AreaChart({ data }: { data: Daily[] }) {
   const width = 760;
-  const height = 210;
-  const pad = { top: 18, right: 8, bottom: 22, left: 8 };
+  const height = 190;
+  const pad = { top: 14, right: 9, bottom: 23, left: 9 };
   const max = Math.max(...data.map((d) => d.gmv_paise), 1);
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
@@ -70,41 +59,35 @@ function AreaChart({ data }: { data: Daily[] }) {
     return [x, y] as const;
   });
   const line = points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const area = `${line} L${points.at(-1)?.[0] ?? pad.left},${pad.top + innerH} L${pad.left},${pad.top + innerH} Z`;
   const labelEvery = Math.max(1, Math.ceil(data.length / 6));
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-[210px] w-full" role="img" aria-label="Daily GMV chart">
-      <defs>
-        <linearGradient id="gmvFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
-        </linearGradient>
-      </defs>
-      {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-        <line
-          key={f}
-          x1={pad.left}
-          x2={width - pad.right}
-          y1={pad.top + innerH * f}
-          y2={pad.top + innerH * f}
-          stroke="#E2E8F0"
-          strokeDasharray={f === 1 ? undefined : "3 5"}
-        />
-      ))}
-      <path d={area} fill="url(#gmvFill)" />
-      <path d={line} fill="none" stroke="#059669" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
-      {points.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={data[i].gmv_paise > 0 ? 2.4 : 0} fill="#059669" />
-      ))}
-      {data.map((d, i) =>
-        i % labelEvery === 0 ? (
-          <text key={d.day} x={pad.left + i * step} y={height - 4} textAnchor="middle" fontSize="9" fill="#94A3B8">
-            {new Date(`${d.day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-          </text>
-        ) : null,
-      )}
-    </svg>
+    <div className="admin-chart">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Daily successful order value trend">
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <line
+            key={f}
+            x1={pad.left}
+            x2={width - pad.right}
+            y1={pad.top + innerH * f}
+            y2={pad.top + innerH * f}
+            stroke="var(--color-rule)"
+            strokeDasharray={f === 1 ? undefined : "2 5"}
+          />
+        ))}
+        <path d={line} fill="none" stroke="var(--color-accent)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+        {points.map(([x, y], i) => (
+          data[i].gmv_paise > 0 ? <circle key={data[i].day} cx={x} cy={y} r="2.8" fill="var(--color-accent)" /> : null
+        ))}
+        {data.map((d, i) =>
+          i % labelEvery === 0 ? (
+            <text key={d.day} x={pad.left + i * step} y={height - 3} textAnchor="middle" fontSize="10" fill="var(--color-muted)">
+              {new Date(`${d.day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+            </text>
+          ) : null,
+        )}
+      </svg>
+    </div>
   );
 }
 
@@ -140,9 +123,8 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Overview"
         title="Business at a glance"
-        subtitle="Payments, wallet float and customer activity across every service."
+        subtitle="Payments, wallet balances and customer activity across every service."
         action={
           <>
             <Tabs
@@ -154,7 +136,7 @@ export function DashboardPage() {
               active={String(days)}
               onChange={(id) => setDays(Number(id))}
             />
-            <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} onClick={() => setRefreshKey((k) => k + 1)}>
+            <Button variant="outline" size="sm" icon={<RefreshCw size={13} />} onClick={() => setRefreshKey((k) => k + 1)}>
               Refresh
             </Button>
           </>
@@ -162,227 +144,176 @@ export function DashboardPage() {
       />
 
       {error ? (
-        <Card className="mb-5 border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-          <p className="mt-1 text-xs text-rose-600">
-            If this says the function does not exist, apply the migrations and confirm your staff row exists.
-          </p>
+        <Card className="mb-4 border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+          <strong>Dashboard metrics could not be loaded.</strong>
+          <p className="mt-1 text-xs">{error}</p>
+          <p className="mt-1 text-xs">Check the admin metrics function and staff permissions.</p>
         </Card>
       ) : null}
 
       {loading && !metrics ? (
-        <Spinner label="Loading metrics…" />
+        <Spinner label="Loading dashboard records" />
       ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="GMV"
-              value={inr(metrics?.gmv_paise, true)}
-              hint={`${metrics?.success_orders ?? 0} successful orders`}
-              icon={<TrendingUp size={18} />}
-            />
-            <StatCard
-              label="Net revenue"
-              value={inr(metrics?.revenue_paise, true)}
-              hint={`After ${inr(metrics?.cashback_paise, true)} cashback`}
-              icon={<CircleDollarSign size={18} />}
-              tone="sky"
-            />
-            <StatCard
-              label="Wallet top-ups"
-              value={inr(metrics?.topups_paise, true)}
-              hint={`${metrics?.pending_topups ?? 0} awaiting approval`}
-              icon={<Wallet size={18} />}
-              tone="amber"
-            />
-            <StatCard
-              label="Wallet float"
-              value={inr(metrics?.wallet_float_paise, true)}
-              hint="Customer balances held"
-              icon={<Banknote size={18} />}
-              tone="slate"
-            />
-          </div>
-
-          <div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+        <div className="admin-dashboard-grid">
+          <div className="admin-dashboard-main">
             <Card>
               <CardHeader
-                title="GMV trend"
-                subtitle="Successful payment value per day"
+                title="Gross merchandise value"
+                subtitle={`Daily GMV for the last ${days} days`}
                 action={
                   <div className="text-right">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Period GMV</p>
-                    <p className="text-sm font-bold text-slate-900">{inr(metrics?.gmv_paise)}</p>
+                    <p className="text-[10px] text-slate-500">Period total</p>
+                    <p className="font-mono text-sm font-semibold tabular-nums text-slate-100">{inr(metrics?.gmv_paise)}</p>
                   </div>
                 }
               />
-              <div className="px-4 pb-4 pt-2">
-                <AreaChart data={series} />
-              </div>
+              <AreaChart data={series} />
             </Card>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Card className="p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Orders</p>
-                  <span className="rounded-lg bg-emerald-50 p-2 text-emerald-600">
-                    <ShoppingBag size={17} />
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-extrabold">{metrics?.orders ?? 0}</p>
-                <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                  <ArrowUpRight size={13} className="text-emerald-600" /> {metrics?.success_orders ?? 0} successful
-                </p>
-              </Card>
-              <Card className="p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Success rate</p>
-                  <span className="rounded-lg bg-sky-50 p-2 text-sky-600">
-                    <TrendingUp size={17} />
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-extrabold">{metrics?.success_rate ?? 0}%</p>
-                <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                  <ArrowDownRight size={13} className="text-rose-500" /> {metrics?.failed_orders ?? 0} failed / refunded
-                </p>
-              </Card>
-              <Card className="p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">New customers</p>
-                  <span className="rounded-lg bg-amber-50 p-2 text-amber-600">
-                    <UserPlus size={17} />
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-extrabold">{metrics?.new_users ?? 0}</p>
-                <p className="mt-1 text-xs text-slate-500">In the last {days} days</p>
-              </Card>
-              <Link to="/support" className="block">
-                <Card className="h-full p-5 transition-colors hover:border-emerald-200">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Support</p>
-                    <span className="rounded-lg bg-rose-50 p-2 text-rose-600">
-                      <Headphones size={17} />
-                    </span>
-                  </div>
-                  <p className="mt-3 text-2xl font-extrabold">{metrics?.open_tickets ?? 0}</p>
-                  <p className="mt-1 text-xs text-slate-500">Open tickets need a reply</p>
-                </Card>
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
             <Card>
               <CardHeader
                 title="Recent orders"
                 subtitle="Latest payments across all services"
-                action={
-                  <Link to="/orders" className="text-xs font-semibold text-emerald-700 hover:underline">
-                    View all
-                  </Link>
-                }
+                action={<Link to="/orders" className="text-xs font-semibold text-amber-400 hover:underline">View all orders</Link>}
               />
               {metrics?.recent_orders?.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                <TableWrap>
+                  <table>
                     <thead>
-                      <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
-                        <th className="px-5 py-2.5 font-semibold">Order</th>
-                        <th className="px-3 py-2.5 font-semibold">Customer</th>
-                        <th className="px-3 py-2.5 font-semibold">Service</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Amount</th>
-                        <th className="px-5 py-2.5 text-right font-semibold">Status</th>
+                      <tr>
+                        <th className="text-left">Order</th>
+                        <th className="text-left">Customer</th>
+                        <th className="text-left">Service</th>
+                        <th className="text-right">Amount</th>
+                        <th className="text-right">Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       {metrics.recent_orders.map((o) => (
-                        <tr key={o.id} className="border-b border-slate-50 last:border-0">
-                          <td className="px-5 py-3">
-                            <Link to={`/orders?q=${o.order_no}`} className="font-semibold text-slate-800 hover:text-emerald-700">
+                        <tr key={o.id}>
+                          <td>
+                            <Link to={`/orders?q=${o.order_no}`} className="font-semibold text-slate-100 hover:text-amber-300">
                               #{o.order_no}
                             </Link>
-                            <p className="text-[11px] text-slate-400">{timeAgo(o.created_at)}</p>
+                            <p className="mt-1 text-[10px] text-slate-500">{timeAgo(o.created_at)}</p>
                           </td>
-                          <td className="px-3 py-3">
-                            <p className="max-w-[130px] truncate text-xs font-medium text-slate-700">
-                              {o.full_name || "Customer"}
-                            </p>
-                            <p className="text-[11px] text-slate-400">{o.phone}</p>
+                          <td>
+                            <p className="max-w-[150px] truncate text-slate-200">{o.full_name || "Customer"}</p>
+                            <p className="mt-1 text-[10px] text-slate-500">{o.phone}</p>
                           </td>
-                          <td className="px-3 py-3 text-xs text-slate-600">{o.category_name}</td>
-                          <td className="px-3 py-3 text-right text-xs font-bold">{inr(o.amount_paise)}</td>
-                          <td className="px-5 py-3 text-right">
-                            <Badge status={o.status} />
-                          </td>
+                          <td>{o.category_name}</td>
+                          <td className="text-right font-mono tabular-nums text-slate-100">{inr(o.amount_paise)}</td>
+                          <td className="text-right"><Badge status={o.status} /></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               ) : (
                 <EmptyState
-                  icon={<ShoppingBag size={18} />}
+                  icon={<ShoppingBag size={17} />}
                   title="No orders yet"
-                  description="Payments made in the mobile app will appear here in real time."
+                  description="Payments made in the mobile app will appear here."
                 />
               )}
             </Card>
+          </div>
+
+          <aside className="admin-dashboard-aside">
+            <Card>
+              <CardHeader title="Operational queue" subtitle="Work that may need a staff action" />
+              <Link to="/topups" className="admin-ops-link">
+                <span>
+                  <strong>Top-ups awaiting review</strong>
+                  <small>Verify the UTR before crediting a wallet.</small>
+                </span>
+                <span className="admin-ops-count">{metrics?.pending_topups ?? 0}</span>
+              </Link>
+              <Link to="/support" className="admin-ops-link">
+                <span>
+                  <strong>Open support tickets</strong>
+                  <small>Customer conversations waiting for a reply.</small>
+                </span>
+                <span className="admin-ops-count">{metrics?.open_tickets ?? 0}</span>
+              </Link>
+            </Card>
 
             <Card>
-              <CardHeader title="Top services" subtitle="By order volume" />
+              <CardHeader title="Financial ledger" subtitle="Actual totals returned by the admin metrics query" />
+              <dl className="admin-metric-ledger">
+                <div className="admin-metric-row">
+                  <dt>GMV</dt>
+                  <dd>{inr(metrics?.gmv_paise, true)}</dd>
+                </div>
+                <div className="admin-metric-row">
+                  <div>
+                    <dt>Net revenue</dt>
+                    <p className="mt-1 text-[10px] text-slate-500">After {inr(metrics?.cashback_paise, true)} cashback</p>
+                  </div>
+                  <dd>{inr(metrics?.revenue_paise, true)}</dd>
+                </div>
+                <div className="admin-metric-row">
+                  <div>
+                    <dt>Wallet top-ups</dt>
+                    <p className="mt-1 text-[10px] text-slate-500">Money added to customer wallets</p>
+                  </div>
+                  <dd>{inr(metrics?.topups_paise, true)}</dd>
+                </div>
+                <div className="admin-metric-row">
+                  <div>
+                    <dt>Wallet float</dt>
+                    <p className="mt-1 text-[10px] text-slate-500">Current customer balances</p>
+                  </div>
+                  <dd>{inr(metrics?.wallet_float_paise, true)}</dd>
+                </div>
+              </dl>
+            </Card>
+
+            <Card>
+              <CardHeader title="Service performance" subtitle="Ranked by order volume" />
               {metrics?.top_services?.length ? (
-                <div className="space-y-3.5 p-5">
+                <div>
                   {metrics.top_services.map((s, i) => (
-                    <div key={s.id}>
-                      <div className="mb-1 flex items-center justify-between gap-3">
-                        <p className="truncate text-xs font-semibold text-slate-700">
-                          <span className="mr-1.5 text-slate-400">{i + 1}.</span>
+                    <div key={s.id} className="border-b border-slate-200 px-4 py-3 last:border-0">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="min-w-0 truncate text-xs font-semibold text-slate-200">
+                          <span className="mr-2 font-mono text-slate-500">{String(i + 1).padStart(2, "0")}</span>
                           {s.name}
                         </p>
-                        <p className="shrink-0 text-[11px] text-slate-500">
-                          {s.orders} · {inr(s.gmv_paise, true)}
+                        <p className="shrink-0 font-mono text-[10px] tabular-nums text-slate-400">
+                          {s.orders} orders
                         </p>
                       </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-1 overflow-hidden bg-slate-900">
                         <div
-                          className="h-full rounded-full bg-emerald-500"
-                          style={{ width: `${Math.max(4, (s.orders / topMax) * 100)}%` }}
+                          className="h-full bg-amber-400"
+                          style={{ width: `${Math.max(2, (s.orders / topMax) * 100)}%` }}
                         />
                       </div>
+                      <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-slate-500">{inr(s.gmv_paise, true)}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <EmptyState title="Nothing yet" description="Service performance appears after the first payments." />
+                <EmptyState title="No service activity" description="Service performance appears after the first orders." />
               )}
-              <div className="border-t border-slate-100 px-5 py-3">
-                <p className="text-[11px] text-slate-500">
-                  Statuses are <span className="font-semibold text-slate-700">{titleCase("success")}</span>,{" "}
-                  failed or refunded. Refunds return to the customer wallet automatically.
-                </p>
-              </div>
             </Card>
-          </div>
 
-          {(metrics?.pending_topups ?? 0) > 0 ? (
-            <Card className="mt-5 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/60 p-4">
-              <div className="flex items-center gap-3">
-                <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                  <Wallet size={17} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-amber-900">
-                    {metrics?.pending_topups} top-up{metrics?.pending_topups === 1 ? "" : "s"} need review
-                  </p>
-                  <p className="text-xs text-amber-700">Verify the UTR in your bank account before crediting the wallet.</p>
-                </div>
+            <Card>
+              <CardHeader title="Activity summary" subtitle={`Last ${days} days`} />
+              <dl className="admin-metric-ledger">
+                <div className="admin-metric-row"><dt>Orders</dt><dd>{metrics?.orders ?? 0}</dd></div>
+                <div className="admin-metric-row"><dt>Successful orders</dt><dd>{metrics?.success_orders ?? 0}</dd></div>
+                <div className="admin-metric-row"><dt>Failed or refunded</dt><dd>{metrics?.failed_orders ?? 0}</dd></div>
+                <div className="admin-metric-row"><dt>Success rate</dt><dd>{metrics?.success_rate ?? 0}%</dd></div>
+                <div className="admin-metric-row"><dt>New customers</dt><dd>{metrics?.new_users ?? 0}</dd></div>
+              </dl>
+              <div className="border-t border-slate-200 px-4 py-3 text-[10px] text-slate-500">
+                {titleCase("success")} means the provider completed the payment.
               </div>
-              <Link to="/topups">
-                <Button size="sm" variant="secondary">Review top-ups</Button>
-              </Link>
             </Card>
-          ) : null}
-        </>
+          </aside>
+        </div>
       )}
     </div>
   );

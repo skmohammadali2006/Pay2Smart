@@ -1,6 +1,10 @@
 import {
   useEffect,
+  useId,
+  useRef,
+  type RefObject,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -13,14 +17,19 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/* -------------------------------------------------------------------------- */
-/* Buttons                                                                    */
-/* -------------------------------------------------------------------------- */
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
   size?: "sm" | "md";
   loading?: boolean;
   icon?: ReactNode;
+};
+
+const BUTTON_VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
+  primary: "admin-button--primary",
+  secondary: "admin-button--secondary",
+  outline: "admin-button--outline",
+  ghost: "admin-button--ghost",
+  danger: "admin-button--danger",
 };
 
 export function Button({
@@ -31,44 +40,34 @@ export function Button({
   className,
   children,
   disabled,
+  type,
   ...rest
 }: ButtonProps) {
   return (
     <button
       {...rest}
+      {...(type ? { type } : {})}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={cn(
-        "admin-button inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
-        variant === "primary" && "bg-emerald-600 text-white hover:bg-emerald-700",
-        variant === "secondary" && "bg-slate-900 text-white hover:bg-slate-800",
-        variant === "outline" && "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
-        variant === "ghost" && "text-slate-600 hover:bg-slate-100",
-        variant === "danger" && "bg-rose-600 text-white hover:bg-rose-700",
+        "admin-button focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55",
+        BUTTON_VARIANTS[variant],
+        size === "sm" ? "text-[11px]" : "text-xs",
         className,
       )}
     >
-      {loading ? <Loader2 size={15} className="animate-spin" /> : icon}
-      {children}
+      {loading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : icon}
+      <span>{children}</span>
     </button>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Surfaces                                                                   */
-/* -------------------------------------------------------------------------- */
 export function Card({
   className,
   children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn("admin-card rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03]", className)}>
-      {children}
-    </div>
-  );
+  ...rest
+}: HTMLAttributes<HTMLElement>) {
+  return <section {...rest} className={cn("admin-panel", className)}>{children}</section>;
 }
 
 export function CardHeader({
@@ -81,13 +80,13 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="admin-card-header flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+    <header className="admin-panel-header">
       <div>
-        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+        <h3>{title}</h3>
+        {subtitle ? <p>{subtitle}</p> : null}
       </div>
       {action}
-    </div>
+    </header>
   );
 }
 
@@ -102,41 +101,31 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="admin-page-header mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="admin-page-header">
       <div>
-        <h1 className="admin-page-title text-2xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-        {subtitle ? <p className="admin-page-subtitle mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p> : null}
+        <h1>{title}</h1>
+        {subtitle ? <p>{subtitle}</p> : null}
       </div>
-      {action ? <div className="flex items-center gap-2">{action}</div> : null}
+      {action ? <div>{action}</div> : null}
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Badges & stats                                                             */
-/* -------------------------------------------------------------------------- */
 export function Badge({ status, className }: { status: string; className?: string }) {
   const meta = statusMeta(status);
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize",
-        meta.className,
-        className,
-      )}
-    >
-      <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
+    <span className={cn("admin-badge", meta.className, className)}>
       {meta.label}
     </span>
   );
 }
 
+/* Kept for compatibility with all current page imports. New dashboard
+   layouts use compact ledger rows instead of decorative icon tiles. */
 export function StatCard({
   label,
   value,
   hint,
-  icon,
-  tone = "emerald",
 }: {
   label: string;
   value: string;
@@ -144,30 +133,18 @@ export function StatCard({
   icon?: ReactNode;
   tone?: "emerald" | "sky" | "amber" | "slate" | "rose";
 }) {
-  const tones: Record<string, string> = {
-    emerald: "bg-emerald-50 text-emerald-700",
-    sky: "bg-sky-50 text-sky-700",
-    amber: "bg-amber-50 text-amber-700",
-    slate: "bg-slate-100 text-slate-700",
-    rose: "bg-rose-50 text-rose-700",
-  };
   return (
-    <Card className="admin-stat-card p-5">
-      <div className="flex items-start justify-between">
-        <p className="admin-stat-label text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-        {icon ? <span className={cn("rounded-lg p-2", tones[tone])}>{icon}</span> : null}
+    <div className="admin-metric-row">
+      <div>
+        <dt>{label}</dt>
+        {hint ? <p className="admin-stat-hint">{hint}</p> : null}
       </div>
-      <p className="admin-stat-value mt-3 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
-      {hint ? <p className="admin-stat-hint mt-1 text-xs text-slate-500">{hint}</p> : null}
-    </Card>
+      <dd>{value}</dd>
+    </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Form controls                                                              */
-/* -------------------------------------------------------------------------- */
-const controlClass =
-  "admin-control h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50 disabled:text-slate-400";
+const controlClass = "admin-control";
 
 export function Field({
   label,
@@ -180,11 +157,12 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const hintId = useId();
   return (
-    <label className={cn("block", className)}>
-      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{label}</span>
+    <label className={cn("block min-w-0", className)}>
+      <span className="admin-field-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+      {hint ? <span id={hintId} className="admin-field-hint">{hint}</span> : null}
     </label>
   );
 }
@@ -195,7 +173,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} className={cn(controlClass, "appearance-none pr-8", className)}>
+    <select {...props} className={cn(controlClass, "appearance-none", className)}>
       {children}
     </select>
   );
@@ -205,7 +183,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return (
     <textarea
       {...props}
-      className={cn(controlClass, "h-auto min-h-24 resize-y py-2.5 leading-relaxed", className)}
+      className={cn(controlClass, "min-h-24 resize-y", className)}
     />
   );
 }
@@ -222,19 +200,22 @@ export function SearchInput({
   className?: string;
 }) {
   return (
-    <div className={cn("relative", className)}>
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+    <div className={cn("admin-search", className)}>
+      <Search size={15} aria-hidden="true" />
       <input
+        type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cn(controlClass, "pl-9 pr-8")}
+        aria-label={placeholder}
+        className={controlClass}
       />
       {value ? (
         <button
+          type="button"
           onClick={() => onChange("")}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-          aria-label="Clear"
+          className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center text-slate-400 hover:text-slate-100"
+          aria-label="Clear search"
         >
           <X size={14} />
         </button>
@@ -255,30 +236,76 @@ export function Toggle({
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="inline-flex items-center gap-2 text-sm text-slate-700"
+      className="inline-flex min-h-11 items-center gap-3 text-xs text-slate-700"
     >
-      <span
-        className={cn(
-          "relative h-5 w-9 rounded-full transition-colors",
-          checked ? "bg-emerald-600" : "bg-slate-300",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
-            checked ? "left-[18px]" : "left-0.5",
-          )}
-        />
+      <span className={cn("relative h-5 w-9 rounded-full border border-slate-300 transition-colors", checked ? "bg-emerald-600" : "bg-slate-300")}>
+        <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform", checked ? "translate-x-[17px]" : "translate-x-0.5")} />
       </span>
       {label}
     </button>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Modal & drawer                                                             */
-/* -------------------------------------------------------------------------- */
+
+function useDialogAccessibility(open: boolean, onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = [
+      "a[href]",
+      "button:not([disabled])",
+      "input:not([disabled])",
+      "select:not([disabled])",
+      "textarea:not([disabled])",
+      "[tabindex]:not([tabindex='-1'])",
+    ].join(",");
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.offsetParent !== null);
+      if (!focusable.length) {
+        event.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === root)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open, dialogRef]);
+}
+
 export function Modal({
   open,
   onClose,
@@ -296,34 +323,34 @@ export function Modal({
   footer?: ReactNode;
   width?: string;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", handler);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handler);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useDialogAccessibility(open, onClose, dialogRef);
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={cn("relative z-10 w-full overflow-hidden rounded-2xl bg-white shadow-2xl", width)}>
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">{title}</h2>
-            {description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}
+    <div className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-5" role="presentation">
+      <button type="button" className="admin-overlay absolute inset-0 w-full border-0" onClick={onClose} aria-label="Close dialog" />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
+        className={cn("admin-dialog relative z-10 flex max-h-[min(88dvh,48rem)] w-full flex-col overflow-hidden", width)}
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-sm font-semibold text-slate-900">{title}</h2>
+            {description ? <p className="mt-1 text-xs leading-relaxed text-slate-500">{description}</p> : null}
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-            <X size={18} />
+          <button type="button" onClick={onClose} className="admin-icon-button" aria-label="Close dialog">
+            <X size={17} />
           </button>
-        </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div> : null}
-      </div>
+        </header>
+        <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer ? <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">{footer}</footer> : null}
+      </section>
     </div>
   );
 }
@@ -343,43 +370,40 @@ export function Drawer({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", handler);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handler);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useDialogAccessibility(open, onClose, dialogRef);
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-slate-950/40" onClick={onClose} />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">{title}</h2>
-            {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+    <div className="fixed inset-0 z-50" role="presentation">
+      <button type="button" className="admin-overlay absolute inset-0 w-full border-0" onClick={onClose} aria-label="Close drawer" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
+        className="admin-dialog absolute right-0 top-0 flex h-full w-full max-w-2xl flex-col rounded-none sm:rounded-l-lg"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-sm font-semibold text-slate-900">{title}</h2>
+            {subtitle ? <p className="mt-1 text-xs text-slate-500">{subtitle}</p> : null}
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-            <X size={18} />
+          <button type="button" onClick={onClose} className="admin-icon-button" aria-label="Close drawer">
+            <X size={17} />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <footer className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</footer> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer ? <footer className="border-t border-slate-200 px-4 py-3 sm:px-5">{footer}</footer> : null}
       </aside>
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Table helpers                                                              */
-/* -------------------------------------------------------------------------- */
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="admin-table-wrap overflow-x-auto">{children}</div>;
+  return <div className="admin-table-wrap">{children}</div>;
 }
 
 export function EmptyState({
@@ -394,20 +418,22 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      {icon ? <div className="mb-3 rounded-full bg-slate-100 p-3 text-slate-500">{icon}</div> : null}
-      <p className="text-sm font-semibold text-slate-800">{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-xs text-slate-500">{description}</p> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+    <div className="admin-empty-state">
+      {icon ? <span className="admin-empty-icon" aria-hidden="true">{icon}</span> : null}
+      <strong>{title}</strong>
+      {description ? <p>{description}</p> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
-      <Loader2 size={18} className="animate-spin" />
-      {label ?? "Loading…"}
+    <div className="admin-loading-state" role="status" aria-live="polite" aria-label={label ?? "Loading"}>
+      <div className="admin-skeleton-row"><span /><span /><span /></div>
+      <div className="admin-skeleton-row"><span /><span /><span /></div>
+      <div className="admin-skeleton-row"><span /><span /><span /></div>
+      <p>{label ?? "Loading records"}</p>
     </div>
   );
 }
@@ -422,9 +448,10 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <span
       className={cn(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-semibold text-white",
         className,
       )}
+      aria-label={name || "User"}
     >
       {letters || "?"}
     </span>
@@ -441,20 +468,18 @@ export function Tabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+    <div className="admin-tabs" role="tablist" aria-label="Page filters">
       {tabs.map((t) => (
         <button
+          type="button"
           key={t.id}
+          role="tab"
+          aria-selected={active === t.id}
+          className={cn(active === t.id && "is-active")}
           onClick={() => onChange(t.id)}
-          className={cn(
-            "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-            active === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800",
-          )}
         >
           {t.label}
-          {typeof t.count === "number" ? (
-            <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">{t.count}</span>
-          ) : null}
+          {typeof t.count === "number" ? <span className="ml-2 tabular-nums">{t.count}</span> : null}
         </button>
       ))}
     </div>

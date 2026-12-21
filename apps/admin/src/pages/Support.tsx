@@ -141,7 +141,7 @@ export function SupportPage() {
 
       <Card className="mb-4 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[240px] flex-1">
+          <div className="admin-search min-w-[240px] flex-1">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
@@ -156,30 +156,28 @@ export function SupportPage() {
 
       {error ? <Card className="mb-4 border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</Card> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
-        <Card className="overflow-hidden">
+      <div className="admin-support-grid">
+        <Card className="admin-ticket-list">
           {loading ? (
             <Spinner label="Loading tickets…" />
           ) : rows.length === 0 ? (
             <EmptyState icon={<Headphones size={20} />} title="No tickets here" description="New customer messages arrive in Open." />
           ) : (
-            <div className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+            <div className="admin-ticket-list-scroll">
               {rows.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setSelected(t)}
-                  className={`block w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-                    selected?.id === t.id ? "bg-emerald-50/60" : ""
-                  }`}
+                  className={`admin-ticket-row ${selected?.id === t.id ? "is-selected" : ""}`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-xs font-bold text-slate-800">
-                      #{t.ticket_no} · {t.subject}
+                      #{t.ticket_no}. {t.subject}
                     </p>
                     <Badge status={t.status} />
                   </div>
                   <p className="mt-1 truncate text-[11px] text-slate-500">
-                    {t.profiles?.full_name || "Customer"} · {t.profiles?.phone}
+                    {t.profiles?.full_name || "Customer"}, {t.profiles?.phone}
                   </p>
                   <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
                     <span>{titleCase(t.category)}</span>
@@ -191,7 +189,7 @@ export function SupportPage() {
           )}
         </Card>
 
-        <Card className="flex min-h-[460px] flex-col">
+        <Card className="admin-thread">
           {!selected ? (
             <div className="flex flex-1 items-center justify-center">
               <EmptyState
@@ -202,7 +200,7 @@ export function SupportPage() {
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-4 py-4">
                 <div>
                   <p className="text-sm font-bold text-slate-900">
                     #{selected.ticket_no} · {selected.subject}
@@ -230,7 +228,7 @@ export function SupportPage() {
                 </div>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+              <div className="admin-thread-messages space-y-3 px-4 py-4">
                 {messagesLoading ? (
                   <Spinner label="Loading conversation…" />
                 ) : messages.length === 0 ? (
@@ -241,15 +239,11 @@ export function SupportPage() {
                     return (
                       <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                         <div
-                          className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                            mine
-                              ? "rounded-br-sm bg-emerald-600 text-white"
-                              : "rounded-bl-sm bg-slate-100 text-slate-800"
-                          }`}
+                          className={`admin-thread-bubble ${mine ? "is-staff" : "is-customer"}`}
                         >
                           <p className="whitespace-pre-wrap">{m.body}</p>
-                          <p className={`mt-1 text-[10px] ${mine ? "text-emerald-100" : "text-slate-400"}`}>
-                            {m.sender === "system" ? "System" : mine ? "You" : "Customer"} · {dateTime(m.created_at)}
+                          <p className="mt-1 text-[10px] opacity-70">
+                            {m.sender === "system" ? "System" : mine ? "You" : "Customer"}, {dateTime(m.created_at)}
                           </p>
                         </div>
                       </div>
