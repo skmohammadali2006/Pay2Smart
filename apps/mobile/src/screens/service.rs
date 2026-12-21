@@ -326,7 +326,8 @@ fn PlanService(category: Category) -> Element {
                                 .map(|c| c.name.clone())
                                 .unwrap_or_default();
                             let ready = account_ready;
-                            let coming_soon = plan.is_coming_soon;
+                            let circle_coming_soon = plan.circle_code.as_deref().and_then(|code| circle_list.iter().find(|circle| circle.code == code)).map(|circle| circle.is_coming_soon).unwrap_or(false);
+                            let coming_soon = plan.is_coming_soon || circle_coming_soon;
                             let value = plan.clone();
                             // Each row's handler owns its own copies: the
                             // surrounding rsx iterator closure is FnMut, so it
