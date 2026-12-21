@@ -499,7 +499,6 @@ a { color: inherit; }
 a:hover { color: var(--color-accent); }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.text-white { color: var(--color-ink) !important; }
 .bg-white { background-color: var(--color-paper-2) !important; }
 .border-white\/10 { border-color: color-mix(in oklab, var(--color-ink) 10%, transparent) !important; }
 .bg-white\/10 { background-color: color-mix(in oklab, var(--color-ink) 10%, transparent) !important; }
@@ -671,3 +670,11 @@ hr { border: 0; border-top: 1px solid var(--color-rule); }
   .admin-login-main { min-height: 100svh; padding: 26px 17px; }
   .admin-login-card { max-width: 430px; }
 }
+
+
+.text-slate-300 { color: var(--color-muted) !important; }
+.text-slate-400, .text-slate-500 { color: var(--color-muted) !important; }
+.text-slate-600, .text-slate-700 { color: var(--color-ink-2) !important; }
+.text-slate-800, .text-slate-900, .text-white { color: var(--color-ink) !important; }
+.text-emerald-100, .text-emerald-300, .text-emerald-400 { color: var(--color-ok) !important; }
+.text-amber-800, .text-amber-900 { color: var(--color-accent) !important; }
