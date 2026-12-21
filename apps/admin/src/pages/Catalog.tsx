@@ -39,7 +39,7 @@ export function CatalogPage() {
       <PageHeader
         eyebrow="Catalogue"
         title="Services, billers and plans"
-        subtitle="Everything the mobile app shows comes from these tables. Inactive rows disappear from the app."
+        subtitle="Manage categories, billers, operators and plans. Inactive items are hidden. Coming soon items stay visible but cannot be purchased."
       />
       <div className="mb-4">
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
