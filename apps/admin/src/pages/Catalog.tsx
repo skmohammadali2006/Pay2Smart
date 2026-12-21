@@ -414,6 +414,12 @@ function BillersTab() {
     else load();
   }
 
+  async function toggleComingSoon(row: Biller) {
+    const { error } = await supabase.from("billers").update({ is_coming_soon: !row.is_coming_soon }).eq("id", row.id);
+    if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
+    else load();
+  }
+
   return (
     <>
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
@@ -440,7 +446,8 @@ function BillersTab() {
                   <th className="px-3 py-3 font-semibold">Bill fetch</th>
                   <th className="px-3 py-3 text-right font-semibold">Commission</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -455,6 +462,7 @@ function BillersTab() {
                     <td className="px-3 py-3 text-xs text-slate-600">{b.supports_fetch ? "Yes" : "Amount only"}</td>
                     <td className="px-3 py-3 text-right text-xs">{b.commission_bps == null ? <span className="text-slate-400">Category</span> : percent(b.commission_bps)}</td>
                     <td className="px-3 py-3"><Toggle checked={b.is_active} onChange={() => toggle(b)} /></td>
+                    <td className="px-3 py-3"><Toggle checked={b.is_coming_soon} onChange={() => toggleComingSoon(b)} /></td>
                     <td className="px-5 py-3 text-right">
                       <Button variant="ghost" size="sm" onClick={() => setForm({ ...b })}><Pencil size={13} /></Button>
                     </td>
@@ -517,6 +525,7 @@ function BillersTab() {
             <div className="space-y-3 pb-2">
               <Toggle checked={form.supports_fetch} onChange={(v) => setForm({ ...form, supports_fetch: v })} label="Bill fetch supported" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -539,6 +548,7 @@ type PlanForm = {
   description: string;
   is_popular: boolean;
   is_active: boolean;
+  is_coming_soon: boolean;
   sort_order: string;
 };
 
@@ -574,7 +584,7 @@ function PlansTab() {
       id: p.id, operator_code: p.operator_code, circle_code: p.circle_code ?? "",
       amount: String(p.amount_paise / 100), plan_type: p.plan_type,
       validity_label: p.validity_label, data_label: p.data_label,
-      description: p.description, is_popular: p.is_popular, is_active: p.is_active,
+      description: p.description, is_popular: p.is_popular, is_active: p.is_active, is_coming_soon: p.is_coming_soon,
       sort_order: String(p.sort_order),
     });
   }
@@ -582,7 +592,7 @@ function PlansTab() {
   function startCreate() {
     setForm({
       operator_code: operator, circle_code: "", amount: "", plan_type: operator === "tata_play" ? "dth" : "prepaid",
-      validity_label: "28 days", data_label: "", description: "", is_popular: false, is_active: true, sort_order: "0",
+      validity_label: "28 days", data_label: "", description: "", is_popular: false, is_active: true, is_coming_soon: false, sort_order: "0",
     });
   }
 
@@ -604,6 +614,7 @@ function PlansTab() {
       description: form.description,
       is_popular: form.is_popular,
       is_active: form.is_active,
+      is_coming_soon: form.is_coming_soon,
       sort_order: Number(form.sort_order || 0),
     };
     const { error } = form.id
@@ -621,6 +632,12 @@ function PlansTab() {
   async function toggle(row: Plan) {
     const { error } = await supabase.from("plans").update({ is_active: !row.is_active }).eq("id", row.id);
     if (error) push({ title: "Could not update", description: error.message, tone: "error" });
+    else load();
+  }
+
+  async function toggleComingSoon(row: Plan) {
+    const { error } = await supabase.from("plans").update({ is_coming_soon: !row.is_coming_soon }).eq("id", row.id);
+    if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
     else load();
   }
 
@@ -657,7 +674,8 @@ function PlansTab() {
                   <th className="px-3 py-3 font-semibold">Benefit</th>
                   <th className="px-3 py-3 text-center font-semibold">Popular</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
-                  <th className="px-5 py-3 text-right font-semibold">Edit</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -672,6 +690,7 @@ function PlansTab() {
                     </td>
                     <td className="px-3 py-3 text-center text-xs">{p.is_popular ? "★" : "—"}</td>
                     <td className="px-3 py-3"><Toggle checked={p.is_active} onChange={() => toggle(p)} /></td>
+                    <td className="px-3 py-3"><Toggle checked={p.is_coming_soon} onChange={() => toggleComingSoon(p)} /></td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => startEdit(p)}><Pencil size={13} /></Button>
@@ -736,6 +755,7 @@ function PlansTab() {
             <div className="flex items-end gap-5 pb-2">
               <Toggle checked={form.is_popular} onChange={(v) => setForm({ ...form, is_popular: v })} label="Popular" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -764,7 +784,7 @@ function PlansTab() {
 /* -------------------------------------------------------------------------- */
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
-  logo_text: "", provider_code: "", is_active: true, sort_order: 0,
+  logo_text: "", provider_code: "", is_active: true, is_coming_soon: false, sort_order: 0,
 };
 
 function OperatorsTab() {
@@ -855,6 +875,7 @@ function OperatorsTab() {
                   <th className="px-3 py-3 font-semibold">Robotik ID</th>
                   <th className="px-3 py-3 font-semibold">Colour</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
                   <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -868,7 +889,8 @@ function OperatorsTab() {
                     <td className="px-3 py-3 text-xs capitalize text-slate-600">{o.category_id}</td>
                     <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{o.provider_code || <span className="text-slate-300">—</span>}</td>
                     <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
-                    <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { const { error } = await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_coming_soon} onChange={async () => { const { error } = await supabase.from("operators").update({ is_coming_soon: !o.is_coming_soon }).eq("code", o.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         {o.provider_code ? (
@@ -907,7 +929,10 @@ function OperatorsTab() {
             <Field label="Logo text"><Input value={form.logo_text} onChange={(e) => setForm({ ...form, logo_text: e.target.value })} /></Field>
             <Field label="Colour"><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="p-1" /></Field>
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+            <div className="flex flex-wrap items-end gap-5 pb-2">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+            </div>
           </div>
         ) : null}
       </Modal>
@@ -1007,7 +1032,7 @@ function CirclesTab() {
     <>
       <Card className="mb-3 flex items-center justify-between p-3">
         <p className="text-xs text-slate-500">Telecom circles used for mobile prepaid plans.</p>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ code: "", name: "", is_active: true, sort_order: rows.length * 10 + 10 })}>Add circle</Button>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ code: "", name: "", is_active: true, is_coming_soon: false, sort_order: rows.length * 10 + 10 })}>Add circle</Button>
       </Card>
       <Card>
         {loading ? <Spinner /> : (
@@ -1018,6 +1043,7 @@ function CirclesTab() {
                   <th className="px-5 py-3 font-semibold">Name</th>
                   <th className="px-3 py-3 font-semibold">Code</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
+                  <th className="px-3 py-3 font-semibold">Coming soon</th>
                   <th className="px-5 py-3 text-right font-semibold">Edit</th>
                 </tr>
               </thead>
@@ -1026,7 +1052,8 @@ function CirclesTab() {
                   <tr key={c.code} className="border-b border-slate-50 last:border-0">
                     <td className="px-5 py-3 text-xs font-semibold text-slate-800">{c.name}</td>
                     <td className="px-3 py-3 font-mono text-[10px] text-slate-500">{c.code}</td>
-                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { const { error } = await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_coming_soon} onChange={async () => { const { error } = await supabase.from("circles").update({ is_coming_soon: !c.is_coming_soon }).eq("code", c.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button></td>
                   </tr>
                 ))}
@@ -1047,7 +1074,10 @@ function CirclesTab() {
             <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="Code" hint="lowercase slug"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase().replace(/\s+/g, "_") })} /></Field>
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-            <div className="flex items-end pb-2"><Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" /></div>
+            <div className="flex flex-wrap items-end gap-5 pb-2">
+              <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+            </div>
           </div>
         ) : null}
       </Modal>
