@@ -118,7 +118,7 @@ function CategoriesTab() {
   }
 
   async function toggleComingSoon(row: Category) {
-    const { error } = await supabase.from("categories").update({ is_coming_soon: !row.is_coming_soon }).eq("id", row.id);
+    const { error } = await supabase.from("categories").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
     if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
     else load();
   }
@@ -303,7 +303,7 @@ function CategoriesTab() {
             </Field>
             <div className="flex flex-wrap items-end gap-5 pb-2">
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active in app" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -415,7 +415,7 @@ function BillersTab() {
   }
 
   async function toggleComingSoon(row: Biller) {
-    const { error } = await supabase.from("billers").update({ is_coming_soon: !row.is_coming_soon }).eq("id", row.id);
+    const { error } = await supabase.from("billers").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
     if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
     else load();
   }
@@ -525,7 +525,7 @@ function BillersTab() {
             <div className="space-y-3 pb-2">
               <Toggle checked={form.supports_fetch} onChange={(v) => setForm({ ...form, supports_fetch: v })} label="Bill fetch supported" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -636,7 +636,7 @@ function PlansTab() {
   }
 
   async function toggleComingSoon(row: Plan) {
-    const { error } = await supabase.from("plans").update({ is_coming_soon: !row.is_coming_soon }).eq("id", row.id);
+    const { error } = await supabase.from("plans").update({ is_coming_soon: !row.is_coming_soon, is_active: row.is_coming_soon ? row.is_active : true }).eq("id", row.id);
     if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" });
     else load();
   }
@@ -755,7 +755,7 @@ function PlansTab() {
             <div className="flex items-end gap-5 pb-2">
               <Toggle checked={form.is_popular} onChange={(v) => setForm({ ...form, is_popular: v })} label="Popular" />
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -890,7 +890,7 @@ function OperatorsTab() {
                     <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{o.provider_code || <span className="text-slate-300">—</span>}</td>
                     <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
                     <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { const { error } = await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
-                    <td className="px-3 py-3"><Toggle checked={o.is_coming_soon} onChange={async () => { const { error } = await supabase.from("operators").update({ is_coming_soon: !o.is_coming_soon }).eq("code", o.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={o.is_coming_soon} onChange={async () => { const { error } = await supabase.from("operators").update({ is_coming_soon: !o.is_coming_soon, is_active: o.is_coming_soon ? o.is_active : true }).eq("code", o.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         {o.provider_code ? (
@@ -931,7 +931,7 @@ function OperatorsTab() {
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
             <div className="flex flex-wrap items-end gap-5 pb-2">
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
@@ -1053,7 +1053,7 @@ function CirclesTab() {
                     <td className="px-5 py-3 text-xs font-semibold text-slate-800">{c.name}</td>
                     <td className="px-3 py-3 font-mono text-[10px] text-slate-500">{c.code}</td>
                     <td className="px-3 py-3"><Toggle checked={c.is_active} onChange={async () => { const { error } = await supabase.from("circles").update({ is_active: !c.is_active }).eq("code", c.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
-                    <td className="px-3 py-3"><Toggle checked={c.is_coming_soon} onChange={async () => { const { error } = await supabase.from("circles").update({ is_coming_soon: !c.is_coming_soon }).eq("code", c.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
+                    <td className="px-3 py-3"><Toggle checked={c.is_coming_soon} onChange={async () => { const { error } = await supabase.from("circles").update({ is_coming_soon: !c.is_coming_soon, is_active: c.is_coming_soon ? c.is_active : true }).eq("code", c.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-5 py-3 text-right"><Button variant="ghost" size="sm" onClick={() => setForm({ ...c })}><Pencil size={13} /></Button></td>
                   </tr>
                 ))}
@@ -1076,7 +1076,7 @@ function CirclesTab() {
             <Field label="Sort order"><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
             <div className="flex flex-wrap items-end gap-5 pb-2">
               <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" />
-              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v })} label="Coming soon" />
+              <Toggle checked={form.is_coming_soon} onChange={(v) => setForm({ ...form, is_coming_soon: v, is_active: v ? true : form.is_active })} label="Coming soon" />
             </div>
           </div>
         ) : null}
