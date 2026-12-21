@@ -1,6 +1,8 @@
 import {
   useEffect,
   useId,
+  useRef,
+  type RefObject,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -38,13 +40,13 @@ export function Button({
   className,
   children,
   disabled,
-  type = "button",
+  type,
   ...rest
 }: ButtonProps) {
   return (
     <button
       {...rest}
-      type={type}
+      {...(type ? { type } : {})}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
@@ -247,6 +249,63 @@ export function Toggle({
   );
 }
 
+
+function useDialogAccessibility(open: boolean, onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = [
+      "a[href]",
+      "button:not([disabled])",
+      "input:not([disabled])",
+      "select:not([disabled])",
+      "textarea:not([disabled])",
+      "[tabindex]:not([tabindex='-1'])",
+    ].join(",");
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.offsetParent !== null);
+      if (!focusable.length) {
+        event.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === root)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open, dialogRef]);
+}
+
 export function Modal({
   open,
   onClose,
@@ -265,18 +324,8 @@ export function Modal({
   width?: string;
 }) {
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handler);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useDialogAccessibility(open, onClose, dialogRef);
 
   if (!open) return null;
   return (
@@ -286,6 +335,8 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
         className={cn("admin-dialog relative z-10 flex max-h-[min(88dvh,48rem)] w-full flex-col overflow-hidden", width)}
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
@@ -320,18 +371,8 @@ export function Drawer({
   footer?: ReactNode;
 }) {
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handler);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useDialogAccessibility(open, onClose, dialogRef);
 
   if (!open) return null;
   return (
@@ -341,6 +382,8 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
         className="admin-dialog absolute right-0 top-0 flex h-full w-full max-w-2xl flex-col rounded-none sm:rounded-l-lg"
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
