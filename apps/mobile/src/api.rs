@@ -465,7 +465,7 @@ impl Api {
     pub async fn categories(&self) -> Result<Vec<Category>, ApiError> {
         self.get(
             "categories",
-            "select=id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active&is_active=eq.true&order=sort_order",
+            "select=id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active,is_coming_soon&is_active=eq.true&order=sort_order",
         )
         .await
     }
@@ -474,7 +474,7 @@ impl Api {
         self.get(
             "operators",
             &format!(
-                "select=code,category_id,name,short_name,color,logo_text,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                "select=code,category_id,name,short_name,color,logo_text,sort_order,is_coming_soon&category_id=eq.{}&is_active=eq.true&order=sort_order",
                 urlencode(category)
             ),
         )
@@ -484,7 +484,7 @@ impl Api {
     pub async fn circles(&self) -> Result<Vec<Circle>, ApiError> {
         self.get(
             "circles",
-            "select=code,name,sort_order&is_active=eq.true&order=sort_order",
+            "select=code,name,sort_order,is_coming_soon&is_active=eq.true&order=sort_order",
         )
         .await
     }
@@ -500,7 +500,7 @@ impl Api {
         self.get(
             "plans",
             &format!(
-                "select=id,operator_code,circle_code,amount_paise,plan_type,validity_label,data_label,description,is_popular&operator_code=eq.{}&is_active=eq.true{}&order=amount_paise",
+                "select=id,operator_code,circle_code,amount_paise,plan_type,validity_label,data_label,description,is_popular,is_coming_soon&operator_code=eq.{}&is_active=eq.true{}&order=amount_paise",
                 urlencode(operator),
                 circle_filter
             ),
@@ -512,7 +512,7 @@ impl Api {
         self.get(
             "billers",
             &format!(
-                "select=id,category_id,code,name,short_name,state,supports_fetch,min_amount_paise,max_amount_paise,commission_bps,sort_order&category_id=eq.{}&is_active=eq.true&order=sort_order",
+                "select=id,category_id,code,name,short_name,state,supports_fetch,min_amount_paise,max_amount_paise,commission_bps,sort_order,is_coming_soon&category_id=eq.{}&is_active=eq.true&order=sort_order",
                 urlencode(category)
             ),
         )
@@ -536,7 +536,7 @@ impl Api {
         let rows: Result<Vec<Banner>, ApiError> = self
             .get(
                 "banners",
-                "select=id,title,subtitle,eyebrow,image_url,action_type,action_value,bg_start,bg_end,text_color,accent_color&is_active=eq.true&order=sort_order",
+                "select=id,title,subtitle,eyebrow,image_url,action_type,action_value,bg_start,bg_end,text_color,accent_color,is_coming_soon&is_active=eq.true&order=sort_order",
             )
             .await;
         match rows {
