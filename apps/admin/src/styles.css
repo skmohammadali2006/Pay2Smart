@@ -584,3 +584,90 @@ hr { border: 0; border-top: 1px solid var(--color-rule); }
   .admin-heading-copy p { max-width: 39vw; }
   .admin-panel-header { align-items: flex-start; flex-wrap: wrap; }
 }
+
+
+/* Screen-specific finishing details. */
+.admin-login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(360px, .98fr);
+  background: var(--color-paper);
+}
+.admin-login-aside {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(28px, 5vw, 64px);
+  background: var(--color-paper-3);
+  border-right: 1px solid var(--color-rule);
+}
+.admin-login-aside .login-orb { display: none; }
+.admin-login-aside .admin-brand-mark { color: var(--color-accent); background: var(--color-accent-soft); }
+.admin-login-headline {
+  max-width: 580px;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: clamp(32px, 4.6vw, 58px);
+  font-weight: 700;
+  line-height: .98;
+  letter-spacing: var(--tracking-display);
+}
+.admin-login-copy { max-width: 440px; color: var(--color-muted); font-size: 13px; line-height: 1.65; }
+.admin-login-feature {
+  background: var(--color-paper-2) !important;
+  border-color: var(--color-rule) !important;
+  border-radius: 8px !important;
+}
+.admin-login-feature svg { color: var(--color-accent) !important; }
+.admin-login-feature p { color: var(--color-ink-2); }
+.admin-login-feature p:last-child { color: var(--color-muted); }
+.admin-login-footnote { color: var(--color-muted); }
+.admin-login-main {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 24px;
+}
+.admin-login-card { width: 100%; max-width: 410px; }
+.admin-login-card h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+}
+.admin-login-card > p { margin: 7px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.55; }
+.admin-login-card label > span { color: var(--color-ink-2); }
+.admin-login-mobile-brand { color: var(--color-ink); }
+.admin-login-mobile-brand > span:first-child {
+  color: var(--color-accent);
+  background: var(--color-accent-soft) !important;
+  border: 1px solid var(--color-rule);
+  border-radius: 7px !important;
+}
+.admin-login-error { color: var(--color-bad) !important; background: var(--color-bad-soft) !important; border-color: var(--color-rule-2) !important; }
+.admin-login-note { color: var(--color-muted); background: var(--color-paper-2) !important; border-color: var(--color-rule) !important; border-radius: 8px !important; }
+.admin-login-note .font-semibold { color: var(--color-ink); }
+.admin-login-note code { color: var(--color-accent); }
+
+/* Correct shared utilities whose light-theme names were retained by older screens. */
+.bg-slate-900 { background-color: var(--color-paper-3) !important; }
+.bg-slate-800 { background-color: var(--color-paper-3) !important; }
+.text-slate-900 { color: var(--color-ink) !important; }
+.text-slate-800 { color: var(--color-ink) !important; }
+.text-slate-700 { color: var(--color-ink-2) !important; }
+.border-slate-100 { border-color: var(--color-rule) !important; }
+.border-slate-200 { border-color: var(--color-rule) !important; }
+.admin-control.w-auto { width: auto; }
+.admin-control.pl-9 { padding-left: 34px; }
+.admin-control.px-9 { padding-left: 34px; padding-right: 34px; }
+.admin-control.pr-8 { padding-right: 34px; }
+
+@media (max-width: 760px) {
+  .admin-login { grid-template-columns: minmax(0, 1fr); }
+  .admin-login-aside { display: none; }
+  .admin-login-main { min-height: 100svh; padding: 26px 17px; }
+  .admin-login-card { max-width: 430px; }
+}
