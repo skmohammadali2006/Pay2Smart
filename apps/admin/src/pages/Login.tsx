@@ -139,7 +139,7 @@ export function LoginPage() {
             </label>
 
             {error ? (
-              <div className="admin-login-error rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700"
+              <div className="admin-login-error rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700">
                 {error}
               </div>
             ) : null}
