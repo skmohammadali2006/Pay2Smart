@@ -275,7 +275,7 @@ Deno.serve(async (req) => {
         }
         const { data: plan, error: planError } = await admin
           .from("plans")
-          .select("id,operator_code,is_active,is_coming_soon")
+          .select("id,operator_code,circle_code,is_active,is_coming_soon")
           .eq("id", planId)
           .maybeSingle();
         if (planError) throw new ApiError("Could not verify this plan.", 500, "PLAN_LOOKUP_FAILED");
@@ -285,6 +285,17 @@ Deno.serve(async (req) => {
             422,
             "PLAN_UNAVAILABLE",
           );
+        }
+        if (plan.circle_code) {
+          const { data: circle, error: circleError } = await admin
+            .from("circles")
+            .select("code,is_coming_soon")
+            .eq("code", plan.circle_code)
+            .maybeSingle();
+          if (circleError) throw new ApiError("Could not verify the plan region.", 500, "CIRCLE_LOOKUP_FAILED");
+          if (circle?.is_coming_soon) {
+            throw new ApiError("This plan region is coming soon.", 422, "CIRCLE_UNAVAILABLE");
+          }
         }
       }
       const meta: Record<string, unknown> = {
