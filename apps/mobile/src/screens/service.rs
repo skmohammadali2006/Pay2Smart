@@ -35,6 +35,20 @@ pub fn ServicePage(category_id: String) -> Element {
     let app = use_context::<App>();
     let categories = app.categories.read().clone();
     match categories.iter().find(|c| c.id == category_id) {
+        Some(category) if category.is_coming_soon => rsx! {
+            div { class: "screen",
+                div { class: "card pad mt-5",
+                    div { class: "icon-wrap", Icon { name: "clock".to_string(), size: 24 } }
+                    h3 { "Coming soon" }
+                    p { "{category.name} is being prepared. You will be able to use this service once it launches." }
+                    button {
+                        class: "btn outline mt-4",
+                        onclick: move |_| app.back(),
+                        "Go back"
+                    }
+                }
+            }
+        },
         Some(category) if category.is_plan() => rsx! {
             PlanService { key: "{category.id}", category: category.clone() }
         },
@@ -88,7 +102,7 @@ fn PlanService(category: Category) -> Element {
         let first = operators
             .read()
             .as_ref()
-            .and_then(|list: &Vec<Operator>| list.first().map(|o| o.code.clone()));
+            .and_then(|list: &Vec<Operator>| list.iter().find(|o| !o.is_coming_soon).map(|o| o.code.clone()));
         if operator.read().is_none() {
             if let Some(code) = first {
                 operator.set(Some(code));
@@ -213,11 +227,13 @@ fn PlanService(category: Category) -> Element {
                         {
                             let active = selected_circle == c.code;
                             let code = c.code.clone();
+                            let coming_soon = c.is_coming_soon;
                             rsx! {
                                 button {
                                     class: if active { "chip active" } else { "chip" },
-                                    onclick: move |_| circle.set(code.clone()),
-                                    "{c.name}"
+                                    disabled: coming_soon,
+                                    onclick: move |_| { if !coming_soon { circle.set(code.clone()); } },
+                                    if coming_soon { "{c.name} · Coming soon" } else { "{c.name}" }
                                 }
                             }
                         }
@@ -245,10 +261,12 @@ fn PlanService(category: Category) -> Element {
                             };
                             let logo = operator_logo(&op.code);
                             let alt = op.name.clone();
+                            let coming_soon = op.is_coming_soon;
                             rsx! {
                                 button {
                                     class: if active { "operator active" } else { "operator" },
-                                    onclick: move |_| operator.set(Some(code.clone())),
+                                    disabled: coming_soon,
+                                    onclick: move |_| { if !coming_soon { operator.set(Some(code.clone())); } },
                                     if let Some(logo) = logo {
                                         div { class: "mark",
                                             img { src: logo, alt: "{alt}", loading: "lazy" }
@@ -257,6 +275,7 @@ fn PlanService(category: Category) -> Element {
                                         div { class: "mark fallback", style: "background:{color};", "{mark}" }
                                     }
                                     span { class: "name", "{op.name}" }
+                                    if coming_soon { span { class: "pill grey", "Coming soon" } }
                                 }
                             }
                         }
@@ -307,6 +326,7 @@ fn PlanService(category: Category) -> Element {
                                 .map(|c| c.name.clone())
                                 .unwrap_or_default();
                             let ready = account_ready;
+                            let coming_soon = plan.is_coming_soon;
                             let value = plan.clone();
                             // Each row's handler owns its own copies: the
                             // surrounding rsx iterator closure is FnMut, so it
@@ -318,9 +338,9 @@ fn PlanService(category: Category) -> Element {
                             rsx! {
                                 button {
                                     class: "plan",
-                                    disabled: !ready,
+                                    disabled: !ready || coming_soon,
                                     onclick: move |_| {
-                                        if !ready { return; }
+                                        if !ready || coming_soon { return; }
                                         let draft = Draft {
                                             category_id: draft_cat_id.clone(),
                                             category_name: draft_cat_name.clone(),
@@ -345,7 +365,9 @@ fn PlanService(category: Category) -> Element {
                                         div { class: "desc", "{plan.validity_label}" }
                                     }
                                     div { class: "right",
-                                        if plan.is_popular {
+                                        if coming_soon {
+                                            span { class: "pill grey", "Coming soon" }
+                                        } else if plan.is_popular {
                                             span { class: "pill", "Popular" }
                                         }
                                         if !plan.description.trim().is_empty() {
@@ -576,10 +598,13 @@ fn BillerService(category: Category) -> Element {
                                 {
                                     let chosen = item.clone();
                                     let mark: String = item.short_name.chars().take(2).collect();
+                                    let coming_soon = item.is_coming_soon;
                                     rsx! {
                                         button {
                                             class: "list-item",
+                                            disabled: coming_soon,
                                             onclick: move |_| {
+                                                if coming_soon { return; }
                                                 biller.set(Some(chosen.clone()));
                                                 error.set(None);
                                                 bill.set(None);
@@ -590,6 +615,7 @@ fn BillerService(category: Category) -> Element {
                                                 div { class: "list-sub",
                                                     if item.state.trim().is_empty() { "Pan India" } else { "{item.state}" }
                                                     if item.supports_fetch { " · Bill fetch available" }
+                                                    if coming_soon { " · Coming soon" }
                                                 }
                                             }
                                             Icon { name: "chevron-right".to_string(), size: 16 }
