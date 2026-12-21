@@ -84,6 +84,6 @@ $$;
 
 drop trigger if exists orders_reject_coming_soon_items on public.orders;
 create trigger orders_reject_coming_soon_items
-  before insert or update of category_id, biller_id, operator_code, plan_id
+  before insert or update of category_id, biller_id, operator_code, circle_code, plan_id
   on public.orders
   for each row execute function public.reject_coming_soon_order_items();
