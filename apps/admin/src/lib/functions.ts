@@ -18,12 +18,14 @@ export type RobotikBalance = {
 
 export type BalanceResponse = {
   ok?: boolean;
+  provider?: string;
   result?: {
     status: string;
     operator_id?: number | string;
     operator?: string;
     lapu_count?: number;
-    balances: RobotikBalance[];
+    balances?: RobotikBalance[];
+    wallet_balance?: number;
     message?: string;
   };
 };

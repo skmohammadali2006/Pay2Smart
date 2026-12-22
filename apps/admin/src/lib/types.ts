@@ -105,6 +105,9 @@ export type Operator = {
   color: string;
   logo_text: string;
   provider_code?: string | null;
+  zivpe_code?: string | null;
+  zivpe_code_low?: string | null;
+  zivpe_low_max_paise?: number | null;
   is_active: boolean;
   is_coming_soon: boolean;
   sort_order: number;
@@ -140,6 +143,7 @@ export type Biller = {
   name: string;
   short_name: string;
   state: string;
+  provider_code?: string | null;
   supports_fetch: boolean;
   min_amount_paise: number;
   max_amount_paise: number;

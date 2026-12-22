@@ -175,11 +175,13 @@ export function OrdersPage() {
         setSelected(next);
         setRows((list) => list.map((row) => (row.id === next.id ? next : row)));
       }
+      const providerLabel = selected.provider === "zivpe" ? "ZivPe" : "Robotik";
+      const windowSeconds = selected.provider === "zivpe" ? 30 : 90;
       if (response.checked) {
         const state = next?.status;
         push({
-          title: state === "success" ? "Requery: recharge successful" : state === "failed" ? "Requery: failed and refunded" : "Requery: still pending",
-          description: next?.provider_message || "Robotik status check recorded.",
+          title: state === "success" ? "Requery: payment successful" : state === "failed" ? "Requery: failed and refunded" : "Requery: still pending",
+          description: next?.provider_message || `${providerLabel} status check recorded.`,
           tone: state === "failed" ? "error" : "success",
         });
       } else if (response.already_final) {
@@ -187,7 +189,7 @@ export function OrdersPage() {
       } else {
         push({
           title: "Status check throttled",
-          description: `Robotik allows one status check every 90 seconds. Try again in ${response.retry_after_seconds ?? 90}s.`,
+          description: `${providerLabel} allows one status check every ${windowSeconds} seconds. Try again in ${response.retry_after_seconds ?? windowSeconds}s.`,
           tone: "info",
         });
       }
@@ -363,9 +365,9 @@ export function OrdersPage() {
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                {canRefund && selected.status === "processing" && selected.provider === "robotik" && selected.provider_submitted_at ? (
+                {canRefund && selected.status === "processing" && (selected.provider === "robotik" || selected.provider === "zivpe") && selected.provider_submitted_at ? (
                   <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} loading={requerying} onClick={requery}>
-                    Requery Robotik
+                    Requery {selected.provider === "zivpe" ? "ZivPe" : "Robotik"}
                   </Button>
                 ) : null}
                 {canRefund && selected.status === "success" ? (
@@ -412,8 +414,8 @@ export function OrdersPage() {
                 ["Provider reference", selected.provider_ref || "—"],
                 ["Provider status", selected.provider_status || "—"],
                 ["Provider order ID", selected.provider_order_id || "—"],
-                ["Robotik recharge ID", selected.provider_recharge_id || "—"],
-                ["Robotik request ID", selected.provider_req_id || "—"],
+                ["Provider recharge ID", selected.provider_recharge_id || "—"],
+                ["Provider request ID", selected.provider_req_id || "—"],
                 ["Submitted", selected.provider_submitted_at ? dateTime(selected.provider_submitted_at) : "—"],
                 ["Last checked", selected.provider_checked_at ? dateTime(selected.provider_checked_at) : "—"],
                 ["Next check", selected.provider_next_check_at ? dateTime(selected.provider_next_check_at) : "—"],

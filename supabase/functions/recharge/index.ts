@@ -5,7 +5,7 @@ import { getProvider, type PaymentOutcome } from "../_shared/provider.ts";
 import {
   auditOutcome,
   recordOutcome,
-  syncRobotikOrder,
+  syncProviderOrder,
   type ProviderOrderRow,
 } from "../_shared/settlement.ts";
 
@@ -107,6 +107,54 @@ async function claimProvider(orderId: string): Promise<boolean> {
   return data === true;
 }
 
+async function setOrderProvider(
+  orderId: string,
+  provider: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await admin.rpc("set_recharge_provider", {
+    p_order: orderId,
+    p_provider: provider,
+  });
+  if (error) {
+    console.error("set_recharge_provider failed", error.code, error.message);
+    return { ok: false, error: error.message };
+  }
+  return { ok: data === true };
+}
+
+/** Mobile providers have separate codes for low amounts (e.g. Airtel 10-299). */
+function operatorProviderCode(
+  providerName: string,
+  operator: {
+    provider_code: string | null;
+    zivpe_code?: string | null;
+    zivpe_code_low?: string | null;
+    zivpe_low_max_paise?: number | string | null;
+  } | null,
+  amountPaise: number,
+): string | undefined {
+  if (!operator) return undefined;
+  if (providerName === "robotik") return operator.provider_code?.trim() || undefined;
+  const lowMax = Number(operator.zivpe_low_max_paise ?? 0);
+  if (operator.zivpe_code_low && lowMax > 0 && amountPaise <= lowMax) {
+    return operator.zivpe_code_low.trim() || undefined;
+  }
+  return operator.zivpe_code?.trim() || undefined;
+}
+
+function redactSecrets(message: string): string {
+  let safe = message;
+  for (
+    const key of ["ROBOTIK_API_TOKEN", "ZIVPE_API_TOKEN", "ZIVPE_STATIC_IP"]
+  ) {
+    const secret = (Deno.env.get(key) ?? "").trim();
+    if (secret) safe = safe.split(secret).join("[redacted]");
+  }
+  return safe
+    .replace(/(?:api_)?token=[^&\s"']+/gi, (match) => `${match.split("=")[0]}=[redacted]`)
+    .replace(/https?:\/\/\S+/gi, "[url]");
+}
+
 Deno.serve(async (req) => {
   const options = preflight(req);
   if (options) return options;
@@ -132,9 +180,13 @@ Deno.serve(async (req) => {
         throw new ApiError("Could not load this order.", 500, "ORDER_LOAD_FAILED");
       }
       if (!row) throw new ApiError("Order not found.", 404, "ORDER_NOT_FOUND");
-      if (row.status === "processing" && row.provider === "robotik" && row.provider_submitted_at) {
+      if (
+        row.status === "processing" &&
+        (row.provider === "robotik" || row.provider === "zivpe") &&
+        row.provider_submitted_at
+      ) {
         try {
-          await syncRobotikOrder(row as ProviderOrderRow);
+          await syncProviderOrder(row as ProviderOrderRow);
         } catch (err) {
           console.error("status sync failed", err);
         }
@@ -160,11 +212,17 @@ Deno.serve(async (req) => {
       );
     }
 
-    let biller: { id: string; name: string; code: string; supports_fetch: boolean } | null = null;
+    let biller: {
+      id: string;
+      name: string;
+      code: string;
+      supports_fetch: boolean;
+      provider_code: string | null;
+    } | null = null;
     if (body.biller_id) {
       const { data } = await admin
         .from("billers")
-        .select("id,name,code,supports_fetch,category_id,is_active,is_coming_soon")
+        .select("id,name,code,supports_fetch,category_id,is_active,is_coming_soon,provider_code")
         .eq("id", body.biller_id)
         .maybeSingle();
       if (!data || !data.is_active || data.is_coming_soon || data.category_id !== categoryId) {
@@ -177,12 +235,19 @@ Deno.serve(async (req) => {
       biller = data;
     }
 
-    let operator: { code: string; name: string; provider_code: string | null } | null = null;
+    let operator: {
+      code: string;
+      name: string;
+      provider_code: string | null;
+      zivpe_code: string | null;
+      zivpe_code_low: string | null;
+      zivpe_low_max_paise: number | string | null;
+    } | null = null;
     if (body.operator_code) {
       const operatorCode = requiredString(body.operator_code, "operator_code", 1, 40);
       const { data } = await admin
         .from("operators")
-        .select("code,name,provider_code,category_id,is_active,is_coming_soon")
+        .select("code,name,provider_code,zivpe_code,zivpe_code_low,zivpe_low_max_paise,category_id,is_active,is_coming_soon")
         .eq("code", operatorCode)
         .eq("category_id", categoryId)
         .maybeSingle();
@@ -196,12 +261,15 @@ Deno.serve(async (req) => {
       operator = data;
     }
 
-    const provider = getProvider(settings.provider_mode);
+    const provider = getProvider(settings.provider_mode, {
+      categoryId,
+      operatorCode: operator?.code ?? (body.operator_code ? String(body.operator_code) : null),
+    });
 
     if (action === "fetch-bill") {
       if (!provider.supportsBillFetch) {
         throw new ApiError(
-          "Bill fetch is not available in live mode yet. Only mobile and DTH recharges are supported.",
+          "Bill fetch is not available for this service. Enter the amount shown in your bill.",
           422,
           "BILL_FETCH_UNSUPPORTED",
         );
@@ -210,14 +278,43 @@ Deno.serve(async (req) => {
       if (!biller.supports_fetch) {
         throw new ApiError("Enter the amount shown in your bill.", 422, "BILL_FETCH_UNSUPPORTED");
       }
+      if (settings.provider_mode === "live" && !biller.provider_code) {
+        throw new ApiError(
+          "Bill fetch is not available for this biller. Enter the amount shown in your bill.",
+          422,
+          "BILL_FETCH_UNSUPPORTED",
+        );
+      }
       const accountRef = requiredString(body.account_ref, "account_ref", 3, 64);
       const bill = await provider.fetchBill({
         categoryId,
         categoryName: category.name,
         billerCode: biller.code,
         billerName: biller.name,
+        billerProviderCode: biller.provider_code ?? undefined,
         accountRef,
       });
+      // Keep the customer name with our own order data so bill_pay can send
+      // it without trusting a client-supplied value or changing the app.
+      try {
+        const { error: cacheError } = await admin.from("bill_fetch_cache").upsert({
+          user_id: customer.id,
+          category_id: categoryId,
+          biller_id: biller.id,
+          account_ref: accountRef,
+          customer_name: bill.customer_name,
+          due_paise: bill.due_paise,
+          bill_number: bill.bill_number,
+          due_date: bill.due_date,
+          provider: provider.name,
+          fetched_at: new Date().toISOString(),
+        }, { onConflict: "user_id,category_id,biller_id,account_ref" });
+        if (cacheError) {
+          console.error("bill_fetch_cache upsert failed", cacheError.code, cacheError.message);
+        }
+      } catch (cacheErr) {
+        console.error("bill_fetch_cache upsert threw", cacheErr);
+      }
       return json({ ok: true, bill });
     }
 
@@ -229,27 +326,40 @@ Deno.serve(async (req) => {
       if (settings.provider_mode === "live") {
         if (!provider.supportsCategory(categoryId)) {
           throw new ApiError(
-            "This service is not available in live mode yet. Only mobile and DTH recharges are supported.",
+            "This service is not available right now.",
             422,
             "SERVICE_UNAVAILABLE",
           );
         }
         if (!provider.isConfigured()) {
           throw new ApiError(
-            "Live recharges are not configured yet. Add ROBOTIK_API_TOKEN in Supabase function secrets.",
+            "Live payments are not configured yet. Add the provider token in Supabase function secrets.",
             503,
             "PROVIDER_NOT_CONFIGURED",
           );
         }
-        if (!operator) {
-          throw new ApiError("Choose an operator first.", 422, "OPERATOR_UNAVAILABLE");
-        }
-        if (!operator.provider_code) {
-          throw new ApiError(
-            "This operator is not enabled for live recharges yet.",
-            422,
-            "OPERATOR_UNAVAILABLE",
-          );
+        if (category.kind === "plan") {
+          if (!operator) {
+            throw new ApiError("Choose an operator first.", 422, "OPERATOR_UNAVAILABLE");
+          }
+          if (!operatorProviderCode(provider.name, operator, amount)) {
+            throw new ApiError(
+              "This operator is not enabled for live payments yet.",
+              422,
+              "OPERATOR_UNAVAILABLE",
+            );
+          }
+        } else if (category.kind === "biller") {
+          if (!biller) {
+            throw new ApiError("Choose a biller first.", 400, "BILLER_REQUIRED");
+          }
+          if (!biller.provider_code) {
+            throw new ApiError(
+              "This biller is not enabled for live payments yet.",
+              422,
+              "BILLER_UNAVAILABLE",
+            );
+          }
         }
       }
 
@@ -333,14 +443,47 @@ Deno.serve(async (req) => {
       const alreadySubmitted = Boolean(order.provider_submitted_at);
 
       // Replayed taps and already-submitted orders must never call the provider
-      // again: Robotik order_id is the idempotency key and uncertain results
-      // are settled through Status Check instead.
+      // again: our order number is the provider idempotency key
+      // (Robotik order_id / ZivPe api_order_id) and uncertain results are
+      // settled through status checks or the ZivPe callback instead.
       if (currentStatus !== "processing" || (replayed && alreadySubmitted)) {
         return json({
           ok: true,
           order: await orderPayload(orderId, customer.id),
           wallet_balance: walletBalance,
         });
+      }
+
+      // Record the routed provider before the provider is claimed. Robotik is
+      // only used for Vi/Jio mobile recharge; every other service uses ZivPe.
+      if (!alreadySubmitted) {
+        const routed = await setOrderProvider(orderId, provider.name);
+        if (!routed.ok && routed.error) {
+          const failedOutcome: PaymentOutcome = {
+            status: "failed",
+            failureReason: "Payment service is temporarily unavailable. Your money has been refunded.",
+            technicalMessage: `set_recharge_provider failed: ${redactSecrets(routed.error)}`,
+          };
+          await auditOutcome("order.provider_submit", orderId, orderNo, failedOutcome, {
+            provider: provider.name,
+          });
+          const recorded = await recordOutcome(orderId, orderNo, failedOutcome, provider.name);
+          if (recorded && typeof recorded.wallet_balance === "number") {
+            walletBalance = recorded.wallet_balance;
+          }
+          return json({
+            ok: true,
+            order: await orderPayload(orderId, customer.id),
+            wallet_balance: walletBalance,
+          });
+        }
+        if (!routed.ok) {
+          return json({
+            ok: true,
+            order: await orderPayload(orderId, customer.id),
+            wallet_balance: walletBalance,
+          });
+        }
       }
 
       const claimed = await claimProvider(orderId);
@@ -353,14 +496,40 @@ Deno.serve(async (req) => {
       }
 
       const grossAmount = Number(order.amount_paise);
+      let customerName: string | undefined;
+      if (category.kind !== "plan" && biller) {
+        try {
+          const { data: cached } = await admin
+            .from("bill_fetch_cache")
+            .select("customer_name,fetched_at")
+            .eq("user_id", customer.id)
+            .eq("category_id", categoryId)
+            .eq("biller_id", biller.id)
+            .eq("account_ref", accountRef)
+            .maybeSingle();
+          const fetchedAt = cached?.fetched_at ? Date.parse(String(cached.fetched_at)) : NaN;
+          if (
+            cached?.customer_name &&
+            Number.isFinite(fetchedAt) &&
+            Date.now() - fetchedAt <= 30 * 60_000
+          ) {
+            customerName = String(cached.customer_name);
+          }
+        } catch (cacheErr) {
+          console.error("bill_fetch_cache lookup failed", cacheErr);
+        }
+      }
+
       let outcome: PaymentOutcome;
       try {
         outcome = await provider.pay({
           categoryId,
           categoryName: category.name,
           billerCode: biller?.code,
+          billerProviderCode: biller?.provider_code ?? undefined,
           operatorCode: operator?.code,
-          operatorProviderCode: operator?.provider_code ?? undefined,
+          operatorProviderCode: operatorProviderCode(provider.name, operator, grossAmount),
+          customerName,
           accountRef,
           amountPaise: grossAmount,
           orderNo,
@@ -368,10 +537,7 @@ Deno.serve(async (req) => {
         });
       } catch (providerError) {
         const rawTechnical = providerError instanceof Error ? providerError.message : String(providerError);
-        const token = (Deno.env.get("ROBOTIK_API_TOKEN") ?? "").trim();
-        const technical = (token ? rawTechnical.split(token).join("[redacted]") : rawTechnical)
-          .replace(/api_token=[^&\s"']+/gi, "api_token=[redacted]")
-          .replace(/https?:\/\/\S+/gi, "[url]");
+        const technical = redactSecrets(rawTechnical);
         console.error("provider threw", technical);
         await audit({
           action: "order.provider_exception",
@@ -386,7 +552,7 @@ Deno.serve(async (req) => {
         if (providerError instanceof ApiError && providerError.code === "PROVIDER_NOT_CONFIGURED") {
           outcome = {
             status: "failed",
-            failureReason: "Recharge service is not available right now. Your money has been refunded.",
+            failureReason: "Payment service is not available right now. Your money has been refunded.",
             technicalMessage: technical,
           };
         } else if (settings.provider_mode === "live") {
@@ -394,7 +560,7 @@ Deno.serve(async (req) => {
             status: "pending",
             message: "Awaiting confirmation from the operator.",
             technicalMessage: technical,
-            retryAfterSeconds: 90,
+            retryAfterSeconds: provider.name === "zivpe" ? 30 : 90,
           };
         } else {
           outcome = {
@@ -408,7 +574,7 @@ Deno.serve(async (req) => {
       await auditOutcome("order.provider_submit", orderId, orderNo, outcome, {
         provider: provider.name,
       });
-      const recorded = await recordOutcome(orderId, orderNo, outcome);
+      const recorded = await recordOutcome(orderId, orderNo, outcome, provider.name);
       if (recorded && typeof recorded.wallet_balance === "number") {
         walletBalance = recorded.wallet_balance;
       }

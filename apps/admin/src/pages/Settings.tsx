@@ -95,7 +95,7 @@ export function SettingsPage() {
           provider_name:
             s.provider_mode === "live" &&
             ["", "bbps", "live"].includes(String(s.provider_name ?? "").trim().toLowerCase())
-              ? "robotik"
+              ? "robotik + zivpe"
               : s.provider_name,
           min_topup: String(s.min_topup_paise / 100),
           max_topup: String(s.max_topup_paise / 100),
@@ -137,7 +137,7 @@ export function SettingsPage() {
         upi_qr_url: f.upi_qr_url.trim(),
         upi_instructions: replaceBrand(f.upi_instructions).trim(),
         provider_mode: f.provider_mode,
-        provider_name: f.provider_name.trim() || (f.provider_mode === "live" ? "robotik" : "demo"),
+        provider_name: f.provider_name.trim() || (f.provider_mode === "live" ? "robotik + zivpe" : "demo"),
         min_topup_paise: Math.round(Number(f.min_topup || 0) * 100),
         max_topup_paise: Math.round(Number(f.max_topup || 0) * 100),
         min_recharge_paise: Math.round(Number(f.min_recharge || 0) * 100),
@@ -365,9 +365,9 @@ export function SettingsPage() {
                     setForm((prev) => {
                       if (!prev) return prev;
                       const currentName = prev.provider_name.trim().toLowerCase();
-                      const autoName = mode === "live" ? "robotik" : "demo";
+                      const autoName = mode === "live" ? "robotik + zivpe" : "demo";
                       const shouldReplace = !currentName || currentName === "demo" || currentName === "robotik" ||
-                        currentName === "live" || currentName === "bbps";
+                        currentName === "robotik + zivpe" || currentName === "live" || currentName === "bbps";
                       return {
                         ...prev,
                         provider_mode: mode,
@@ -385,23 +385,25 @@ export function SettingsPage() {
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                     {mode === "demo"
                       ? "Every payment succeeds instantly. Accounts ending 0000 fail so refunds can be tested."
-                      : "Uses the Robotik (robo.pers.in) LAPU recharge adapter configured in the edge function secrets."}
+                      : "Uses ZivPe for every service and Robotik (LAPU) only for Vi and Jio mobile recharge."}
                   </p>
                 </button>
               ))}
             </div>
             <Field label="Provider display name">
-              <Input value={form.provider_name} onChange={(e) => set("provider_name", e.target.value)} placeholder="robotik" />
+              <Input value={form.provider_name} onChange={(e) => set("provider_name", e.target.value)} placeholder="robotik + zivpe" />
             </Field>
             <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900">
               <Wallet size={15} className="mt-0.5 shrink-0" />
               <p>
-                The mode here is read by the mobile app and edge functions. Live mode needs{" "}
-                <code className="rounded bg-white px-1">ROBOTIK_API_TOKEN</code> set as a function secret (and optionally{" "}
-                <code className="rounded bg-white px-1">ROBOTIK_BASE_URL</code>, default{" "}
-                <code className="rounded bg-white px-1">https://robo.pers.in</code>). Operators need a Robotik ID in
-                Services &amp; plans → Operators. If Robotik returns 403, disable the token&apos;s IP allowlist or route
-                through a static-IP proxy.
+                The mode here is read by the mobile app and edge functions. Live mode routes Vi and Jio mobile recharge
+                to Robotik and every other recharge or bill to ZivPe. Add{" "}
+                <code className="rounded bg-white px-1">ROBOTIK_API_TOKEN</code> and{" "}
+                <code className="rounded bg-white px-1">ZIVPE_API_TOKEN</code> as function secrets (optionally{" "}
+                <code className="rounded bg-white px-1">ZIVPE_STATIC_IP</code> if you use ZivPe&apos;s static-IP service).
+                Set ZivPe codes on operators and billers in Services &amp; plans, and register the{" "}
+                <code className="rounded bg-white px-1">provider-callback</code> URL in the ZivPe portal. Both providers
+                must accept this server&apos;s outbound IP (403 means the IP or token is blocked).
               </p>
             </div>
           </div>

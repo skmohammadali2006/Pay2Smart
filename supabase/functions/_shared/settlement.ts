@@ -37,6 +37,11 @@ export function sanitizedProviderPayload(
       "operator_id",
       "operator_name",
       "state_id",
+      // ZivPe safe fields (never commission / raw provider diagnostics)
+      "order_id",
+      "request_order_id",
+      "total_amount",
+      "number",
     ]
   ) {
     if (raw[key] !== undefined && raw[key] !== null) out[key] = raw[key];
@@ -78,6 +83,7 @@ export async function recordOutcome(
   orderId: string,
   orderNo: string,
   outcome: PaymentOutcome,
+  providerName?: string,
 ): Promise<RecordedResult | null> {
   const dbOutcome = outcome.status === "failed" ? "failure" : outcome.status;
   const failure = outcome.status === "failed"
@@ -99,7 +105,7 @@ export async function recordOutcome(
     p_recharge_id: outcome.rechargeId ?? null,
     p_req_id: outcome.reqId ?? null,
     p_payload: sanitizedProviderPayload(outcome.raw, { outcome: outcome.status }),
-    p_next_check_seconds: outcome.retryAfterSeconds ?? 90,
+    p_next_check_seconds: outcome.retryAfterSeconds ?? (providerName === "zivpe" ? 30 : 90),
   });
   if (error) {
     console.error("record_provider_result failed", error.code, error.message);
@@ -112,18 +118,22 @@ export async function recordOutcome(
 }
 
 /**
- * Asks Robotik for the state of a pending order. Throttled server-side to once
- * every 90 seconds per order (Robotik's rate limit). Never fails a pending
- * order because of a lookup error.
+ * Asks the order's provider for the state of a pending order. Throttled
+ * server-side (Robotik 90s, ZivPe 30s). Never fails a pending order because of
+ * a lookup error.
  *
  * Returns true when a status check was actually attempted (and recorded),
  * false when the throttle or order state prevented it.
  */
-export async function syncRobotikOrder(row: ProviderOrderRow): Promise<boolean> {
-  if (row.provider !== "robotik" || !row.provider_submitted_at) return false;
+export async function syncProviderOrder(row: ProviderOrderRow): Promise<boolean> {
+  if ((row.provider !== "robotik" && row.provider !== "zivpe") || !row.provider_submitted_at) return false;
+  const adapter = getProviderForOrder(row.provider);
+  if (!adapter?.checkStatus) return false;
+
+  const minSeconds = row.provider === "zivpe" ? 30 : 90;
   const { data: claimed, error } = await admin.rpc("claim_status_check", {
     p_order: row.id,
-    p_min_seconds: 90,
+    p_min_seconds: minSeconds,
   });
   if (error) {
     console.error("claim_status_check failed", error.code, error.message);
@@ -133,20 +143,12 @@ export async function syncRobotikOrder(row: ProviderOrderRow): Promise<boolean> 
 
   const orderNo = String(row.order_no ?? "");
   const providerOrderId = row.provider_order_id ?? orderNo;
-  const adapter = getProviderForOrder(row.provider);
   let outcome: PaymentOutcome;
-  if (!adapter?.checkStatus) {
+  if (!adapter.isConfigured()) {
     outcome = {
       status: "pending",
       message: "Awaiting confirmation from the operator.",
-      technicalMessage: "No status-check adapter is available for this order.",
-      retryAfterSeconds: 300,
-    };
-  } else if (!adapter.isConfigured()) {
-    outcome = {
-      status: "pending",
-      message: "Awaiting confirmation from the operator.",
-      technicalMessage: "ROBOTIK_API_TOKEN is not configured; status check skipped.",
+      technicalMessage: `${row.provider === "robotik" ? "ROBOTIK_API_TOKEN" : "ZIVPE_API_TOKEN"} is not configured; status check skipped.`,
       retryAfterSeconds: 300,
     };
   } else {
@@ -177,6 +179,6 @@ export async function syncRobotikOrder(row: ProviderOrderRow): Promise<boolean> 
       provider_order_id: providerOrderId,
     });
   }
-  await recordOutcome(row.id, orderNo, outcome);
+  await recordOutcome(row.id, orderNo, outcome, row.provider);
   return true;
 }

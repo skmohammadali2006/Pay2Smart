@@ -108,16 +108,18 @@ start_recharge (RPC)                    recharge edge function
                                            failure: finish_recharge(failure, refund payable)
                                            pending: record_provider_result(pending)
                                                     keep status = processing
-status check (90s throttle) ─────────────> success / failed settles exactly once
+status check (ZivPe 30s / Robotik 90s) ──> success / failed settles exactly once
+ZivPe callback ──────────────────────────> re-verify check_status, settle once, HTTP 200
 ```
 
 - `amount_paise` is always the full recharge value sent to the provider. A coupon reduces the wallet debit once via `meta.payable_amount_paise`; it is never credited back on success. Site-wide `cashback_percent_bps` is credited only after success and does **not** reduce the upfront debit. The two are mutually exclusive on a single order.
-- `start_recharge` stores a stable idempotency key and the normalised provider name (`robotik` in live mode, `demo` otherwise). Replaying the same tap returns the existing order.
-- `claim_recharge_provider` marks `provider_submitted_at` / `provider_order_id` atomically. Only the winning request calls the provider; replays and already-submitted orders never resubmit. The Robotik `order_id` is the order number, which is also the provider idempotency key.
-- **Pending is never settled speculatively.** Robotik `pending`, timeouts, HTTP 5xx and ambiguous 409 responses keep the order `processing`. `claim_status_check` throttles status checks to once every 90 seconds; `record_provider_result` settles only on `success` or `failure` via `finish_recharge`. Failure refunds the discounted payable amount once; success credits cashback once. Settled orders ignore later provider results.
-- Robotik adapter lives in `_shared/robotik.ts` (typed in `_shared/provider.ts`). It handles recharge POST, status_check GET, balance check, error mapping (400/401/403/404/409/422/429/502/503), keeps tokens out of logs/audit, and only stores whitelisted provider fields on the order (`provider_ref`, `provider_recharge_id`, `provider_req_id`, `provider_payload`).
-- `provider` edge function (staff `admin`/`ops` only) exposes `requery` for pending Robotik orders and `balance` for LAPU balance checks. Admin Orders shows provider status/IDs and a **Requery Robotik** action; Admin Catalog shows `provider_code` and a **Balance** button per operator.
-- The demo adapter remains available for non-live testing and for bill categories outside mobile/DTH until live biller APIs are added.
+- `start_recharge` stores a stable idempotency key and an initial provider name. Before claiming submission, the `recharge` function records the routed provider (`set_recharge_provider`): Robotik for Vi/Jio mobile recharge only, ZivPe for every other live service, demo in demo mode. Replaying the same tap returns the existing order.
+- `claim_recharge_provider` marks `provider_submitted_at` / `provider_order_id` atomically. Only the winning request calls the provider; replays and already-submitted orders never resubmit. Our order number is the provider idempotency key (Robotik `order_id`, ZivPe `api_order_id`).
+- **Pending is never settled speculatively.** `pending`, timeouts, HTTP 5xx and ambiguous 409 duplicate responses keep the order `processing`. `claim_status_check` throttles status checks (ZivPe 30 seconds, Robotik 90 seconds); `record_provider_result` settles only on `success` or `failure` via `finish_recharge`. Failure refunds the discounted payable amount once; success credits cashback once. Settled orders ignore later provider results.
+- Robotik adapter lives in `_shared/robotik.ts` and ZivPe in `_shared/zivpe.ts`, selected through `_shared/provider.ts`. Robotik handles recharge POST, status_check GET, balance check and error mapping. ZivPe handles mobile/DTH `recharges`, bill `bill_fetch` + `bill_pay` (`operator_code` + `param1`), `check_status` by our order number, `check_balance`, rupee conversion at the boundary, static IP header/parameter and token redaction. Both only store whitelisted provider fields on the order (`provider_ref`, `provider_recharge_id`, `provider_req_id`, `provider_payload`); commission and raw diagnostics are never exposed.
+- `provider-callback` is ZivPe's public webhook. It looks up the order by `request_order_id`, verifies the callback's ZivPe `order_id` when one was stored, re-confirms final state via `check_status`, settles idempotently and always answers HTTP 200.
+- `provider` edge function (staff `admin`/`ops` only) exposes `requery` for pending Robotik/ZivPe orders and `balance` for Robotik LAPU or ZivPe wallet balances. Admin Orders shows provider status/IDs and a provider-specific Requery button; Admin Catalog edits Robotik/ZivPe operator codes and biller ZivPe codes, and shows balance actions.
+- The demo adapter remains available for non-live testing across all categories.
 
 ### Admin money actions
 
@@ -202,8 +204,9 @@ Root (app.rs)
 
 | Function | Key behaviour |
 | --- | --- |
-| `recharge` | Rate-limits attempts, checks maintenance and limits, verifies TPIN, creates the order through `start_recharge`, claims provider submission once, calls Robotik/demo, settles via `record_provider_result`. `action: "status"` runs a throttled Robotik status check for the caller's pending order. Refuses live categories without a confirmed operator mapping. |
-| `provider` | Staff-only (`admin`/`ops`): `requery` runs the throttled Robotik status check for a pending order and returns the updated admin order; `balance` returns Robotik LAPU balances for an operator ID. |
+| `recharge` | Rate-limits attempts, checks maintenance and limits, verifies TPIN, creates the order through `start_recharge`, records the routed provider, claims provider submission once, calls ZivPe/Robotik/demo, fetches/caches bills, settles via `record_provider_result`. `action: "status"` runs a throttled status check for the caller's pending order. Refuses enabled-category/operator/biller gaps before debit. |
+| `provider` | Staff-only (`admin`/`ops`): `requery` runs the throttled status check for a pending Robotik/ZivPe order and returns the updated admin order; `balance` returns Robotik LAPU balances (with `operator_id`) or the ZivPe wallet balance (`provider: "zivpe"`). |
+| `provider-callback` | Public ZivPe callback (no JWT pre-check): re-verifies via ZivPe `check_status`, settles/refunds once through `record_outcome`, audits the event and always replies HTTP 200. |
 | `topup` | Creates pending top-ups, returns UPI details/QR, stores proof, serves status. Demo instant-credit requires `provider_mode = demo` and the explicit `ALLOW_DEMO_TOPUP=true` secret. |
 | `support` | Creates tickets, appends messages, closes tickets. Customer sees staff replies through RLS. |
 | `media` | Verifies the user, checks folder permission, signs a 15-minute PUT URL with `aws4fetch`, returns the public URL. Requires the five `R2_*` secrets. |
@@ -214,7 +217,7 @@ All functions return `{ ok: false, error }` JSON on failure with an appropriate 
 
 ## 8. Extension points
 
-- **Real payment provider:** Robotik covers mobile and DTH. Additional categories (BBPS/FASTag/electricity/etc.) need their provider endpoints added to `_shared/robotik.ts` and `LIVE_CATEGORIES` in `_shared/provider.ts`; operator/biller codes go in `operators.provider_code` or a new mapping table. Secrets: `ROBOTIK_API_TOKEN` (required), `ROBOTIK_BASE_URL`, `ROBOTIK_TIMEOUT_MS`. Remember Robotik's IP allowlist is incompatible with non-static Edge Function egress unless disabled or proxied.
+- **Payment providers:** ZivPe covers every live service except Vi/Jio mobile recharge, which uses Robotik. Operator codes live in `operators.provider_code` (Robotik) and `operators.zivpe_code` / `zivpe_code_low` / `zivpe_low_max_paise` (ZivPe); biller ZivPe codes live in `billers.provider_code`. The current ZivPe token enables 7 categories (`mobile`, `dth`, `datacard`, `broadband`, `postpaid`, `electricity`, `loan`); after ZivPe enables more services widen `ZIVPE_ENABLED_CATEGORIES` and add codes. Secrets: `ZIVPE_API_TOKEN`, optional `ZIVPE_STATIC_IP`/`ZIVPE_BASE_URL`/timeouts; `ROBOTIK_API_TOKEN`, optional `ROBOTIK_BASE_URL`/timeout. Both providers' IP allowlists require whitelisting Edge Function egress or a static-IP service/proxy.
 - **Automatic UPI reconciliation:** a scheduled function could poll a payment gateway and call `approve_topup` with a service token; keep manual review as a fallback.
 - **Push notifications:** the `notifications` table is the source of truth; add FCM and a device-token table, then send on insert.
 - **Multi-language:** add a `language` column to `content_pages` and localise strings in `ui.rs`; the schema is intentionally text-first.
@@ -225,7 +228,7 @@ All functions return `{ ok: false, error }` JSON on failure with an appropriate 
 ## 9. Testing strategy
 
 - `pnpm test:db` applies every migration to PGlite and tests the money paths, RLS isolation, TPIN, coupon/cashback semantics, provider pending/settlement throttling, admin refund payable amounts and top-up idempotency. Run it after **every** SQL change.
-- `pnpm test:provider` tests the Robotik adapter’s failure copy: internal operator-plan/LAPU diagnostics are replaced with customer-safe messages and API tokens never appear in technical output.
+- `pnpm test:provider` tests provider routing, the ZivPe and Robotik adapters, bill fetch/pay, status mapping, customer-safe failure copy and token redaction.
 - `cargo check --target wasm32-unknown-unknown --features web` catches Rust and rsx type errors without an Android toolchain.
 - `pnpm admin:build` runs TypeScript and Vite production build.
 - Manual device tests are listed in [android-build.md](android-build.md#8-install-and-test-on-a-phone).

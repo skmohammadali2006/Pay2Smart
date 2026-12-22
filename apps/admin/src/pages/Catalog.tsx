@@ -353,6 +353,7 @@ function CategoriesTab() {
 /* -------------------------------------------------------------------------- */
 const emptyBiller: Biller = {
   id: "", category_id: "electricity", code: "", name: "", short_name: "", state: "All India",
+  provider_code: "",
   supports_fetch: true, min_amount_paise: 1000, max_amount_paise: 5000000,
   commission_bps: null, is_active: true, is_coming_soon: false, sort_order: 0,
 };
@@ -384,7 +385,7 @@ function BillersTab() {
   const catName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const filtered = rows.filter((r) =>
     (!category || r.category_id === category) &&
-    `${r.name} ${r.code} ${r.state}`.toLowerCase().includes(search.toLowerCase()),
+    `${r.name} ${r.code} ${r.provider_code ?? ""} ${r.state}`.toLowerCase().includes(search.toLowerCase()),
   );
 
   async function save() {
@@ -394,7 +395,12 @@ function BillersTab() {
       return;
     }
     setSaving(true);
-    const payload = { ...form, id: form.id || crypto.randomUUID(), code: form.code.trim().toLowerCase() };
+    const payload = {
+      ...form,
+      id: form.id || crypto.randomUUID(),
+      code: form.code.trim().toLowerCase(),
+      provider_code: form.provider_code?.trim() || null,
+    };
     const exists = Boolean(form.id);
     const { error } = exists
       ? await supabase.from("billers").update(payload).eq("id", form.id)
@@ -443,6 +449,7 @@ function BillersTab() {
                   <th className="px-5 py-3 font-semibold">Biller</th>
                   <th className="px-3 py-3 font-semibold">Category</th>
                   <th className="px-3 py-3 font-semibold">State</th>
+                  <th className="px-3 py-3 font-semibold">ZivPe code</th>
                   <th className="px-3 py-3 font-semibold">Bill fetch</th>
                   <th className="px-3 py-3 text-right font-semibold">Commission</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
@@ -459,6 +466,7 @@ function BillersTab() {
                     </td>
                     <td className="px-3 py-3 text-xs text-slate-600">{catName.get(b.category_id) ?? b.category_id}</td>
                     <td className="px-3 py-3 text-xs text-slate-600">{b.state}</td>
+                    <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{b.provider_code || <span className="text-slate-300">—</span>}</td>
                     <td className="px-3 py-3 text-xs text-slate-600">{b.supports_fetch ? "Yes" : "Amount only"}</td>
                     <td className="px-3 py-3 text-right text-xs">{b.commission_bps == null ? <span className="text-slate-400">Category</span> : percent(b.commission_bps)}</td>
                     <td className="px-3 py-3"><Toggle checked={b.is_active} onChange={() => toggle(b)} /></td>
@@ -493,8 +501,11 @@ function BillersTab() {
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </Field>
-            <Field label="Biller code" hint="Provider / BBPS code">
+            <Field label="Biller code" hint="Internal catalogue code">
               <Input value={form.code} disabled={Boolean(form.id)} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            </Field>
+            <Field label="ZivPe operator code" hint="operator_code from ZivPe bill_operators / Operator Codes. Blank disables live payments for this biller.">
+              <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="510" />
             </Field>
             <Field label="Name">
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -784,7 +795,8 @@ function PlansTab() {
 /* -------------------------------------------------------------------------- */
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
-  logo_text: "", provider_code: "", is_active: true, is_coming_soon: false, sort_order: 0,
+  logo_text: "", provider_code: "", zivpe_code: "", zivpe_code_low: "",
+  zivpe_low_max_paise: null, is_active: true, is_coming_soon: false, sort_order: 0,
 };
 
 function OperatorsTab() {
@@ -795,6 +807,7 @@ function OperatorsTab() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [balanceFor, setBalanceFor] = useState<Operator | null>(null);
+  const [balanceKind, setBalanceKind] = useState<"robotik" | "zivpe" | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceData, setBalanceData] = useState<BalanceResponse["result"] | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -824,6 +837,12 @@ function OperatorsTab() {
       ...form,
       code: form.code.trim().toLowerCase(),
       provider_code: form.provider_code?.trim() || null,
+      zivpe_code: form.zivpe_code?.trim() || null,
+      zivpe_code_low: form.zivpe_code_low?.trim() || null,
+      zivpe_low_max_paise:
+        form.zivpe_low_max_paise && form.zivpe_low_max_paise > 0
+          ? form.zivpe_low_max_paise
+          : null,
     };
     const { error } = exists
       ? await supabase.from("operators").update(payload).eq("code", payload.code)
@@ -840,12 +859,14 @@ function OperatorsTab() {
   async function checkBalance(op: Operator) {
     if (!op.provider_code) return;
     setBalanceFor(op);
+    setBalanceKind("robotik");
     setBalanceLoading(true);
     setBalanceData(null);
     setBalanceError(null);
     try {
       const response = await callStaffFunction<BalanceResponse>("provider", {
         action: "balance",
+        provider: "robotik",
         operator_id: op.provider_code,
       });
       setBalanceData(response.result ?? null);
@@ -856,23 +877,51 @@ function OperatorsTab() {
     }
   }
 
+  async function checkZivpeBalance() {
+    setBalanceFor(null);
+    setBalanceKind("zivpe");
+    setBalanceLoading(true);
+    setBalanceData(null);
+    setBalanceError(null);
+    try {
+      const response = await callStaffFunction<BalanceResponse>("provider", {
+        action: "balance",
+        provider: "zivpe",
+      });
+      setBalanceData(response.result ?? null);
+    } catch (e) {
+      setBalanceError(e instanceof Error ? e.message : "Could not check the ZivPe balance.");
+    } finally {
+      setBalanceLoading(false);
+    }
+  }
+
+  function closeBalance() {
+    setBalanceKind(null);
+    setBalanceFor(null);
+  }
+
   return (
     <>
-      <Card className="mb-3 flex items-center justify-between gap-2 p-3">
-        <p className="text-xs text-slate-500">
-          Operators appear in mobile and DTH recharge. Robotik ID is the provider_code sent to robo.pers.in (leave blank to disable live recharge for that operator). The Balance check verifies the LAPU wallet only; it does not confirm the operator plan is active.
+      <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
+        <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
+          Operators appear in mobile and DTH recharge. Vi and Jio mobile use the <strong>Robotik ID</strong> (robo.pers.in); every other operator uses the <strong>ZivPe code</strong> from the ZivPe Operator Codes list. Airtel has a separate low-amount ZivPe code (e.g. 2 up to ₹299, 1 above). Leave the routed provider&apos;s code blank to disable live payments for that operator. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
         </p>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyOperator })}>Add operator</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={checkZivpeBalance}>ZivPe balance</Button>
+          <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...emptyOperator })}>Add operator</Button>
+        </div>
       </Card>
       <Card>
         {loading ? <Spinner /> : (
           <TableWrap>
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="px-5 py-3 font-semibold">Operator</th>
                   <th className="px-3 py-3 font-semibold">Category</th>
                   <th className="px-3 py-3 font-semibold">Robotik ID</th>
+                  <th className="px-3 py-3 font-semibold">ZivPe code</th>
                   <th className="px-3 py-3 font-semibold">Colour</th>
                   <th className="px-3 py-3 font-semibold">Active</th>
                   <th className="px-3 py-3 font-semibold">Coming soon</th>
@@ -888,6 +937,20 @@ function OperatorsTab() {
                     </td>
                     <td className="px-3 py-3 text-xs capitalize text-slate-600">{o.category_id}</td>
                     <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{o.provider_code || <span className="text-slate-300">—</span>}</td>
+                    <td className="px-3 py-3 font-mono text-[11px] text-slate-600">
+                      {o.zivpe_code || o.zivpe_code_low ? (
+                        <>
+                          <span>{o.zivpe_code || o.zivpe_code_low}</span>
+                          {o.zivpe_code_low && o.zivpe_low_max_paise ? (
+                            <span className="block text-[10px] text-slate-400">
+                              ≤ ₹{(o.zivpe_low_max_paise / 100).toLocaleString("en-IN")}: {o.zivpe_code_low}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
                     <td className="px-3 py-3"><span className="inline-block h-4 w-4 rounded" style={{ background: o.color }} /><span className="ml-2 font-mono text-[10px] text-slate-400">{o.color}</span></td>
                     <td className="px-3 py-3"><Toggle checked={o.is_active} onChange={async () => { const { error } = await supabase.from("operators").update({ is_active: !o.is_active }).eq("code", o.code); if (error) push({ title: "Could not update", description: error.message, tone: "error" }); else load(); }} /></td>
                     <td className="px-3 py-3"><Toggle checked={o.is_coming_soon} onChange={async () => { const { error } = await supabase.from("operators").update({ is_coming_soon: !o.is_coming_soon, is_active: o.is_coming_soon ? o.is_active : true }).eq("code", o.code); if (error) push({ title: "Could not update Coming soon status", description: error.message, tone: "error" }); else load(); }} /></td>
@@ -896,7 +959,21 @@ function OperatorsTab() {
                         {o.provider_code ? (
                           <Button variant="outline" size="sm" onClick={() => checkBalance(o)}>Balance</Button>
                         ) : null}
-                        <Button variant="ghost" size="sm" onClick={() => setForm({ ...o, provider_code: o.provider_code ?? "" })}><Pencil size={13} /></Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setForm({
+                              ...o,
+                              provider_code: o.provider_code ?? "",
+                              zivpe_code: o.zivpe_code ?? "",
+                              zivpe_code_low: o.zivpe_code_low ?? "",
+                              zivpe_low_max_paise: o.zivpe_low_max_paise ?? null,
+                            })
+                          }
+                        >
+                          <Pencil size={13} />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -916,8 +993,28 @@ function OperatorsTab() {
         {form ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
-            <Field label="Robotik operator ID" hint="provider_code from the Robotik API docs (e.g. 1, 16). Live recharge also requires an active operator plan in the Robotik/LAPU portal. Blank disables live recharge.">
-              <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="1" />
+            <Field label="Robotik operator ID" hint="Used only for Vi and Jio mobile recharge (e.g. 16 for Jio). Requires an active operator plan in the Robotik/LAPU portal.">
+              <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="16" />
+            </Field>
+            <Field label="ZivPe code" hint="provider_id from the ZivPe Operator Codes list / operators endpoint. Used for Airtel, BSNL, MTNL and DTH.">
+              <Input value={form.zivpe_code ?? ""} onChange={(e) => setForm({ ...form, zivpe_code: e.target.value })} placeholder="1" />
+            </Field>
+            <Field label="ZivPe low-amount code (optional)" hint="Separate ZivPe code used for smaller amounts, e.g. Airtel 2.">
+              <Input value={form.zivpe_code_low ?? ""} onChange={(e) => setForm({ ...form, zivpe_code_low: e.target.value })} placeholder="2" />
+            </Field>
+            <Field label="Low-amount max (₹)" hint="Use the low-amount code when the recharge is up to this value, e.g. 299.">
+              <Input
+                type="number"
+                value={form.zivpe_low_max_paise ? form.zivpe_low_max_paise / 100 : ""}
+                onChange={(e) => {
+                  const rupees = Number(e.target.value);
+                  setForm({
+                    ...form,
+                    zivpe_low_max_paise: Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null,
+                  });
+                }}
+                placeholder="299"
+              />
             </Field>
             <Field label="Category">
               <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
@@ -938,57 +1035,85 @@ function OperatorsTab() {
       </Modal>
 
       <Modal
-        open={Boolean(balanceFor)}
-        onClose={() => setBalanceFor(null)}
-        title={balanceFor ? `LAPU balance · ${balanceFor.name}` : "LAPU balance"}
-        description={balanceFor?.provider_code ? `Robotik operator ID ${balanceFor.provider_code} · wallet balance only, not operator plan status` : ""}
-        footer={<Button variant="outline" onClick={() => setBalanceFor(null)}>Close</Button>}
+        open={Boolean(balanceKind)}
+        onClose={closeBalance}
+        title={
+          balanceKind === "zivpe"
+            ? "ZivPe wallet balance"
+            : balanceFor
+            ? `LAPU balance · ${balanceFor.name}`
+            : "LAPU balance"
+        }
+        description={
+          balanceKind === "zivpe"
+            ? "Shared ZivPe wallet for every service except Vi and Jio mobile recharge"
+            : balanceFor?.provider_code
+            ? `Robotik operator ID ${balanceFor.provider_code} · wallet balance only, not operator plan status`
+            : ""
+        }
+        footer={<Button variant="outline" onClick={closeBalance}>Close</Button>}
       >
-        {balanceLoading ? <Spinner label="Checking Robotik…" /> : balanceError ? (
+        {balanceLoading ? (
+          <Spinner label={balanceKind === "zivpe" ? "Checking ZivPe…" : "Checking Robotik…"} />
+        ) : balanceError ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs leading-relaxed text-rose-700">{balanceError}</div>
         ) : balanceData ? (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-100 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Status</p>
-                <p className="mt-0.5 text-xs font-semibold capitalize text-slate-800">{balanceData.status}</p>
+          balanceKind === "zivpe" ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Wallet balance</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900">
+                  {typeof balanceData.wallet_balance === "number"
+                    ? `₹${balanceData.wallet_balance.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
+                    : "—"}
+                </p>
               </div>
-              <div className="rounded-lg border border-slate-100 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Operator</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.operator || "—"}</p>
-              </div>
-              <div className="rounded-lg border border-slate-100 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">LAPUs</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.lapu_count ?? balanceData.balances?.length ?? 0}</p>
-              </div>
+              {balanceData.message ? <p className="text-xs text-slate-500">{balanceData.message}</p> : null}
             </div>
-            {balanceData.message ? <p className="text-xs text-slate-500">{balanceData.message}</p> : null}
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-400">
-                    <th className="px-3 py-2 font-semibold">LAPU</th>
-                    <th className="px-3 py-2 font-semibold">Status</th>
-                    <th className="px-3 py-2 text-right font-semibold">Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(balanceData.balances ?? []).map((b, idx) => (
-                    <tr key={`${b.lapu_id ?? idx}`} className="border-b border-slate-50 last:border-0">
-                      <td className="px-3 py-2">
-                        <p className="font-medium text-slate-700">{b.lapu_no || b.lapu_id || "—"}</p>
-                        {b.lapu_id && b.lapu_no ? <p className="font-mono text-[10px] text-slate-400">ID {b.lapu_id}</p> : null}
-                      </td>
-                      <td className="px-3 py-2 text-slate-600">{b.error || b.status || "—"}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-900">
-                        {typeof b.balance === "number" ? `₹${b.balance.toLocaleString("en-IN")}` : "—"}
-                      </td>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-100 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Status</p>
+                  <p className="mt-0.5 text-xs font-semibold capitalize text-slate-800">{balanceData.status}</p>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Operator</p>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.operator || "—"}</p>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">LAPUs</p>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-800">{balanceData.lapu_count ?? balanceData.balances?.length ?? 0}</p>
+                </div>
+              </div>
+              {balanceData.message ? <p className="text-xs text-slate-500">{balanceData.message}</p> : null}
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-400">
+                      <th className="px-3 py-2 font-semibold">LAPU</th>
+                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 text-right font-semibold">Balance</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(balanceData.balances ?? []).map((b, idx) => (
+                      <tr key={`${b.lapu_id ?? idx}`} className="border-b border-slate-50 last:border-0">
+                        <td className="px-3 py-2">
+                          <p className="font-medium text-slate-700">{b.lapu_no || b.lapu_id || "—"}</p>
+                          {b.lapu_id && b.lapu_no ? <p className="font-mono text-[10px] text-slate-400">ID {b.lapu_id}</p> : null}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{b.error || b.status || "—"}</td>
+                        <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                          {typeof b.balance === "number" ? `₹${b.balance.toLocaleString("en-IN")}` : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )
         ) : (
           <p className="text-sm text-slate-500">No balance was returned.</p>
         )}

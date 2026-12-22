@@ -4,7 +4,7 @@ This guide assumes you have never created a Supabase project. It ends with:
 
 - every migration in `supabase/migrations` applied,
 - email/password auth configured for the app,
-- the five edge functions deployed with their secrets,
+- the six edge functions deployed with their secrets,
 - one staff admin who can sign in to the admin website,
 - a quick end-to-end test of top-up and recharge.
 
@@ -95,6 +95,8 @@ The migrations must run **in filename order**:
 8. `20261218000100_robotik_provider.sql` — Robotik order tracking, pending settlement RPCs, coupon/cashback fixes
 9. `20261219000100_banner_customization.sql` — editable offer banner colours, eyebrow and image
 10. `20261220000100_sanitize_provider_failure_reason.sql` — replaces stored provider plan diagnostics (e.g. “No active MyJio plan”) with safe customer copy
+11. `20261221000100_catalogue_management.sql` — Coming soon flags and admin-only category deletion
+12. `20261222000100_zivpe_provider.sql` — ZivPe provider codes for operators and billers, Data Card and Postpaid catalogue rows, bill-fetch cache, routed-provider override RPC
 
 They are idempotent (`if not exists`, `create or replace`) and safe to re-run on a fresh project.
 
@@ -144,7 +146,7 @@ The seed file inserts the service catalogue, demo billers, six legal pages and t
 
 Open **Table Editor** and confirm these tables exist:
 
-`staff`, `profiles`, `wallets`, `wallet_ledger`, `categories`, `operators`, `circles`, `plans`, `billers`, `orders`, `topups`, `coupons`, `coupon_redemptions`, `support_tickets`, `support_messages`, `notifications`, `banners`, `app_settings`, `content_pages`, `audit_log`.
+`staff`, `profiles`, `wallets`, `wallet_ledger`, `categories`, `operators`, `circles`, `plans`, `billers`, `bill_fetch_cache`, `orders`, `topups`, `coupons`, `coupon_redemptions`, `support_tickets`, `support_messages`, `notifications`, `banners`, `app_settings`, `content_pages`, `audit_log`.
 
 Then run this query in the SQL editor:
 
@@ -203,12 +205,13 @@ You can also customise the email templates under **Authentication → Email Temp
 
 ## 5. Deploy the edge functions
 
-There are five functions. They all verify the caller’s Supabase token **inside** the function (`admin.auth.getUser`), so the platform JWT pre-check is disabled in `supabase/config.toml`. That is intentional: it keeps CORS preflights simple and works with both legacy and asymmetric Supabase JWT signing keys.
+There are six functions. They all verify the caller’s Supabase token **inside** the function (`admin.auth.getUser`), so the platform JWT pre-check is disabled in `supabase/config.toml`. That is intentional: it keeps CORS preflights simple and works with both legacy and asymmetric Supabase JWT signing keys.
 
 | Function | Purpose |
 | --- | --- |
-| `recharge` | Create orders, verify TPIN, debit wallet, call Robotik (live) or demo provider, settle/refund, and requery pending orders (`action: "status"`) |
-| `provider` | Staff-only: requery a pending Robotik order and check Robotik LAPU balances |
+| `recharge` | Create orders, verify TPIN, debit wallet, call ZivPe (every service) or Robotik (Vi/Jio mobile only) in live mode, fetch bills, settle/refund, and requery pending orders (`action: "status"`) |
+| `provider` | Staff-only: requery a pending Robotik or ZivPe order and check Robotik LAPU / ZivPe wallet balances |
+| `provider-callback` | Public ZivPe callback endpoint. Looks up the order by `request_order_id`, re-confirms with ZivPe `check_status`, settles idempotently and always replies HTTP 200 |
 | `topup` | Create UPI top-up requests, accept UTR + screenshot proof, status |
 | `support` | Create/reply/close support tickets |
 | `media` | Presign Cloudflare R2 uploads for customers and staff |
@@ -218,6 +221,7 @@ There are five functions. They all verify the caller’s Supabase token **inside
 ```bash
 supabase functions deploy recharge
 supabase functions deploy provider
+supabase functions deploy provider-callback
 supabase functions deploy topup
 supabase functions deploy support
 supabase functions deploy media
@@ -230,7 +234,7 @@ If a function fails to deploy with “entrypoint not found”, run the command f
 ### Dashboard deploy (fallback)
 
 1. Open **Edge Functions → Deploy a new function**.
-2. Name it exactly `recharge`, `provider`, `topup`, `support` or `media`.
+2. Name it exactly `recharge`, `provider`, `provider-callback`, `topup`, `support` or `media`.
 3. Paste the function’s `index.ts`.
 4. The dashboard editor cannot import `../_shared/*` across files. For the dashboard path you must paste the shared helpers into the same file, or use the CLI. The CLI is much easier.
 5. Turn **Verify JWT** off for each function (matches `config.toml`).
@@ -255,14 +259,20 @@ Optional secrets:
 | Secret | Default | Meaning |
 | --- | --- | --- |
 | `R2_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | Only needed for a custom S3 endpoint |
-| `ROBOTIK_API_TOKEN` | empty | **Required for live mode.** Robotik (robo.pers.in) API token; set only in Supabase secrets, never in the app or admin |
+| `ZIVPE_API_TOKEN` | empty | **Required for live mode.** 48-character ZivPe partner token; server-side secret only, never in the app, admin, repo or chat |
+| `ZIVPE_BASE_URL` | `https://zivpe.in/api/api_service` | Optional ZivPe API base URL |
+| `ZIVPE_STATIC_IP` | empty | Optional; sent as `X-Static-IP` header and `static_ip` parameter when Static IP Service is active on the ZivPe account |
+| `ZIVPE_ENABLED_CATEGORIES` | `mobile,dth,datacard,broadband,postpaid,electricity,loan` | Optional comma list of ZivPe-enabled category IDs. Widen it only after ZivPe support enables those services on the token |
+| `ZIVPE_TIMEOUT_MS` | `30000` recharges / `90000` bills | Optional override (5–120 seconds) |
+| `ZIVPE_BILL_TIMEOUT_MS` | `90000` | Optional bill-fetch timeout (5–120 seconds) |
+| `ROBOTIK_API_TOKEN` | empty | **Required for live Vi and Jio mobile recharge.** Robotik (robo.pers.in) API token; set only in Supabase secrets, never in the app or admin |
 | `ROBOTIK_BASE_URL` | `https://robo.pers.in` | Optional Robotik base URL |
 | `ROBOTIK_TIMEOUT_MS` | `30000` | Optional Robotik request timeout (5–60 seconds) |
 | `DEMO_FAIL_ACCOUNT_SUFFIX` | `0000` | Demo mode: accounts ending in this fail so refunds can be tested |
 | `DEMO_FORCE_FAIL` | unset | Set to `1` to force every demo payment to fail |
 | `ALLOW_DEMO_TOPUP` | unset (disabled) | Set explicitly to `true` only on a test project to enable instant demo wallet credits |
 
-> **Robotik IP allowlist:** Robotik tokens can enforce an IP allowlist. Supabase Edge Functions do not have static egress IPs, so either disable the allowlist for this token or route Robotik calls through a static-IP proxy. A 403 from Robotik is surfaced in the order audit log as an IP allowlist block.
+> **IP allowlists:** Both providers can restrict calls by server IP. Supabase Edge Functions do not have static egress IPs by default. For ZivPe, either whitelist all Edge Function egress IPs in ZivPe Service → API Service or buy ZivPe Static IP Service and set `ZIVPE_STATIC_IP`. For Robotik, disable the token allowlist or route through a static-IP proxy. A 403 is surfaced in the order audit log and admin balance dialog.
 
 List what is set:
 
@@ -394,31 +404,44 @@ If the screenshot upload fails, fix Cloudflare R2 first ([docs/cloudflare-r2-set
 
 1. Home → Mobile → enter a 10-digit number → choose an operator and circle → pick a plan.
 2. Confirm: enter the TPIN. A coupon reduces the amount debited from your wallet immediately; site-wide cashback is credited only after success and does not reduce the upfront debit.
-3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode Robotik is called with the full recharge value (before coupon discount). A `pending` response keeps the order `processing`; never resubmit it with a new order ID. Refresh status in the app or requery from Admin → Orders; pending orders are settled only by Robotik Status Check (throttled to one check per 90 seconds).
+3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode the full recharge/bill value (before coupon discount) is sent to ZivPe, except Vi and Jio mobile recharge which go to Robotik. A `pending` response keeps the order `processing`; never resubmit it with a new order ID. Refresh status in the app, wait for the ZivPe callback, or requery from Admin → Orders; pending orders are settled only by status check/callback (throttled to one check per 30 seconds for ZivPe and 90 seconds for Robotik).
 4. To test a refund, use a demo account ending in `0000` (e.g. `9000000000`) or set `DEMO_FORCE_FAIL=1`. The order fails and the wallet is refunded in full; the ledger shows a `refund` entry.
 
 ---
 
-## 9. Switching from demo to live payments (Robotik / LAPU)
+## 9. Switching from demo to live payments (ZivPe + Robotik)
 
-1. Apply all migrations, including the latest `20261218000100_robotik_provider.sql`, `20261219000100_banner_customization.sql` and `20261220000100_sanitize_provider_failure_reason.sql`. Never skip the latest migration files when live Robotik orders already exist.
-2. Set the Robotik secret in Supabase (never paste it into chat or commit it):
+Live routing is fixed in the edge functions:
 
-```bash
-supabase secrets set ROBOTIK_API_TOKEN=your-token-from-robo-pers-in
-# optional: ROBOTIK_BASE_URL=https://robo.pers.in  ROBOTIK_TIMEOUT_MS=30000
-```
+- **Robotik / LAPU** — Vi and Jio **mobile recharge only**.
+- **ZivPe** — every other category: Airtel/BSNL/MTNL mobile recharge, DTH, Data Card, Broadband, Postpaid, Electricity, Loan Repayment and any other service ZivPe later enables.
 
-3. Check the Robotik token's IP allowlist. Disable it or use a static-IP proxy; Edge Functions have non-static egress IPs and a blocked call returns HTTP 403.
-4. Confirm the operator mapping in **Admin → Services & plans → Operators → Robotik operator ID** (`provider_code`). Only confirmed codes are seeded (`airtel` = `1`, `jio` = `16`). Fill Vi, BSNL and DTH codes from the Robotik API docs before enabling those operators; operators without a Robotik ID are rejected before any wallet debit. Use the **Balance** button on an operator row to verify Robotik LAPU balances — it checks the LAPU wallet only and does **not** confirm the operator plan is active. Robotik accepts `16` for Jio, so a failure saying “No active MyJio plan. Buy or renew this operator plan to use its API” means the MyJio/operator plan on the Robotik/LAPU account is inactive/expired, not that the ID is wrong: buy or renew that operator plan in the Robotik portal before retrying. No provider API call is made for such failures; customers see “This operator is temporarily unavailable for recharges. Your money has been refunded.” and are refunded automatically.
-5. Redeploy all changed functions:
+1. Apply all migrations, including the latest `20261222000100_zivpe_provider.sql`. Never skip the latest migration files when live orders already exist.
+2. Set both provider secrets in Supabase (never paste them into chat or commit them):
 
 ```bash
-supabase functions deploy recharge provider topup support media
+supabase secrets set ZIVPE_API_TOKEN=your-zivpe-token ROBOTIK_API_TOKEN=your-robotik-token
+# optional: ZIVPE_STATIC_IP=100.112.114.17
+# optional: ZIVPE_ENABLED_CATEGORIES=mobile,dth,datacard,broadband,postpaid,electricity,loan
 ```
 
-6. Open **Admin → Settings → Payment provider**, choose **Live aggregator**, set the provider display name to `robotik` and save. Only mobile and DTH recharges are live in this phase; other categories are refused in live mode with a clear message.
-7. Do a small real recharge with a test number, verify success/pending/failure settlement, and use **Admin → Orders → Requery Robotik** for pending orders. A manual refund is blocked while a submitted order is still pending; failed orders are refunded automatically to the discounted payable.
+3. **ZivPe server IP:** open ZivPe Service → API Service → Set IP & Callback. Whitelist the Supabase Edge Function egress IPs, or activate ZivPe Static IP Service and send that IP with every request by setting `ZIVPE_STATIC_IP`. Until this is done ZivPe answers 401/403 or “IP not whitelisted”.
+4. **ZivPe callback:** register this URL in the ZivPe portal:
+
+   `https://YOUR-PROJECT.supabase.co/functions/v1/provider-callback`
+
+   The handler is public (verify JWT off), looks up the order by `request_order_id` (our `order_no`), ignores duplicates and re-confirms the final status with ZivPe `check_status` before settling. It always replies HTTP 200.
+5. **ZivPe enabled services:** the current token has only 7 of 26 services enabled (Mobile Recharge, DTH, Data Card, Broadband, Postpaid, Electricity, Loan Repayment). Other categories are rejected before any wallet debit with a clear “not available right now” message; calls to ZivPe for a disabled service return HTTP 403 `SERVICE_NOT_ALLOWED`. Ask ZivPe support to activate more services, then update `ZIVPE_ENABLED_CATEGORIES` (and biller/operator codes) as needed.
+6. **Operator mapping:** Admin → Services & plans → Operators. Jio mobile keeps Robotik ID `16`; Vi mobile needs its Robotik ID from the Robotik docs and an active operator plan in the Robotik/LAPU portal. Airtel and BSNL use ZivPe codes (Airtel `2` for ₹10–299 and `1` for ₹349+, BSNL `7`). DTH uses ZivPe codes `8`–`12`. Codes live in `operators.zivpe_code`, `zivpe_code_low` and `zivpe_low_max_paise`. If Robotik returns “No active MyJio plan”, buy or renew that operator plan in the Robotik portal; the customer is auto-refunded with safe copy and no raw diagnostics are stored on the receipt.
+7. **Biller mapping:** Admin → Services & plans → Billers. Each biller needs a ZivPe `operator_code` (`billers.provider_code`) from the ZivPe Operator Codes list / `bill_operators`. Seeded examples include Electricity (`510`, `550`, `507`…), Broadband (`40`, `30`, `153`), Loan Repayment (`1184`, `849`…) and the new Postpaid/Data Card rows. A blank code rejects live payments for that biller before debit. Bill fetch stores the fetched customer name server-side in `bill_fetch_cache` so `bill_pay` receives `customer_name` without trusting the app.
+8. Redeploy all changed functions:
+
+```bash
+supabase functions deploy recharge provider provider-callback topup support media
+```
+
+9. Open **Admin → Settings → Payment provider**, choose **Live aggregator** and save. Use the **ZivPe balance** button in Admin → Operators to verify the shared wallet, and the **Balance** button on an operator row for Robotik LAPU balances (wallet only, not operator-plan status).
+10. Do a small real test with an **enabled** service (for example Airtel mobile or a supported biller) and verify success/pending/failure settlement. Use **Admin → Orders → Requery ZivPe / Requery Robotik** for pending orders (ZivPe throttle 30s, Robotik 90s); wait for the callback if one arrives. A manual refund is blocked while a submitted order is still pending; failed orders are refunded automatically to the discounted payable. Retest Jio/Vi after the Robotik operator plan is active.
 
 Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That is a product decision, not a limitation: it avoids a payment-gateway merchant account and chargebacks.
 
@@ -447,12 +470,16 @@ Top-ups stay manual (UPI + UTR + screenshot) regardless of provider mode. That i
 | Sign-in returns “Email not confirmed” | confirmations are ON | Confirm the email, or turn confirmations off in Auth settings |
 | Reset email never arrives | built-in SMTP rate limit or spam filtering | Configure custom SMTP; check spam; check Auth logs |
 | Edge function returns 401 `SESSION_EXPIRED` | access token expired or wrong project | Sign in again; confirm the anon key and URL belong to the same project |
-| Live recharge says "not enabled for live recharges" | `operators.provider_code` is blank | Set the Robotik operator ID in Admin → Services & plans → Operators |
-| Live recharge says "not configured yet" / `PROVIDER_NOT_CONFIGURED` | `ROBOTIK_API_TOKEN` secret missing | `supabase secrets set ROBOTIK_API_TOKEN=...`, then check `supabase secrets list` |
+| Live recharge says "not enabled for live payments" | `operators.zivpe_code` / `operators.provider_code` or `billers.provider_code` is blank | Set the routed provider code in Admin → Services & plans → Operators / Billers |
+| Live recharge says "not configured yet" / `PROVIDER_NOT_CONFIGURED` | Missing `ZIVPE_API_TOKEN` or `ROBOTIK_API_TOKEN` | Set the secret, then check `supabase secrets list` |
+| ZivPe returns 403 `SERVICE_NOT_ALLOWED` | The service is not enabled on the ZivPe token | Ask ZivPe support to activate it, then add the category to `ZIVPE_ENABLED_CATEGORIES` |
+| ZivPe says “IP not whitelisted” / balance check returns 403 | Supabase egress IP is not allowed | Whitelist it in ZivPe API Service or activate Static IP Service and set `ZIVPE_STATIC_IP` |
+| ZivPe bill fetch/pay fails for a biller | Wrong or missing `provider_code`/`param1` mapping | Use the exact `operator_code` from ZivPe `bill_operators` / Operator Codes CSV and check the biller’s required field |
+| ZivPe callback missed / order stays pending | Callback URL not saved or IP blocked; poller absent | Register `.../functions/v1/provider-callback`, confirm the order’s IP allowlist, or requery from Admin → Orders |
+| Pending order requery says throttled | ZivPe allows one check per 30s; Robotik per 90s | Wait for the countdown; pending orders are never refunded or resubmitted |
 | Robotik says “No active MyJio plan” / “Buy or renew this operator plan” | The LAPU/MyJio operator plan on the Robotik account is inactive or expired, or operator ID `16` is not active for Jio | Buy/renew the operator plan in the Robotik/LAPU portal. No operator API call is made and the customer is auto-refunded; the receipt shows a safe “temporarily unavailable” message. A LAPU balance is separate from the operator plan status |
 | Robotik returns 403 / audit says IP allowlist blocked | token IP allowlist rejects Supabase egress | Disable the allowlist for the token or use a static-IP proxy |
-| Pending order requery says throttled | Robotik allows one status check per 90 seconds per order | Wait for the countdown; pending orders are never refunded or resubmitted |
-| App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all five functions (section 5): `supabase functions deploy recharge provider topup support media` |
+| App is signed in but top-up says `Account not found. Please sign in again.` | the deployed edge functions are older than the database and read `profiles` with a key/query that RLS hides | Redeploy all six functions (section 5): `supabase functions deploy recharge provider provider-callback topup support media` |
 | `public_settings` returns `permission denied for table app_settings` | the rename migration was not applied (or an earlier full-setup script rolled back) | Run the rebrand/repair SQL from `supabase/apply_all.sql` |
 | Top-up approve fails `NOT_ALLOWED` | staff row missing/inactive or wrong role | Check `public.staff`; only `admin`/`ops` can approve |
 | Upload fails `MEDIA_NOT_CONFIGURED` | R2 secrets missing in function secrets | Add all five `R2_*` secrets |

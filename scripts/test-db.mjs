@@ -57,8 +57,40 @@ const wallet = async (id) =>
 
 // ---------------------------------------------------------------------------
 const cat = await one("select count(*)::int as n from categories");
-check("catalogue seeded", cat.n === 25, `categories=${cat.n}`);
-check("billers seeded", (await one("select count(*)::int n from billers")).n === 121);
+check("catalogue seeded", cat.n === 26, `categories=${cat.n}`);
+check("billers seeded", (await one("select count(*)::int n from billers")).n === 139);
+
+// ZivPe routing metadata: Jio stays on Robotik, Airtel/DTH/billers use ZivPe codes.
+const zivpeOps = await one(
+  `select
+     (select provider_code from operators where code='jio' and category_id='mobile') as jio_robotik,
+     (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_robotik,
+     (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe,
+     (select zivpe_code_low from operators where code='airtel' and category_id='mobile') as airtel_low,
+     (select zivpe_low_max_paise from operators where code='airtel' and category_id='mobile') as airtel_max,
+     (select zivpe_code from operators where code='bsnl' and category_id='mobile') as bsnl_zivpe,
+     (select zivpe_code from operators where code='tata_play' and category_id='dth') as tatasky_zivpe`
+);
+check("ZivPe mobile/DTH operator codes seeded",
+  zivpeOps.jio_robotik === "16" && zivpeOps.airtel_robotik === null
+  && zivpeOps.airtel_zivpe === "1" && zivpeOps.airtel_low === "2"
+  && Number(zivpeOps.airtel_max) === 29900
+  && zivpeOps.bsnl_zivpe === "7" && zivpeOps.tatasky_zivpe === "11");
+const zivpeBillers = await db.query(
+  `select code, provider_code from billers
+   where code in ('elec_bses_rajdhani','postpaid_airtel','datacard_bsnl') order by code`
+);
+check("ZivPe biller codes seeded",
+  zivpeBillers.rows.length === 3
+  && zivpeBillers.rows.every((b) =>
+    b.code === "elec_bses_rajdhani" ? b.provider_code === "510"
+    : b.code === "postpaid_airtel" ? b.provider_code === "411"
+    : b.provider_code === "13"));
+check("bill fetch cache table has RLS and no client grants",
+  (await one("select relrowsecurity from pg_class where oid='public.bill_fetch_cache'::regclass")).relrowsecurity === true
+  && (await one(
+    "select has_table_privilege('anon','public.bill_fetch_cache','select') as a, has_table_privilege('authenticated','public.bill_fetch_cache','select') as u"
+  )).a === false);
 
 const userAuth = await one(
   `insert into auth.users (email, raw_user_meta_data)
@@ -182,14 +214,15 @@ check("wallet writes blocked for customers", walletWriteBlocked);
 await db.query("reset role");
 
 // ---------------------------------------------------------------------------
-// Robotik provider flow, pending settlement and provider metadata
+// Robotik/ZivPe provider flow, pending settlement and provider metadata
 // ---------------------------------------------------------------------------
-const operatorCodes = (await db.query(
-  "select code, provider_code from operators where category_id='mobile' and code in ('airtel','jio') order by code"
-)).rows;
-check("confirmed Robotik operator codes seeded",
-  operatorCodes.length === 2
-  && operatorCodes.every((o) => o.code === "airtel" ? o.provider_code === "1" : o.provider_code === "16"));
+const providerRoute = await one(
+  `select
+     (select provider_code from operators where code='jio' and category_id='mobile') as jio_provider,
+     (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe`
+);
+check("Robotik is only mapped for Jio and ZivPe holds Airtel",
+  providerRoute.jio_provider === "16" && providerRoute.airtel_zivpe === "1");
 
 await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
 const beforeProvider = await wallet(user.id);
@@ -198,6 +231,9 @@ const providerOrder = (await one(
   [user.id, plan.id, plan.amount_paise]
 )).o;
 check("live provider order can start", providerOrder.status === "processing");
+check("routed provider can be recorded before submission",
+  (await one("select set_recharge_provider($1,'zivpe') ok", [providerOrder.id])).ok === true
+  && (await one("select provider from orders where id=$1", [providerOrder.id])).provider === "zivpe");
 check("provider claim succeeds once",
   (await one("select claim_recharge_provider($1) ok", [providerOrder.id])).ok === true
   && (await one("select claim_recharge_provider($1) ok", [providerOrder.id])).ok === false);

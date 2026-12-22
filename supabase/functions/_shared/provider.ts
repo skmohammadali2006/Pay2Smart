@@ -1,11 +1,13 @@
 import { ApiError } from "./http.ts";
 import { RobotikProvider } from "./robotik.ts";
+import { ZivPeProvider } from "./zivpe.ts";
 
 export type BillRequest = {
   categoryId: string;
   categoryName: string;
   billerCode: string;
   billerName: string;
+  billerProviderCode?: string;
   accountRef: string;
 };
 
@@ -25,6 +27,9 @@ export type PaymentRequest = {
   billerCode?: string;
   operatorCode?: string;
   operatorProviderCode?: string;
+  billerProviderCode?: string;
+  customerName?: string;
+  customerMobile?: string;
   accountRef: string;
   /** Full recharge / bill value in paise (before any coupon discount). */
   amountPaise: number;
@@ -128,8 +133,34 @@ class DemoProvider implements BillerProvider {
   }
 }
 
-export function getProvider(mode: string): BillerProvider {
-  return mode === "live" ? new RobotikProvider() : new DemoProvider();
+export type ProviderContext = {
+  categoryId?: string | null;
+  operatorCode?: string | null;
+};
+
+export type RoutedProviderName = "demo" | "robotik" | "zivpe";
+
+/**
+ * Robotik/LAPU is kept only for Vi and Jio mobile recharge. Every other live
+ * recharge and bill service goes through ZivPe.
+ */
+export function isRobotikRoute(categoryId: string, operatorCode?: string | null): boolean {
+  if ((categoryId ?? "").toLowerCase() !== "mobile") return false;
+  const operator = (operatorCode ?? "").trim().toLowerCase();
+  return operator === "jio" || operator === "vi";
+}
+
+export function routedProviderName(mode: string, ctx?: ProviderContext): RoutedProviderName {
+  if (mode !== "live") return "demo";
+  if (isRobotikRoute(ctx?.categoryId ?? "", ctx?.operatorCode)) return "robotik";
+  return "zivpe";
+}
+
+export function getProvider(mode: string, ctx?: ProviderContext): BillerProvider {
+  const name = routedProviderName(mode, ctx);
+  if (name === "robotik") return new RobotikProvider();
+  if (name === "zivpe") return new ZivPeProvider();
+  return new DemoProvider();
 }
 
 /** Picks the adapter recorded on an order so pending orders can settle even
@@ -137,6 +168,7 @@ export function getProvider(mode: string): BillerProvider {
 export function getProviderForOrder(providerName: string): BillerProvider | null {
   const name = (providerName ?? "").toLowerCase();
   if (name === "robotik") return new RobotikProvider();
+  if (name === "zivpe") return new ZivPeProvider();
   if (name === "demo") return new DemoProvider();
   return null;
 }

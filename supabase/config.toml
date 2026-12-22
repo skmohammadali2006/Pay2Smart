@@ -59,5 +59,8 @@ verify_jwt = false
 [functions.media]
 verify_jwt = false
 
+[functions.provider-callback]
+verify_jwt = false
+
 [functions.provider]
 verify_jwt = false

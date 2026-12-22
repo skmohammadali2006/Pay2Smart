@@ -27,7 +27,9 @@ export type BalanceResult = {
   message?: string;
 };
 
-const LIVE_CATEGORIES = new Set(["mobile", "dth"]);
+// Robotik is routed only for Vi and Jio mobile recharge. Every other service
+// goes through ZivPe (see provider.ts).
+const LIVE_CATEGORIES = new Set(["mobile"]);
 const GENERIC_FAILURE =
   "The operator could not complete this recharge. The amount is back in your wallet.";
 const PENDING_MESSAGE = "Awaiting confirmation from the operator.";
@@ -222,7 +224,7 @@ export class RobotikProvider implements BillerProvider {
 
   async fetchBill(_input: BillRequest): Promise<BillDetails> {
     throw new ApiError(
-      "Bill fetch is not available in live mode yet. Only mobile and DTH recharges are supported.",
+      "Bill fetch is not available for Robotik. Only Vi and Jio mobile recharge use Robotik.",
       422,
       "BILL_FETCH_UNSUPPORTED",
     );

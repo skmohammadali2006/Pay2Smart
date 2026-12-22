@@ -2,13 +2,16 @@ import { ApiError, json, preflight, readJson, requiredString } from "../_shared/
 import { admin, audit } from "../_shared/db.ts";
 import { requireStaff, errorResponse } from "../_shared/auth.ts";
 import { RobotikProvider } from "../_shared/robotik.ts";
-import { syncRobotikOrder, type ProviderOrderRow } from "../_shared/settlement.ts";
+import { ZivPeProvider } from "../_shared/zivpe.ts";
+import { getProviderForOrder } from "../_shared/provider.ts";
+import { syncProviderOrder, type ProviderOrderRow } from "../_shared/settlement.ts";
 
 type Body = {
   action?: "requery" | "balance";
   order_id?: string;
   operator_id?: string | number;
   lapu_id?: string | number | null;
+  provider?: string;
 };
 
 type AdminOrderRow = {
@@ -49,11 +52,12 @@ async function loadAdminOrder(orderId: string) {
 }
 
 function retryAfterSeconds(row: AdminOrderRow): number {
+  const window = row.provider === "zivpe" ? 30_000 : 90_000;
   const next = row.provider_next_check_at ? Date.parse(row.provider_next_check_at) : NaN;
   const checked = row.provider_checked_at ? Date.parse(row.provider_checked_at) : NaN;
   const target = Number.isFinite(next)
     ? next
-    : (Number.isFinite(checked) ? checked + 90_000 : Date.now() + 90_000);
+    : (Number.isFinite(checked) ? checked + window : Date.now() + window);
   return Math.max(1, Math.ceil((target - Date.now()) / 1000));
 }
 
@@ -85,18 +89,18 @@ Deno.serve(async (req) => {
       if (order.status !== "processing") {
         return json({ ok: true, checked: false, already_final: true, order: await loadAdminOrder(orderId) });
       }
-      if (order.provider !== "robotik") {
-        throw new ApiError("Only Robotik orders can be requeried at the provider.", 422, "NOT_ROBOTIK_ORDER");
+      if (!getProviderForOrder(order.provider)?.checkStatus) {
+        throw new ApiError("Only Robotik and ZivPe orders can be requeried at the provider.", 422, "NOT_PROVIDER_ORDER");
       }
       if (!order.provider_submitted_at) {
         throw new ApiError(
-          "This order was never submitted to Robotik. It can be refunded instead.",
+          "This order was never submitted to the provider. It can be refunded instead.",
           409,
           "ORDER_NOT_SUBMITTED",
         );
       }
 
-      const checked = await syncRobotikOrder(order as ProviderOrderRow);
+      const checked = await syncProviderOrder(order as ProviderOrderRow);
       const fresh = {
         ...order,
       };
@@ -118,6 +122,7 @@ Deno.serve(async (req) => {
           entity_id: orderId,
           details: {
             order_no: Number(order.order_no) || order.order_no,
+            provider: order.provider,
             checked,
             status: fresh.status,
             retry_after_seconds: wait || null,
@@ -137,6 +142,22 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "balance") {
+      const providerName = String(body.provider ?? "robotik").trim().toLowerCase();
+      if (providerName === "zivpe") {
+        const provider = new ZivPeProvider();
+        if (!provider.isConfigured()) {
+          throw new ApiError(
+            "ZivPe is not configured. Add ZIVPE_API_TOKEN in Supabase function secrets.",
+            503,
+            "PROVIDER_NOT_CONFIGURED",
+          );
+        }
+        const result = await provider.checkBalance();
+        return json({ ok: true, provider: "zivpe", result });
+      }
+      if (providerName !== "robotik") {
+        throw new ApiError("Unknown provider.", 400, "VALIDATION");
+      }
       const operatorId = optionalId(body.operator_id, "operator_id");
       if (!operatorId) throw new ApiError("Operator ID is required.", 400, "VALIDATION");
       const lapuId = optionalId(body.lapu_id, "lapu_id");
@@ -149,7 +170,7 @@ Deno.serve(async (req) => {
         );
       }
       const result = await provider.balanceCheck(operatorId, lapuId);
-      return json({ ok: true, result });
+      return json({ ok: true, provider: "robotik", result });
     }
 
     throw new ApiError("Unknown action.", 400, "UNKNOWN_ACTION");

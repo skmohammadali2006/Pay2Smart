@@ -33,15 +33,16 @@ The product is complete as source. It has **not** been connected to a live Supab
 │   ├── migrations/             Schema → functions → RLS → seed (run in order)
 │   ├── functions/
 │   │   ├── recharge/           Wallet recharge / bill payment engine
-│   │   ├── provider/           Staff-only Robotik requery and LAPU balance checks
+│   │   ├── provider/           Staff-only Robotik/ZivPe requery and balance checks
+│   │   ├── provider-callback/  Public ZivPe callback (re-verified, idempotent)
 │   │   ├── topup/              UPI top-up requests + proof submission
 │   │   ├── support/            Tickets and messages
 │   │   ├── media/              Presigned Cloudflare R2 uploads
-│   │   └── _shared/            Auth, HTTP, DB, Robotik/settlement helpers
+│   │   └── _shared/            Auth, HTTP, DB, Robotik/ZivPe/settlement helpers
 │   └── config.toml             Local Supabase stack settings
 ├── scripts/
 │   ├── test-db.mjs             Runs every migration in PGlite and exercises money paths
-│   └── test-provider.mjs       Checks Robotik customer-safe failure mapping/redaction
+│   └── test-provider.mjs       Checks Robotik/ZivPe routing, adapters and redaction
 ├── docs/                       Setup and deployment guides
 └── .env.example                Public client configuration template
 ```
@@ -53,7 +54,7 @@ The product is complete as source. It has **not** been connected to a live Supab
 All amounts are **integer paise** (`₹1 = 100`). No floats.
 
 1. **Top-up (money in).** The customer picks an amount. The app creates a `pending` top-up and shows the configured UPI ID and QR. The customer pays in any UPI app, then submits the UTR and a payment screenshot. The screenshot goes to Cloudflare R2. Staff open the admin queue, check the UTR against the bank statement, and approve or reject. Approval credits the wallet exactly once (`wallet_apply` is idempotent by reference).
-2. **Recharge / bill (money out).** The customer's 4-digit TPIN is verified and the order is created via `start_recharge`. A coupon reduces the wallet debit immediately; site-wide cashback is credited only after success. The full recharge value (before coupon) is sent to Robotik in live mode (mobile/DTH); a `pending` response keeps the order `processing` and is settled only by throttled Status Check, never resubmitted or refunded speculatively. A provider failure refunds the discounted payable once and writes a refund ledger entry.
+2. **Recharge / bill (money out).** The customer's 4-digit TPIN is verified and the order is created via `start_recharge`. A coupon reduces the wallet debit immediately; site-wide cashback is credited only after success. In live mode the full recharge/bill value (before coupon) is sent to ZivPe for every service except Vi and Jio mobile recharge, which go to Robotik. A `pending` response keeps the order `processing` and is settled only by status check or the ZivPe callback, never resubmitted or refunded speculatively. A provider failure refunds the discounted payable once and writes a refund ledger entry.
 3. **Every wallet mutation** goes through `wallet_apply`, which locks the wallet row, writes a ledger entry with `balance_after_paise`, and refuses duplicate `(kind, reference)` pairs.
 
 See [supabase/migrations/20261212000200_functions.sql](supabase/migrations/20261212000200_functions.sql) for the full engine.
@@ -82,7 +83,7 @@ Only the **anon / publishable** key goes in these files. The service-role key mu
 
 ### 2. Set up Supabase
 
-Follow [docs/supabase-setup.md](docs/supabase-setup.md). It covers project creation, running every migration, Auth email settings, deploying the five edge functions, secrets (including `ROBOTIK_API_TOKEN`), and creating the first staff admin.
+Follow [docs/supabase-setup.md](docs/supabase-setup.md). It covers project creation, running every migration, Auth email settings, deploying the six edge functions, secrets (including `ZIVPE_API_TOKEN` and `ROBOTIK_API_TOKEN`), ZivPe callback registration, and creating the first staff admin.
 
 ### 3. Set up Cloudflare R2
 
@@ -96,7 +97,7 @@ pnpm test:db
 pnpm test:provider
 ```
 
-`test:db` boots an in-process Postgres (PGlite), applies all migrations, and asserts the money rules: top-up credit once, order debit, idempotent replay, refunds, coupon/cashback accounting, Robotik pending/settlement throttling, TPIN, RLS isolation and blocked direct wallet writes. `test:provider` uses Node’s built-in TypeScript support to check Robotik failure sanitisation, including hiding “No active MyJio plan” operator-plan diagnostics from customer receipts while keeping API tokens out of technical output.
+`test:db` boots an in-process Postgres (PGlite), applies all migrations, and asserts the money rules: top-up credit once, order debit, idempotent replay, refunds, coupon/cashback accounting, provider routing metadata, pending/settlement throttling, TPIN, RLS isolation and blocked direct wallet writes. `test:provider` uses Node’s built-in TypeScript support to check ZivPe/Robotik routing, ZivPe bill fetch/pay and status mapping, customer-safe failure copy (including hiding “No active MyJio plan” diagnostics) and token redaction.
 
 ### 5. Run the admin locally
 
