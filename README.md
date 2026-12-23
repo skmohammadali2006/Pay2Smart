@@ -140,6 +140,19 @@ The repository includes a manual **Build Android APK** workflow at
 
 The workflow installs Java, Android SDK/NDK, Rust and Dioxus CLI on GitHub's runner. It builds the Android app and retains the artifact for 14 days. The anon key is intended for client use; never add the Supabase service-role key as a workflow secret or app build value.
 
+### Build signed release APK + Play Store AAB on GitHub Actions
+
+The production release workflow is `.github/workflows/android-release.yml` (**Build Signed Android Release**). It builds both artifacts, signs them with the upload keystore, and validates package id, version, SDK levels, label, `arm64-v8a`-only native code, and signatures.
+
+Add these repository secrets (the Supabase three fall back to existing legacy names):
+
+- `PAY2SMART_RELEASE_KEYSTORE_BASE64` — single-line base64 of the upload keystore
+- `PAY2SMART_RELEASE_STORE_PASSWORD`
+- `PAY2SMART_RELEASE_KEY_ALIAS` — `pay2smart`
+- `PAY2SMART_RELEASE_KEY_PASSWORD`
+
+Run **Actions → Build Signed Android Release → Run workflow**, entering the next `version_code`, then download artifact `pay2smart-android-release-vc<version_code>`. It contains the signed release APK (for installation/testing), the signed AAB (upload to Play Console), the upload certificate PEM, and `SHA256SUMS.txt`. Full setup and local signing commands are in [docs/android-build.md](docs/android-build.md#6-release-build).
+
 ### 7. Deploy the admin
 
 Follow [docs/admin-deploy.md](docs/admin-deploy.md) for Vercel / Netlify / Cloudflare Pages, SPA rewrites, environment variables and security hardening.

@@ -16,10 +16,11 @@ target/
 **/target/
 apps/mobile/dist/
 
-# Android signing material
+# Android signing material and local release outputs
 *.jks
 *.keystore
 local.properties
+release-artifacts/
 
 # Editor / OS noise
 .DS_Store

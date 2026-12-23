@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 // Dioxus CLI 0.7 generates its own green Android launcher icon and ignores
 // `[bundle] icon`. After `dx build`, overlay our Pay2Smart resources on the
-// generated Gradle project and let Gradle package the APK again.
+// generated Gradle project and let Gradle package it again.
 //
 // Usage: node scripts/android-launcher-icon.mjs [debug|release]
-import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+// Set ANDROID_VERSION_CODE to override Dioxus's generated versionCode.
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -14,7 +23,19 @@ const mobileDir = resolve(here, "..", "apps", "mobile");
 const sourceRes = join(mobileDir, "android", "res");
 const dxDir = join(mobileDir, "target", "dx");
 const variant = (process.argv[2] || "debug").toLowerCase();
-const task = variant === "release" ? "assembleRelease" : "assembleDebug";
+if (variant !== "debug" && variant !== "release") {
+  console.error(`Unsupported Android build variant: ${variant}`);
+  process.exit(1);
+}
+const tasks =
+  variant === "release" ? ["assembleRelease", "bundleRelease"] : ["assembleDebug"];
+const versionCode = process.env.ANDROID_VERSION_CODE?.trim();
+if (versionCode !== undefined) {
+  if (!/^[1-9][0-9]{0,9}$/.test(versionCode) || Number(versionCode) > 2100000000) {
+    console.error("ANDROID_VERSION_CODE must be a positive integer up to 2100000000.");
+    process.exit(1);
+  }
+}
 
 if (!existsSync(sourceRes)) {
   console.error(`Missing launcher resources: ${sourceRes}`);
@@ -65,11 +86,25 @@ for (const project of projects) {
   cpSync(sourceRes, res, { recursive: true, force: true });
   console.log(`Applied Pay2Smart launcher resources to ${project}`);
 
+  if (versionCode !== undefined) {
+    const gradleFile = join(project, "app", "build.gradle.kts");
+    const gradle = readFileSync(gradleFile, "utf8");
+    if (!/versionCode = [0-9]+/.test(gradle)) {
+      console.error(`Could not find versionCode in ${gradleFile}`);
+      process.exit(1);
+    }
+    writeFileSync(
+      gradleFile,
+      gradle.replace(/versionCode = [0-9]+/, `versionCode = ${versionCode}`),
+    );
+    console.log(`Set Android versionCode to ${versionCode}`);
+  }
+
   // `dx build` just resolved every dependency, so an offline run reuses its
   // Gradle cache and avoids Maven Central rate limits on shared CI runners.
   let result = spawnSync(
     "sh",
-    ["gradlew", task, "--offline", "--console=plain"],
+    ["gradlew", ...tasks, "--offline", "--console=plain"],
     {
       cwd: project,
       stdio: "inherit",
@@ -78,15 +113,15 @@ for (const project of projects) {
   );
   if (result.status !== 0) {
     console.log("Offline Gradle build failed; retrying with network access.");
-    const online = spawnSync("sh", ["gradlew", task, "--console=plain"], {
+    const online = spawnSync("sh", ["gradlew", ...tasks, "--console=plain"], {
       cwd: project,
       stdio: "inherit",
       env: process.env,
     });
     if (online.status !== 0) {
-      console.error(`Gradle ${task} failed for ${project}`);
+      console.error(`Gradle ${tasks.join(" ")} failed for ${project}`);
       process.exit(online.status ?? 1);
     }
   }
-  console.log(`Rebuilt APK with the Pay2Smart launcher icon (${task}).`);
+  console.log(`Rebuilt Android ${variant} outputs (${tasks.join(", ")}).`);
 }

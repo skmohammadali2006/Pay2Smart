@@ -1,0 +1,402 @@
+name: Build Signed Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Android versionCode (positive integer; increase for every Play upload)"
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build signed release APK and Play Store AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    env:
+      PAY2SMART_SUPABASE_URL: ${{ secrets.PAY2SMART_SUPABASE_URL || secrets.PAY2BACK_SUPABASE_URL || secrets.RECHARGEPAY_SUPABASE_URL }}
+      PAY2SMART_SUPABASE_ANON_KEY: ${{ secrets.PAY2SMART_SUPABASE_ANON_KEY || secrets.PAY2BACK_SUPABASE_ANON_KEY || secrets.RECHARGEPAY_SUPABASE_ANON_KEY }}
+      PAY2SMART_FUNCTIONS_URL: ${{ secrets.PAY2SMART_FUNCTIONS_URL || secrets.PAY2BACK_FUNCTIONS_URL || secrets.RECHARGEPAY_FUNCTIONS_URL }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Require production and signing configuration
+        shell: bash
+        env:
+          PAY2SMART_RELEASE_KEYSTORE_BASE64: ${{ secrets.PAY2SMART_RELEASE_KEYSTORE_BASE64 }}
+          PAY2SMART_RELEASE_STORE_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_STORE_PASSWORD }}
+          PAY2SMART_RELEASE_KEY_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_KEY_PASSWORD }}
+          PAY2SMART_RELEASE_KEY_ALIAS: ${{ secrets.PAY2SMART_RELEASE_KEY_ALIAS }}
+          VERSION_CODE_INPUT: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in \
+            PAY2SMART_SUPABASE_URL \
+            PAY2SMART_SUPABASE_ANON_KEY \
+            PAY2SMART_FUNCTIONS_URL \
+            PAY2SMART_RELEASE_KEYSTORE_BASE64 \
+            PAY2SMART_RELEASE_STORE_PASSWORD \
+            PAY2SMART_RELEASE_KEY_PASSWORD \
+            PAY2SMART_RELEASE_KEY_ALIAS
+          do
+            [[ -n "${!name:-}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub repository secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+
+          if [[ ! "$VERSION_CODE_INPUT" =~ ^[1-9][0-9]{0,9}$ ]] || (( VERSION_CODE_INPUT > 2100000000 )); then
+            echo "version_code must be a positive integer up to 2100000000." >&2
+            exit 1
+          fi
+
+          for name in PAY2SMART_SUPABASE_URL PAY2SMART_FUNCTIONS_URL; do
+            value="${!name}"
+            lower="${value,,}"
+            if [[ ! "$value" =~ ^https://[^[:space:]]+$ ]]; then
+              echo "$name must be an https URL." >&2
+              exit 1
+            fi
+            if [[ "$lower" == *localhost* || "$lower" == *127.0.0.1* || "$lower" == *example.com* || "$lower" == *your-project* ]]; then
+              echo "$name points at a local or placeholder host." >&2
+              exit 1
+            fi
+          done
+
+          anon_key="$PAY2SMART_SUPABASE_ANON_KEY"
+          if [[ "$anon_key" == *service_role* || "$anon_key" == *YOUR-* || "$anon_key" == *placeholder* || "$anon_key" == *changeme* ]]; then
+            echo "PAY2SMART_SUPABASE_ANON_KEY looks privileged or like a placeholder." >&2
+            exit 1
+          fi
+          if [[ "$anon_key" =~ ^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$ ]]; then
+            payload="${BASH_REMATCH[2]}"
+            payload="${payload//-/+}"
+            payload="${payload//_/\/}"
+            case $(( ${#payload} % 4 )) in
+              2) payload+="==" ;;
+              3) payload+="=" ;;
+            esac
+            role="$(printf '%s' "$payload" | base64 -d 2>/dev/null | tr -d '\n' | sed -nE 's/.*"role"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' || true)"
+            if [[ -n "$role" && "$role" != "anon" ]]; then
+              echo "PAY2SMART_SUPABASE_ANON_KEY must be a Supabase anon/publishable key, not a '$role' key." >&2
+              exit 1
+            fi
+          fi
+
+          if ! printf '%s' "$PAY2SMART_RELEASE_KEYSTORE_BASE64" | base64 -d >/dev/null 2>&1; then
+            echo "PAY2SMART_RELEASE_KEYSTORE_BASE64 is not valid base64." >&2
+            exit 1
+          fi
+          if [[ "$PAY2SMART_RELEASE_KEY_ALIAS" == *[[:space:]]* ]]; then
+            echo "PAY2SMART_RELEASE_KEY_ALIAS must not contain whitespace." >&2
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk_dir="$ANDROID_HOME/ndk/27.2.12479018"
+          packages=(
+            "platform-tools"
+            "platforms;android-35"
+            "build-tools;35.0.0"
+            "ndk;27.2.12479018"
+          )
+          for attempt in 1 2 3; do
+            echo "Installing Android SDK packages (attempt ${attempt}/3)..."
+            if sdkmanager --sdk_root="$ANDROID_HOME" "${packages[@]}"; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "sdkmanager failed after 3 attempts" >&2
+              exit 1
+            fi
+            rm -rf "$ndk_dir" "$ANDROID_HOME/.temp"
+            if [[ -n "${ANDROID_SDK_ROOT:-}" && "$ANDROID_SDK_ROOT" != "$ANDROID_HOME" ]]; then
+              rm -rf "$ANDROID_SDK_ROOT/.temp"
+            fi
+            sleep $((attempt * 10))
+          done
+          if [[ ! -f "$ndk_dir/source.properties" ]]; then
+            echo "NDK 27.2.12479018 was not installed correctly." >&2
+            exit 1
+          fi
+          echo "NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust and Android build outputs
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile
+
+      - name: Install Dioxus CLI
+        run: cargo install dioxus-cli --version 0.7.4 --locked
+
+      - name: Build release Android project
+        working-directory: apps/mobile
+        run: dx build --platform android --target aarch64-linux-android --release
+
+      - name: Apply Pay2Smart launcher icon and package release APK + AAB
+        env:
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        run: node scripts/android-launcher-icon.mjs release
+
+      - name: Locate and verify generated release artifacts
+        id: unsigned
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          app_version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' apps/mobile/Cargo.toml | head -n 1)"
+          if [[ -z "$app_version" ]]; then
+            echo "Could not read the crate version from apps/mobile/Cargo.toml." >&2
+            exit 1
+          fi
+
+          gradle_files=()
+          while IFS= read -r file; do gradle_files+=("$file"); done < <(
+            grep -Rl 'applicationId = "in.pay2smart.app"' \
+              apps/mobile/target/dx/pay2smart/release/android \
+              --include='build.gradle.kts' || true
+          )
+          if (( ${#gradle_files[@]} != 1 )); then
+            echo "Expected one generated release Gradle app module, found ${#gradle_files[@]}." >&2
+            exit 1
+          fi
+          gradle="${gradle_files[0]}"
+          grep -Eq "^[[:space:]]*versionCode = ${VERSION_CODE}$" "$gradle"
+          grep -Fq "versionName = \"${app_version}\"" "$gradle"
+          grep -Fq "minSdk = 24" "$gradle"
+          grep -Fq "targetSdk = 35" "$gradle"
+          grep -Fq "compileSdk = 35" "$gradle"
+          echo "Generated Gradle metadata: in.pay2smart.app ${app_version} (${VERSION_CODE}), minSdk 24, target/compile SDK 35"
+
+          mapfile -t apks < <(
+            find apps/mobile/target/dx/pay2smart/release/android \
+              -type f -path '*/outputs/apk/release/*.apk' -print | sort
+          )
+          mapfile -t aabs < <(
+            find apps/mobile/target/dx/pay2smart/release/android \
+              -type f -path '*/outputs/bundle/release/*.aab' -print | sort
+          )
+          if (( ${#apks[@]} != 1 )); then
+            printf 'Expected exactly one unsigned release APK, found %d:\n' "${#apks[@]}" >&2
+            printf '  %s\n' "${apks[@]}" >&2
+            exit 1
+          fi
+          if (( ${#aabs[@]} != 1 )); then
+            printf 'Expected exactly one release AAB, found %d:\n' "${#aabs[@]}" >&2
+            printf '  %s\n' "${aabs[@]}" >&2
+            exit 1
+          fi
+          echo "Unsigned release APK: ${apks[0]}"
+          echo "Unsigned release AAB: ${aabs[0]}"
+          echo "apk=${apks[0]}" >> "$GITHUB_OUTPUT"
+          echo "aab=${aabs[0]}" >> "$GITHUB_OUTPUT"
+          echo "app_version=${app_version}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign release APK and Play Store AAB
+        id: sign
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          APP_VERSION: ${{ steps.unsigned.outputs.app_version }}
+          UNSIGNED_APK: ${{ steps.unsigned.outputs.apk }}
+          UNSIGNED_AAB: ${{ steps.unsigned.outputs.aab }}
+          KEYSTORE_BASE64: ${{ secrets.PAY2SMART_RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.PAY2SMART_RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          work="$RUNNER_TEMP/pay2smart-release-signing"
+          out="$GITHUB_WORKSPACE/release-artifacts"
+          rm -rf "$work" "$out"
+          mkdir -p "$work" "$out"
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$work/release.jks")
+          chmod 600 "$work/release.jks"
+          export PAY2SMART_STORE_PASSWORD="$RELEASE_STORE_PASSWORD"
+          export PAY2SMART_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          unset KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_PASSWORD
+
+          apk_name="pay2smart-${APP_VERSION}-vc${VERSION_CODE}-release.apk"
+          aab_name="pay2smart-${APP_VERSION}-vc${VERSION_CODE}-release.aab"
+          apk_out="$out/$apk_name"
+          aab_out="$out/$aab_name"
+
+          # 16 KB page alignment for Android 15+ devices, followed by APK v1/v2/v3 signing.
+          "$bt/zipalign" -P 16 -f 4 "$UNSIGNED_APK" "$work/aligned.apk"
+          "$bt/apksigner" sign \
+            --ks "$work/release.jks" \
+            --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --ks-pass env:PAY2SMART_STORE_PASSWORD \
+            --key-pass env:PAY2SMART_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out "$apk_out" \
+            "$work/aligned.apk"
+
+          # AABs use a JAR signature; Play Console accepts the upload key signature.
+          jarsigner \
+            -keystore "$work/release.jks" \
+            -storepass:env PAY2SMART_STORE_PASSWORD \
+            -keypass:env PAY2SMART_KEY_PASSWORD \
+            -sigalg SHA256withRSA \
+            -digestalg SHA-256 \
+            -signedjar "$aab_out" \
+            "$UNSIGNED_AAB" \
+            "$RELEASE_KEY_ALIAS"
+
+          "$bt/apksigner" verify --verbose --print-certs "$apk_out" > "$work/apksigner-verify.txt" 2>&1
+          for scheme in \
+            "v2 scheme (APK Signature Scheme v2)" \
+            "v3 scheme (APK Signature Scheme v3)"
+          do
+            grep -Fq "Verified using ${scheme}: true" "$work/apksigner-verify.txt" || {
+              cat "$work/apksigner-verify.txt" >&2
+              echo "APK verification failed for ${scheme}." >&2
+              exit 1
+            }
+          done
+          # minSdk 24 verifies with v2/v3; check the v1 JAR signature separately.
+          "$bt/apksigner" verify --min-sdk-version 21 --verbose "$apk_out" > "$work/apksigner-v1.txt" 2>&1
+          grep -Fq 'Verified using v1 scheme (JAR signing): true' "$work/apksigner-v1.txt" || {
+            cat "$work/apksigner-v1.txt" >&2
+            echo "APK v1 signature verification failed." >&2
+            exit 1
+          }
+          "$bt/zipalign" -c -P 16 4 "$apk_out"
+          jarsigner -verify -verbose -certs "$aab_out" > "$work/jarsigner-verify.txt" 2>&1
+          grep -Fq 'jar verified.' "$work/jarsigner-verify.txt" || {
+            cat "$work/jarsigner-verify.txt" >&2
+            echo "AAB signature verification failed." >&2
+            exit 1
+          }
+          if grep -Fq 'unsigned entries' "$work/jarsigner-verify.txt"; then
+            cat "$work/jarsigner-verify.txt" >&2
+            echo "AAB contains unsigned entries." >&2
+            exit 1
+          fi
+
+          keytool -exportcert -rfc \
+            -keystore "$work/release.jks" \
+            -alias "$RELEASE_KEY_ALIAS" \
+            -storepass:env PAY2SMART_STORE_PASSWORD \
+            > "$out/pay2smart-upload-certificate.pem"
+          cert_sha="$(keytool -list -v -keystore "$work/release.jks" -alias "$RELEASE_KEY_ALIAS" \
+            -storepass:env PAY2SMART_STORE_PASSWORD | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
+          apk_sha="$(sed -n 's/^.*certificate SHA-256 digest: //p' "$work/apksigner-verify.txt" | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
+          if [[ -z "$cert_sha" || "$cert_sha" != "$apk_sha" ]]; then
+            echo "APK signer certificate does not match the release keystore." >&2
+            exit 1
+          fi
+
+          (cd "$out" && sha256sum *.apk *.aab *.pem > SHA256SUMS.txt)
+          {
+            echo "## Pay2Smart Android release"
+            echo ""
+            echo "- Package: \`in.pay2smart.app\`"
+            echo "- Version: \`${APP_VERSION}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- Upload certificate SHA-256: \`${cert_sha}\`"
+            echo ""
+            echo '```text'
+            cat "$out/SHA256SUMS.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Signed and verified release APK and AAB."
+          echo "apk=$apk_name" >> "$GITHUB_OUTPUT"
+          echo "aab=$aab_name" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release package metadata and ABI
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          APP_VERSION: ${{ steps.unsigned.outputs.app_version }}
+          APK_NAME: ${{ steps.sign.outputs.apk }}
+          AAB_NAME: ${{ steps.sign.outputs.aab }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          out="$GITHUB_WORKSPACE/release-artifacts"
+          apk="$out/$APK_NAME"
+          aab="$out/$AAB_NAME"
+
+          badging="$("$bt/aapt2" dump badging "$apk")"
+          grep -Eq "^package: name='in\.pay2smart\.app' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='35'" <<<"$badging"
+          grep -Eq "^minSdkVersion:'24'" <<<"$badging"
+          grep -Eq "^targetSdkVersion:'35'" <<<"$badging"
+          grep -Eq "^application-label:'Pay2Smart'" <<<"$badging"
+          if grep -Eq '^application-debuggable' <<<"$badging"; then
+            echo "Release APK is debuggable." >&2
+            exit 1
+          fi
+
+          apk_libs="$(unzip -Z1 "$apk" | awk -F/ '/^lib\//{print $2}' | sort -u)"
+          if [[ "$apk_libs" != "arm64-v8a" ]]; then
+            echo "Unexpected APK ABIs: ${apk_libs:-<none>}" >&2
+            exit 1
+          fi
+          unzip -Z1 "$apk" | grep -qx 'lib/arm64-v8a/libmain.so'
+
+          unzip -Z1 "$aab" > "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+          grep -qx 'base/manifest/AndroidManifest.xml' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+          grep -Eq '^base/dex/classes[0-9]*\.dex$' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+          aab_libs="$(awk -F/ '/^base\/lib\//{print $3}' "$RUNNER_TEMP/pay2smart-aab-entries.txt" | sort -u)"
+          if [[ "$aab_libs" != "arm64-v8a" ]]; then
+            echo "Unexpected AAB ABIs: ${aab_libs:-<none>}" >&2
+            exit 1
+          fi
+          grep -qx 'base/lib/arm64-v8a/libmain.so' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+
+          if unzip -Z1 "$apk" | grep -Eq '(^|/)(\.env|key\.properties|[^/]*\.(jks|keystore))$'; then
+            echo "Release APK contains forbidden build/signing files." >&2
+            exit 1
+          fi
+          if grep -Eq '(^|/)(\.env|key\.properties|[^/]*\.(jks|keystore))$' "$RUNNER_TEMP/pay2smart-aab-entries.txt"; then
+            echo "Release AAB contains forbidden build/signing files." >&2
+            exit 1
+          fi
+          echo "Validated APK/AAB package metadata, label, signing state, arm64-v8a-only native libraries and artifact contents."
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/pay2smart-release-signing" "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+
+      - name: Upload signed release APK and AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: pay2smart-android-release-vc${{ inputs.version_code }}
+          path: release-artifacts/
+          if-no-files-found: error
+          retention-days: 90

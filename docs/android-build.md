@@ -133,7 +133,7 @@ These values are baked into the binary. **Rebuild after changing them.** Only us
 Other app settings live in:
 
 - `apps/mobile/Cargo.toml` — version (`1.0.0`), release profile (size/LTO/strip).
-- `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2smart.app`, icon, min SDK 24, target SDK 35, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
+- `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2smart.app`, icon, min SDK 24, target/compile SDK 35, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
 - `apps/mobile/assets/icon.png` — 512×512 app icon, plus `apps/mobile/assets/logo.svg` for the same mark.
 - `apps/mobile/src/fonts.rs` — Satoshi (Fontshare FFL, see `apps/mobile/assets/fonts/LICENSE-Fontshare.txt`) embedded as four static-weight data URIs (400/500/700/900). Data URIs are used instead of an asset URL because the Dioxus asset resolver serves unknown extensions as `text/html`; static faces are used instead of the variable file because some WebViews reject the `font-weight: 300 900` descriptor and silently fall back to Roboto.
 
@@ -183,8 +183,6 @@ If `dx serve` asks which device to use, pick the serial from `adb devices`.
 dx build --platform android
 # apply the Pay2Smart launcher icon (Dioxus generates its own default icon)
 cd ../.. && node scripts/android-launcher-icon.mjs debug
-# or, on Dioxus 0.7+:
-dx bundle --platform android
 ```
 
 `dx` always writes its stock Android launcher icon, so `scripts/android-launcher-icon.mjs` copies `apps/mobile/android/res` over the generated Gradle project and re-runs Gradle. Skip it only if you are debugging and do not need the branded icon. Regenerate the PNGs with `python3 scripts/generate-icon.py` after changing the mark.
@@ -214,23 +212,29 @@ The package id is `in.pay2smart.app`. Builds made before the Pay2Smart rename us
 
 ## 6. Release build
 
+Dioxus CLI 0.7.4 runs Gradle's `assembleRelease` task only when it has an Android signing configuration. This repository intentionally keeps signing credentials out of `Dioxus.toml`, so the release process builds unsigned artifacts under Gradle and signs them outside the generated project.
+
+From the repository root:
+
 ```bash
 cd apps/mobile
-dx bundle --platform android --release
+dx build --platform android --target aarch64-linux-android --release
+cd ../..
+
+# Applies Pay2Smart launcher resources, patches versionCode, and runs
+# Gradle assembleRelease + bundleRelease. Use a new positive integer for
+# every Play Store upload.
+ANDROID_VERSION_CODE=1 node scripts/android-launcher-icon.mjs release
 ```
 
-If your Dioxus CLI version does not have `bundle`, use:
+The unsigned outputs are written to:
 
-```bash
-dx build --platform android --release
+```text
+apps/mobile/target/dx/pay2smart/release/android/app/app/build/outputs/apk/release/app-release-unsigned.apk
+apps/mobile/target/dx/pay2smart/release/android/app/app/build/outputs/bundle/release/app-release.aab
 ```
 
-Then, if the CLI only generated the Gradle project, finish with Gradle:
-
-```bash
-cd target/dx/pay2smart/release/android
-./gradlew assembleRelease
-```
+`versionName` comes from `version` in `apps/mobile/Cargo.toml`. Dioxus 0.7.4 hardcodes generated `versionCode = 1`, so the release script patches it from `ANDROID_VERSION_CODE`. `minSdk`, `targetSdk` and `compileSdk` are 24, 35 and 35 from `Dioxus.toml`, and only `arm64-v8a` Rust code is built.
 
 The release profile in `Cargo.toml`:
 
@@ -250,113 +254,134 @@ This produces a small, stripped binary. Do not disable LTO unless you are debugg
 - [ ] `provider_mode` in Supabase settings is `live` only when the live adapter is configured.
 - [ ] The UPI VPA and QR in admin settings are the real business ones.
 - [ ] Legal pages are published.
-- [ ] `version` in `apps/mobile/Cargo.toml` is bumped for the store.
+- [ ] `version` in `apps/mobile/Cargo.toml` and `ANDROID_VERSION_CODE` are bumped for the store (versionCode must always increase).
 - [ ] The APK/AAB is signed with the release keystore (next section).
+- [ ] `aapt2 dump badging` confirms package `in.pay2smart.app`, label `Pay2Smart`, minSdk 24, targetSdk 35, and no `application-debuggable`.
 
 ---
 
 ## 7. Signing
 
-Android refuses to install an unsigned release APK. Create a keystore **once** and keep it safe; losing it means you cannot update the app on Play Store.
+Android refuses to install an unsigned release APK and Play Console refuses an unsigned AAB. Create an upload keystore **once** and keep it safe; losing it means you cannot update the app with the same upload key. Never commit keystores, passwords, or `key.properties` to the repository.
 
-### 7.1 Create the keystore
+### 7.1 Create the upload keystore
 
 ```bash
 mkdir -p ~/keys
+chmod 700 ~/keys
+
+export PAY2SMART_STORE_PASSWORD='CHANGE_ME_STORE_PASSWORD'
+export PAY2SMART_KEY_PASSWORD='CHANGE_ME_KEY_PASSWORD'
+
 keytool -genkeypair -v \
+  -storetype JKS \
   -keystore ~/keys/pay2smart-release.jks \
   -alias pay2smart \
-  -keyalg RSA -keysize 4096 -validity 10000 \
-  -storepass 'CHANGE_ME_STORE_PASSWORD' \
-  -keypass 'CHANGE_ME_KEY_PASSWORD' \
+  -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10000 \
+  -storepass:env PAY2SMART_STORE_PASSWORD \
+  -keypass:env PAY2SMART_KEY_PASSWORD \
   -dname "CN=Pay2Smart, OU=Mobile, O=Pay2Smart, L=Mumbai, ST=Maharashtra, C=IN"
+
+unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
+chmod 600 ~/keys/pay2smart-release.jks
 ```
 
-Back up `pay2smart-release.jks` and both passwords somewhere offline. Add `*.jks` and `*.keystore` to `.gitignore` (already ignored by the pattern below if you keep them outside the repo).
+Back up `pay2smart-release.jks`, the alias (`pay2smart`), and both passwords somewhere offline. `*.jks`, `*.keystore`, `local.properties`, and `release-artifacts/` are ignored by `.gitignore`.
 
-### 7.2 Sign the APK with `apksigner` (simplest, host-independent)
+### 7.2 Sign the release APK with `apksigner`
 
-This works even when the Gradle project is regenerated by `dx` on every build.
+This works even when the Gradle project is regenerated by `dx` on every build. Use `-P 16` so native libraries are aligned for 16 KB page-size devices (required for Android 15+).
 
 ```bash
 BT="$ANDROID_HOME/build-tools/35.0.0"
 
 # 1. locate the unsigned release APK
-APK=$(find target/dx -path "*release*" -name "*-unsigned.apk" | head -n 1)
+APK=$(find apps/mobile/target/dx/pay2smart/release/android \
+  -path '*/outputs/apk/release/*-unsigned.apk' | head -n 1)
 echo "$APK"
 
-# 2. align
-"$BT/zipalign" -p -f 4 "$APK" /tmp/pay2smart-aligned.apk
+export PAY2SMART_STORE_PASSWORD='CHANGE_ME_STORE_PASSWORD'
+export PAY2SMART_KEY_PASSWORD='CHANGE_ME_KEY_PASSWORD'
+
+# 2. align for 16 KB pages
+"$BT/zipalign" -P 16 -f 4 "$APK" /tmp/pay2smart-aligned.apk
 
 # 3. sign (v1 + v2 + v3)
 "$BT/apksigner" sign \
   --ks ~/keys/pay2smart-release.jks \
   --ks-key-alias pay2smart \
-  --ks-pass pass:'CHANGE_ME_STORE_PASSWORD' \
-  --key-pass pass:'CHANGE_ME_KEY_PASSWORD' \
+  --ks-pass env:PAY2SMART_STORE_PASSWORD \
+  --key-pass env:PAY2SMART_KEY_PASSWORD \
+  --v1-signing-enabled true \
+  --v2-signing-enabled true \
+  --v3-signing-enabled true \
+  --v4-signing-enabled false \
   --out /tmp/pay2smart-release-signed.apk \
   /tmp/pay2smart-aligned.apk
 
-# 4. verify
-"$BT/apksigner" verify --print-certs /tmp/pay2smart-release-signed.apk
+# 4. verify (minSdk 24 verifies with v2/v3; check v1 separately)
+"$BT/apksigner" verify --verbose --print-certs /tmp/pay2smart-release-signed.apk
+"$BT/apksigner" verify --min-sdk-version 21 --verbose /tmp/pay2smart-release-signed.apk
+"$BT/zipalign" -c -P 16 4 /tmp/pay2smart-release-signed.apk
+
+unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
 ```
 
-If the build produced an already-signed APK (some Dioxus versions sign with the debug key), sign the aligned copy anyway; `apksigner` replaces the signature.
+If a build ever produced an already-signed APK, sign the aligned copy anyway; `apksigner` replaces the old signature.
 
-### 7.3 Configure Gradle signing (optional, repeatable)
+### 7.3 Configure Gradle signing (optional, not used by CI)
 
-The Android project is generated under `target/dx/...` and can be overwritten. If you want Gradle to sign on every build:
+The Android project is generated under `target/dx/...` and can be overwritten. To let Gradle sign release builds directly, copy or patch the generated Gradle module and add a release `signingConfigs` block plus `signingConfig = signingConfigs.getByName("release")` under `buildTypes.release`. Read `PAY2SMART_STORE_FILE`, `PAY2SMART_STORE_PASSWORD`, `PAY2SMART_KEY_ALIAS`, and `PAY2SMART_KEY_PASSWORD` from environment variables or `~/.gradle/gradle.properties` — never from a committed file. Dioxus's own `[bundle.android]` table does not support environment expansion and writes passwords into the generated `build.gradle.kts`, so the release workflow deliberately signs the outputs after Gradle finishes instead.
 
-1. Copy the generated `android/` directory to a safe location and point your build at it, **or** re-apply the patch after each `dx` upgrade.
-2. Add to `~/.gradle/gradle.properties`:
+### 7.4 Sign the Play Store AAB
 
-```properties
-PAY2SMART_STORE_FILE=/home/you/keys/pay2smart-release.jks
-PAY2SMART_STORE_PASSWORD=CHANGE_ME_STORE_PASSWORD
-PAY2SMART_KEY_ALIAS=pay2smart
-PAY2SMART_KEY_PASSWORD=CHANGE_ME_KEY_PASSWORD
-```
-
-3. In `app/build.gradle.kts`:
-
-```kotlin
-android {
-    signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("PAY2SMART_STORE_FILE") ?: properties["PAY2SMART_STORE_FILE"] as String)
-            storePassword = System.getenv("PAY2SMART_STORE_PASSWORD") ?: properties["PAY2SMART_STORE_PASSWORD"] as String
-            keyAlias = System.getenv("PAY2SMART_KEY_ALIAS") ?: properties["PAY2SMART_KEY_ALIAS"] as String
-            keyPassword = System.getenv("PAY2SMART_KEY_PASSWORD") ?: properties["PAY2SMART_KEY_PASSWORD"] as String
-        }
-    }
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")
-        }
-    }
-}
-```
-
-Prefer environment variables in CI so passwords are not written to disk.
-
-### 7.4 Play Store AAB
-
-Play Store prefers an Android App Bundle:
+Android App Bundles use a JAR signature. Sign the unsigned AAB with `jarsigner` using the same upload key:
 
 ```bash
-cd target/dx/pay2smart/release/android
-./gradlew bundleRelease
+AAB=$(find apps/mobile/target/dx/pay2smart/release/android \
+  -path '*/outputs/bundle/release/*.aab' | head -n 1)
+echo "$AAB"
+
+export PAY2SMART_STORE_PASSWORD='CHANGE_ME_STORE_PASSWORD'
+export PAY2SMART_KEY_PASSWORD='CHANGE_ME_KEY_PASSWORD'
+
+jarsigner \
+  -keystore ~/keys/pay2smart-release.jks \
+  -storepass:env PAY2SMART_STORE_PASSWORD \
+  -keypass:env PAY2SMART_KEY_PASSWORD \
+  -sigalg SHA256withRSA -digestalg SHA-256 \
+  -signedjar /tmp/pay2smart-release.aab \
+  "$AAB" pay2smart
+
+jarsigner -verify /tmp/pay2smart-release.aab
+
+unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
 ```
 
-Output: `app/build/outputs/bundle/release/app-release.aab`. Upload that, not the APK. Play Console will re-sign with its own app-signing key if you enrol in Play App Signing (recommended); keep your upload keystore for future uploads.
+`jarsigner -verify` exits successfully and prints `jar verified.` with warnings that the upload certificate is self-signed and untimestamped; those warnings are expected. Do not use `-strict` for this check because it returns a non-zero status for those warnings.
 
-`versionCode` must increase for every upload. The generated Gradle file derives it from the app version; verify it before uploading:
+### 7.5 Play Store publishing
+
+Upload the signed `.aab` to Play Console, not the APK. Play Console will re-sign with its own app-signing key if you enrol in Play App Signing (recommended); keep your upload keystore for future uploads. The signed APK is for direct installation and device testing.
+
+`versionCode` must increase for every Play upload. Build it with `ANDROID_VERSION_CODE=<next>` as shown in section 6, and verify the generated module before uploading:
 
 ```bash
-grep -r "versionCode\|versionName" target/dx/pay2smart/release/android/app/build.gradle.kts
+GRADLE=$(find apps/mobile/target/dx/pay2smart/release/android \
+  -path '*/app/build.gradle.kts' | head -n 1)
+grep -E 'applicationId|versionCode|versionName|minSdk|targetSdk|compileSdk' "$GRADLE"
+
+"$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/pay2smart-release-signed.apk \
+  | grep -E "^(package:|minSdkVersion:|targetSdkVersion:|application-label:)"
 ```
 
-If it is fixed, edit it (or the Dioxus bundle config) before building the AAB.
+Release checklist for the signed bundle:
+
+- Package id is `in.pay2smart.app`, label is `Pay2Smart`.
+- `versionName` matches `apps/mobile/Cargo.toml`; `versionCode` is the new `ANDROID_VERSION_CODE`.
+- Only `arm64-v8a` native code is packaged.
+- APK/AAB are signed with the same upload keystore and verified with `apksigner`/`jarsigner`.
+- No debug key, `.env`, keystore, or service-role key is packaged.
 
 ---
 
@@ -394,10 +419,11 @@ If every request fails, confirm the phone has internet and the build’s `.env` 
 
 ## 9. Versioning and updates
 
-- Bump `version` in `apps/mobile/Cargo.toml` for each release.
+- Bump `version` in `apps/mobile/Cargo.toml` (used as `versionName`) for each release.
+- Pass a strictly higher `ANDROID_VERSION_CODE` to the release build for every Play upload; versionCode cannot be reused.
 - Keep a `CHANGELOG.md` entry.
 - Never change the application id after publishing.
-- Keep the same signing key for every update.
+- Keep the same upload signing key for every update and back it up offline.
 - The app checks Supabase settings on launch, so UPI details, limits, banners, legal pages and support contacts can change without a new APK. Only Rust/UI changes require a release.
 
 ---
@@ -427,49 +453,48 @@ Generated Android files can go stale after a Dioxus upgrade:
 cd apps/mobile
 cargo clean
 rm -rf target/dx
-dx bundle --platform android --release
+dx build --platform android --target aarch64-linux-android --release
+cd ../..
+ANDROID_VERSION_CODE=1 node scripts/android-launcher-icon.mjs release
 ```
 
-Do this before reporting a build bug.
+Then sign the outputs as described in section 7.
 
 ---
 
-## 11. CI sketch (GitHub Actions)
+## 11. CI release workflow (GitHub Actions)
 
-A minimal release job:
+`.github/workflows/android-release.yml` (workflow name **Build Signed Android Release**) builds, signs, and validates both release artifacts on a manual dispatch. It requires these repository secrets:
 
-```yaml
-name: android
-on:
-  workflow_dispatch:
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-      - name: NDK
-        run: sdkmanager "ndk;27.2.12479018"
-      - name: Dioxus CLI
-        run: cargo install dioxus-cli --version 0.7.4 --locked
-      - name: Env
-        run: |
-          echo "PAY2SMART_SUPABASE_URL=${{ secrets.PAY2SMART_SUPABASE_URL }}" >> .env
-          echo "PAY2SMART_SUPABASE_ANON_KEY=${{ secrets.PAY2SMART_SUPABASE_ANON_KEY }}" >> .env
-          echo "PAY2SMART_FUNCTIONS_URL=${{ secrets.PAY2SMART_FUNCTIONS_URL }}" >> .env
-      - name: Build
-        working-directory: apps/mobile
-        run: dx bundle --platform android --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pay2smart-apk
-          path: apps/mobile/target/dx/**/*.apk
+| Secret | Value |
+| --- | --- |
+| `PAY2SMART_SUPABASE_URL` | Production Supabase project URL (legacy `PAY2BACK_*` / `RECHARGEPAY_*` names also work as fallback) |
+| `PAY2SMART_SUPABASE_ANON_KEY` | Public Supabase anon/publishable key; the workflow rejects `service_role` keys |
+| `PAY2SMART_FUNCTIONS_URL` | Production functions URL (`https://<project>.supabase.co/functions/v1`) |
+| `PAY2SMART_RELEASE_KEYSTORE_BASE64` | Single-line base64 of `pay2smart-release.jks` |
+| `PAY2SMART_RELEASE_STORE_PASSWORD` | Keystore password |
+| `PAY2SMART_RELEASE_KEY_ALIAS` | `pay2smart` |
+| `PAY2SMART_RELEASE_KEY_PASSWORD` | Key password |
+
+Encode the keystore without newlines when setting the secret:
+
+```bash
+base64 < ~/keys/pay2smart-release.jks | tr -d '\n\r' | gh secret set PAY2SMART_RELEASE_KEYSTORE_BASE64
 ```
 
-Store the keystore and passwords as encrypted CI secrets, never in the repository.
+Run it from GitHub **Actions → Build Signed Android Release → Run workflow**, or:
+
+```bash
+gh workflow run android-release.yml -f version_code=1
+```
+
+Pass a higher `version_code` for each new Play upload. The job:
+
+1. validates the production URL values and anon key role, without printing secrets;
+2. installs JDK 17, Android SDK platform/build-tools 35, NDK 27.2.12479018, Rust and Dioxus CLI 0.7.4;
+3. builds the release Rust library, applies the Pay2Smart launcher resources, patches `versionCode`, and runs Gradle `assembleRelease` + `bundleRelease`;
+4. signs the aligned APK with `apksigner` (v1/v2/v3, 16 KB page alignment) and the AAB with `jarsigner`;
+5. verifies signatures, package `in.pay2smart.app`, label `Pay2Smart`, version, min/target/compile SDK, non-debuggable APK, `arm64-v8a`-only native code, and absence of keystore/`.env` files;
+6. uploads artifact `pay2smart-android-release-vc<version_code>` containing the signed APK, signed AAB, upload certificate PEM, and `SHA256SUMS.txt` (retained 90 days).
+
+The workflow decodes the keystore only into `$RUNNER_TEMP` and deletes it in an `always()` cleanup step. The APK, AAB, and public certificate are the only release files uploaded.

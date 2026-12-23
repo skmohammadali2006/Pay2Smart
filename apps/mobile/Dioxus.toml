@@ -13,6 +13,7 @@ icon = ["assets/icon.png"]
 [android]
 min_sdk = 24
 target_sdk = 35
+compile_sdk = 35
 
 [android.permissions]
 "android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from Pay2Smart." }
