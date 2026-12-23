@@ -367,17 +367,42 @@ function BillersTab() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 100;
 
   const load = useCallback(async () => {
     setLoading(true);
+    const loadAllBillers = async () => {
+      const all: Biller[] = [];
+      const chunkSize = 1000;
+      for (let offset = 0; ; offset += chunkSize) {
+        const { data, error } = await supabase
+          .from("billers")
+          .select("*")
+          .order("sort_order")
+          .order("id")
+          .range(offset, offset + chunkSize - 1);
+        if (error) return { data: null as Biller[] | null, error };
+        const batch = (data ?? []) as Biller[];
+        all.push(...batch);
+        if (batch.length < chunkSize) break;
+      }
+      return { data: all, error: null };
+    };
+
     const [b, c] = await Promise.all([
-      supabase.from("billers").select("*").order("sort_order"),
+      loadAllBillers(),
       supabase.from("categories").select("*").order("sort_order"),
     ]);
     setLoading(false);
-    if (b.error) push({ title: "Could not load billers", description: b.error.message, tone: "error" });
-    setRows((b.data ?? []) as Biller[]);
+    if (b.error) {
+      push({ title: "Could not load billers", description: b.error.message, tone: "error" });
+      return;
+    }
+    if (c.error) push({ title: "Could not load categories", description: c.error.message, tone: "error" });
+    setRows(b.data ?? []);
     setCategories((c.data ?? []) as Category[]);
+    setPage(0);
   }, [push]);
 
   useEffect(() => { load(); }, [load]);
@@ -387,6 +412,8 @@ function BillersTab() {
     (!category || r.category_id === category) &&
     `${r.name} ${r.code} ${r.provider_code ?? ""} ${r.state}`.toLowerCase().includes(search.toLowerCase()),
   );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visibleRows = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   async function save() {
     if (!form) return;
@@ -431,9 +458,9 @@ function BillersTab() {
       <Card className="mb-3 flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[200px] flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search billers…" className="pl-9" />
+          <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search by service, biller or ZivPe code…" className="pl-9" />
         </div>
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto min-w-[170px]">
+        <Select value={category} onChange={(e) => { setCategory(e.target.value); setPage(0); }} className="w-auto min-w-[170px]">
           <option value="">All categories</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
@@ -458,7 +485,7 @@ function BillersTab() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((b) => (
+                {visibleRows.map((b) => (
                   <tr key={b.id} className="border-b border-slate-50 last:border-0">
                     <td className="px-5 py-3">
                       <p className="text-xs font-semibold text-slate-800">{b.name}</p>
@@ -482,6 +509,18 @@ function BillersTab() {
         )}
       </Card>
 
+      {!loading && filtered.length > 0 ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p className="text-xs text-slate-500">
+            Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length.toLocaleString("en-IN")} billers
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</Button>
+            <span className="min-w-20 text-center text-xs text-slate-500">Page {page + 1} of {pageCount}</span>
+            <Button variant="outline" size="sm" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}>Next</Button>
+          </div>
+        </div>
+      ) : null}
       <Modal
         open={Boolean(form)}
         onClose={() => setForm(null)}
@@ -905,7 +944,7 @@ function OperatorsTab() {
     <>
       <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
         <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
-          Operators appear in mobile and DTH recharge. Vi and Jio mobile use the <strong>Robotik ID</strong> (robo.pers.in); every other operator uses the <strong>ZivPe code</strong> from the ZivPe Operator Codes list. Airtel has a separate low-amount ZivPe code (e.g. 2 up to ₹299, 1 above). Leave the routed provider&apos;s code blank to disable live payments for that operator. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
+          Mobile and DTH operators are listed here. Vi and Jio mobile recharges still route through <strong>Robotik</strong> using their Robotik IDs. Their ZivPe IDs are stored as reference only and do not change the current route. Airtel uses ZivPe code 1 above ₹299 and code 2 up to ₹299. Jio&apos;s ZivPe reference codes are 3 above ₹249 and 4 up to ₹249. BSNL Special / Combo uses code 7; BSNL Talktime code 6 is marked Coming soon. DTH codes are 8–12. A code alone does not confirm a service is enabled in ZivPe. Keep an operator Coming soon until its routing and provider account are verified. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={checkZivpeBalance}>ZivPe balance</Button>
