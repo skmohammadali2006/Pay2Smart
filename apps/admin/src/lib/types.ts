@@ -107,6 +107,8 @@ export type Operator = {
   provider_code?: string | null;
   zivpe_code?: string | null;
   zivpe_code_low?: string | null;
+  zivpe_code_min_paise?: number | null;
+  zivpe_code_low_min_paise?: number | null;
   zivpe_low_max_paise?: number | null;
   is_active: boolean;
   is_coming_soon: boolean;
