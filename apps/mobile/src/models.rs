@@ -492,8 +492,6 @@ pub struct Banner {
     #[serde(default)]
     pub subtitle: String,
     #[serde(default)]
-    pub eyebrow: String,
-    #[serde(default)]
     pub image_url: Option<String>,
     #[serde(default)]
     pub action_type: String,
@@ -540,15 +538,6 @@ fn hex_luminance(hex: &str) -> f64 {
 }
 
 impl Banner {
-    pub fn eyebrow_label(&self) -> String {
-        let text = self.eyebrow.trim();
-        if text.is_empty() {
-            "Pay2Smart offer".to_string()
-        } else {
-            brand_copy(text)
-        }
-    }
-
     /// Safe CSS variables for the colourful offer card. Every colour is
     /// validated as a hex value before it reaches the inline style.
     pub fn style_vars(&self) -> String {

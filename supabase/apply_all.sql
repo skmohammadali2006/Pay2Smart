@@ -1,6 +1,6 @@
 -- Pay2Smart — one-shot Supabase setup
 -- Paste this entire file into Supabase Dashboard → SQL Editor → New query → Run.
--- It applies the 15 migrations in order, then backfills profiles and
+-- It applies the 17 migrations in order, then backfills profiles and
 -- wallets for Auth users that were created before the trigger existed. Safe to
 -- re-run.
 --
@@ -3400,6 +3400,41 @@ left join public.wallets w on w.user_id = p.id;
 
 grant select on public.admin_users to authenticated;
 
+notify pgrst, 'reload schema';
+
+
+-- ===========================================================================
+-- supabase/migrations/20261223000400_category_badges.sql
+-- ===========================================================================
+
+-- Pay2Smart — configurable service badges
+--
+-- Service tiles can carry any short badge configured from Admin → Catalogue,
+-- or no badge at all. Mobile recharge defaults to "Upto 4% Cashback". Empty
+-- strings are normalised to null so the app never renders a blank pill.
+
+alter table public.categories drop constraint if exists categories_badge_check;
+
+update public.categories
+   set badge = null
+ where badge is not null and btrim(badge) = '';
+
+update public.categories
+   set badge = 'Upto 4% Cashback'
+ where id = 'mobile'
+   and (badge is null or btrim(badge) = '' or badge in ('Popular', 'New', 'Trending'));
+
+notify pgrst, 'reload schema';
+
+
+-- ===========================================================================
+-- supabase/migrations/20261223112438_profiles_read_for_admin_users.sql
+-- ===========================================================================
+
+-- Allow authenticated clients to read profiles only where the existing
+-- profiles_read RLS policy permits it: own profile or active staff.
+-- Required by the security_invoker public.admin_users view.
+grant select on table public.profiles to authenticated;
 notify pgrst, 'reload schema';
 
 

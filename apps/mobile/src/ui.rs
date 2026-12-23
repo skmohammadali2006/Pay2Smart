@@ -210,6 +210,7 @@ img { max-width: 100%; }
   position: absolute; top: -6px; right: -7px; background: var(--ink); color: var(--on-ink);
   font-size: 8px; font-weight: 600; padding: 2px 5px; border-radius: 999px;
   border: 2px solid var(--paper);
+  max-width: 98px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Badge colour is per service, as asked: credit card reads red, metro green. */
 .service .badge-dot.hot { background: #FBE9E7; color: #B42318; }
@@ -253,10 +254,10 @@ img { max-width: 100%; }
   background: linear-gradient(90deg, var(--offer-start, #FF7A18) 0%, transparent 88%);
 }
 .offer-top {
-  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end;
   margin-bottom: auto; gap: 10px;
 }
-.offer-eyebrow {
+.offer-coming-soon {
   display: inline-flex; align-items: center; max-width: calc(100% - 44px);
   padding: 4px 9px; border-radius: 999px; overflow: hidden;
   font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
@@ -1255,8 +1256,7 @@ pub fn BrandMark() -> Element {
 /// Pull-to-refresh gesture. The browser keeps the scroll position, so a pull
 /// only starts at the very top of the page; past the threshold the script
 /// pings Rust through `document::eval` and the screen refreshes for real.
-pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
-(function () {
+pub const PULL_TO_REFRESH_SCRIPT: &str = r#"(function () {
   var tries = 0;
   function start() {
     var root = document.querySelector('[data-ptr]');
@@ -1266,6 +1266,11 @@ pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
     }
     var old = document.getElementById('p2s-ptr');
     if (old) old.remove();
+
+    // Listen on the whole app shell so a pull that begins on the sticky
+    // top bar works too. The old screen's listeners are removed as soon as
+    // its [data-ptr] root leaves the DOM.
+    var surface = root.closest('.app') || root;
 
     var indicator = document.createElement('div');
     indicator.id = 'p2s-ptr';
@@ -1294,15 +1299,16 @@ pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
       ring.style.animation = spinning ? 'spin .7s linear infinite' : 'none';
     }
 
-    root.addEventListener('touchstart', function (event) {
+    function onStart(event) {
       if (busy || event.touches.length !== 1) return;
+      if (event.target && event.target.closest && event.target.closest('.bottom-nav, .sheet')) return;
       if (window.scrollY > 0) return;
       tracking = true;
       startY = event.touches[0].clientY;
       distance = 0;
-    }, { passive: true });
+    }
 
-    root.addEventListener('touchmove', function (event) {
+    function onMove(event) {
       if (!tracking || event.touches.length !== 1) return;
       var dy = event.touches[0].clientY - startY;
       if (dy <= 0) {
@@ -1323,7 +1329,7 @@ pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
       }
       setVisible(true);
       paint(distance >= 78 ? 'Release to refresh' : 'Pull to refresh', false);
-    }, { passive: false });
+    }
 
     function finish() {
       if (!tracking) return;
@@ -1342,15 +1348,22 @@ pub const PULL_TO_REFRESH_SCRIPT: &str = r#"
         setVisible(false);
       }
     }
-    root.addEventListener('touchend', finish, { passive: true });
-    root.addEventListener('touchcancel', finish, { passive: true });
+
+    surface.addEventListener('touchstart', onStart, { passive: true });
+    surface.addEventListener('touchmove', onMove, { passive: false });
+    surface.addEventListener('touchend', finish, { passive: true });
+    surface.addEventListener('touchcancel', finish, { passive: true });
 
     var guard = setInterval(function () {
       if (!root.isConnected) {
         clearInterval(guard);
+        surface.removeEventListener('touchstart', onStart);
+        surface.removeEventListener('touchmove', onMove);
+        surface.removeEventListener('touchend', finish);
+        surface.removeEventListener('touchcancel', finish);
         if (indicator.parentNode) indicator.parentNode.removeChild(indicator);
       }
-    }, 900);
+    }, 300);
   }
   start();
 })();

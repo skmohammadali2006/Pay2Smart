@@ -53,7 +53,7 @@ pub fn ResultPage(order: Order) -> Element {
     });
 
     rsx! {
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "result",
             div { class: "topbar",
                 div { class: "grow",
                     h1 { "Receipt" }
@@ -161,37 +161,6 @@ pub fn ResultPage(order: Order) -> Element {
                 }
             }
 
-            if pending {
-                button {
-                    class: "btn ghost mt-2",
-                    disabled: refreshing(),
-                    onclick: move |_| {
-                        if refreshing() { return; }
-                        let Some(api) = app.client() else { return };
-                        let id = order_id.clone();
-                        refreshing.set(true);
-                        spawn(async move {
-                            let result = match api.refresh_order(&id).await {
-                                Ok(fresh) => Ok(fresh),
-                                Err(_) => api.order(&id).await,
-                            };
-                            refreshing.set(false);
-                            if let Ok(fresh) = result {
-                                let settled = fresh.status == "success"
-                                    || fresh.status == "failed"
-                                    || fresh.status == "refunded";
-                                current.set(fresh);
-                                if settled {
-                                    app.refresh_home_data().await;
-                                }
-                            }
-                        });
-                    },
-                    Icon { name: "refresh".to_string(), size: 16 }
-                    if refreshing() { "Checking…" } else { "Refresh status" }
-                }
-            }
-
             if !success && !pending {
                 button {
                     class: "btn ghost mt-2",
@@ -203,6 +172,31 @@ pub fn ResultPage(order: Order) -> Element {
 
             div { class: "hint text-center mt-4",
                 "Order #{order.order_no} · receipt saved in the app"
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                let Some(api) = app.client() else { return };
+                let id = order_id.clone();
+                refreshing.set(true);
+                spawn(async move {
+                    let result = match api.refresh_order(&id).await {
+                        Ok(fresh) => Ok(fresh),
+                        Err(_) => api.order(&id).await,
+                    };
+                    refreshing.set(false);
+                    if let Ok(fresh) = result {
+                        let settled = fresh.status == "success"
+                            || fresh.status == "failed"
+                            || fresh.status == "refunded";
+                        current.set(fresh);
+                        if settled || pending {
+                            app.refresh_home_data().await;
+                        }
+                    }
+                });
             }
         }
     }

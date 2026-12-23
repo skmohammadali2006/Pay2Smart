@@ -208,7 +208,6 @@ pub fn HomePage() -> Element {
                                     .filter(|url| !url.trim().is_empty());
                                 let has_image = image.is_some();
                                 let style = banner.style_vars();
-                                let eyebrow = banner.eyebrow_label();
                                 let title = brand_copy(&banner.title);
                                 let subtitle = brand_copy(&banner.subtitle);
                                 let coming_soon = banner.is_coming_soon;
@@ -240,9 +239,8 @@ pub fn HomePage() -> Element {
                                                 div { class: "offer-scrim" }
                                             }
                                             div { class: "offer-top",
-                                                span { class: "offer-eyebrow", "{eyebrow}" }
                                                 if coming_soon {
-                                                    span { class: "offer-eyebrow", "Coming soon" }
+                                                    span { class: "offer-coming-soon", "Coming soon" }
                                                 } else {
                                                     span { class: "offer-go",
                                                         Icon { name: "arrow-right".to_string(), size: 15 }
@@ -277,21 +275,6 @@ pub fn HomePage() -> Element {
 
             div { class: "section-head",
                 h2 { "All services" }
-                button {
-                    class: if refreshing() { "link busy" } else { "link" },
-                    disabled: refreshing(),
-                    onclick: move |_| {
-                        if refreshing() { return; }
-                        refreshing.set(true);
-                        spawn(async move {
-                            app.refresh_home_data().await;
-                            refreshing.set(false);
-                            app.toast_msg("Everything is up to date");
-                        });
-                    },
-                    Icon { name: "refresh".to_string(), size: 12 }
-                    if refreshing() { "Refreshing…" } else { "Refresh" }
-                }
             }
 
             div { class: "field", style: "margin-bottom:16px;",
@@ -368,7 +351,11 @@ pub fn HomePage() -> Element {
 fn service_tile(app: App, category: &crate::models::Category) -> Element {
     let id = category.id.clone();
     let icon = icon_for(&category.icon);
-    let badge = category.badge.clone();
+    let badge = category
+        .badge
+        .clone()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty());
     let coming_soon = category.is_coming_soon;
     let badge_class = match category.id.as_str() {
         "credit_card" => "badge-dot hot",

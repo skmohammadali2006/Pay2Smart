@@ -56,6 +56,7 @@ pub enum Screen {
     Ticket { id: String, subject: String },
     Profile,
     Tpin,
+    SetupTpin,
     Notifications,
     Legal { slug: String, title: String },
 }
@@ -100,7 +101,10 @@ impl App {
     fn sync_back_depth(&self) {
         let stack = self.stack.read();
         let depth = stack.len();
-        let at_root = matches!(stack.last(), None | Some(Screen::Home) | Some(Screen::Auth));
+        let at_root = matches!(
+            stack.last(),
+            None | Some(Screen::Home) | Some(Screen::Auth) | Some(Screen::SetupTpin)
+        );
         drop(stack);
         set_back_state(depth, at_root);
     }
@@ -118,6 +122,10 @@ impl App {
     }
 
     pub fn back(self) {
+        if matches!(self.stack.read().last(), Some(Screen::SetupTpin)) {
+            // First-time TPIN setup is mandatory; only closing the app leaves it.
+            return;
+        }
         let mut stack = self.stack;
         if stack.read().len() > 1 {
             stack.write().pop();
@@ -171,7 +179,8 @@ impl App {
         session::save_and_wait(&stored).await;
         self.session.set(Some(stored));
         self.wallet.set(auth.wallet_balance);
-        self.stack.set(vec![Screen::Home]);
+        // A newly created account must set a TPIN before entering Home.
+        self.stack.set(vec![landing_screen(&auth.user)]);
         self.sync_back_depth();
     }
 
@@ -272,8 +281,15 @@ impl App {
 
         if signed_in {
             // Root starts with Auth while the stored session is restored.
-            // Always replace that bootstrap route with Home after verification.
-            self.stack.set(vec![Screen::Home]);
+            // Always replace that bootstrap route with the signed-in landing
+            // screen; accounts without a TPIN must finish setup first.
+            let landing = self
+                .session
+                .read()
+                .as_ref()
+                .map(|s| landing_screen(&s.user))
+                .unwrap_or(Screen::Home);
+            self.stack.set(vec![landing]);
             self.sync_back_depth();
         } else {
             session::clear();
@@ -283,6 +299,16 @@ impl App {
             self.sync_back_depth();
         }
         self.booting.set(false);
+    }
+
+    pub async fn refresh_public_data(mut self) {
+        let Some(api) = self.client() else { return };
+        if let Ok(settings) = api.public_settings().await {
+            self.settings.set(settings);
+        }
+        if let Ok(categories) = api.categories().await {
+            self.categories.set(categories);
+        }
     }
 
     pub async fn refresh_home_data(mut self) {
@@ -375,6 +401,16 @@ pub fn icon_for(icon: &str) -> &'static str {
     }
 }
 
+/// Where a signed-in account lands: Home once a TPIN exists, otherwise the
+/// mandatory first-time TPIN setup screen.
+fn landing_screen(user: &User) -> Screen {
+    if user.has_tpin {
+        Screen::Home
+    } else {
+        Screen::SetupTpin
+    }
+}
+
 #[component]
 pub fn Root() -> Element {
     let api = use_signal(|| Api::from_env().ok());
@@ -406,7 +442,10 @@ pub fn Root() -> Element {
     // destination back to Home after a button press.
     use_hook(move || {
         let stack = state.stack.read();
-        let at_root = matches!(stack.last(), None | Some(Screen::Home) | Some(Screen::Auth));
+        let at_root = matches!(
+            stack.last(),
+            None | Some(Screen::Home) | Some(Screen::Auth) | Some(Screen::SetupTpin)
+        );
         set_back_state(stack.len(), at_root);
         drop(stack);
         spawn(async move {
@@ -423,17 +462,21 @@ pub fn Root() -> Element {
     let font_css = crate::fonts::font_css();
 
     if state.booting() {
+        let splash_tagline = brand_copy(state.settings.read().app_tagline.trim());
         return rsx! {
             style { dangerous_inner_html: "{font_css}" }
             style { dangerous_inner_html: "{APP_CSS}" }
             div { class: "app splash-app",
                 div { class: "splash",
-                    div { class: "splash-mark",
+                    div { class: "splash-logo",
                         svg { view_box: "0 0 486 298", width: "72", height: "44.1",
                             path { d: "{LOGO_MARK_PATH}", fill: "var(--paper)", fill_rule: "evenodd" }
                         }
                     }
                     div { class: "splash-title", "Pay2Smart" }
+                    if !splash_tagline.is_empty() {
+                        div { class: "splash-sub", "{splash_tagline}" }
+                    }
                     div { class: "splash-bar", div { class: "splash-bar-fill" } }
                 }
             }
@@ -455,21 +498,23 @@ pub fn Root() -> Element {
         Screen::Support => rsx! { screens::support::SupportPage {} },
         Screen::Ticket { id, subject } => rsx! { screens::support::TicketPage { id, subject } },
         Screen::Profile => rsx! { screens::profile::ProfilePage {} },
-        Screen::Tpin => rsx! { screens::profile::TpinPage {} },
+        Screen::Tpin => rsx! { screens::profile::TpinPage { required: false } },
+        Screen::SetupTpin => rsx! { screens::profile::TpinPage { required: true } },
         Screen::Notifications => rsx! { screens::notifications::NotificationsPage {} },
         Screen::Legal { slug, title } => rsx! { screens::legal::LegalPage { slug, title } },
     };
 
     let signed_in = state.session.read().is_some();
+    let show_nav = signed_in && !matches!(screen, Screen::Auth | Screen::SetupTpin);
     let toast = state.toast.read().clone();
 
     rsx! {
         style { dangerous_inner_html: "{font_css}" }
         style { dangerous_inner_html: "{APP_CSS}" }
-        div { class: if signed_in { "app with-nav" } else { "app" },
+        div { class: if show_nav { "app with-nav" } else { "app" },
             GlobalBackHandler {}
             {page}
-            if signed_in && !matches!(screen, Screen::Auth) {
+            if show_nav {
                 BottomNav { active: screen }
             }
             if let Some(message) = toast {

@@ -9,9 +9,12 @@ pub fn LegalPage(slug: String, title: String) -> Element {
     let app = use_context::<App>();
     let api = app.client();
     let key = slug.clone();
+    let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
     let page = use_resource(move || {
         let api = api.clone();
         let slug = key.clone();
+        let _ = generation();
         async move {
             match api {
                 Some(api) => api.content_page(&slug).await.ok().flatten(),
@@ -33,7 +36,7 @@ pub fn LegalPage(slug: String, title: String) -> Element {
 
     rsx! {
         {header(app, title)}
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "legal",
 
             if paragraphs.is_empty() {
                 div { class: "card pad mt-3",
@@ -56,6 +59,19 @@ pub fn LegalPage(slug: String, title: String) -> Element {
             div { class: "legal-foot",
                 Icon { name: "headset".to_string(), size: 15 }
                 span { "Questions? Reach us on WhatsApp from the Support tab." }
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Page refreshed");
+                });
             }
         }
     }

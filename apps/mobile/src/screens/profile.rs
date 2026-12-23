@@ -27,6 +27,7 @@ pub fn ProfilePage() -> Element {
     let mut phone = use_signal(|| user.phone.clone());
     let mut editing = use_signal(|| false);
     let mut busy = use_signal(|| false);
+    let mut refreshing = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let settings = app.settings.read().clone();
     let uid = user.id.clone();
@@ -68,7 +69,7 @@ pub fn ProfilePage() -> Element {
             }
         }
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "profile",
             div { class: "card pad profile-card",
                 div { class: "profile-row",
                     div { class: "avatar", "{initials}" }
@@ -309,16 +310,29 @@ pub fn ProfilePage() -> Element {
                 Icon { name: "logout".to_string(), size: 17 }
                 "Sign out"
             }
+        }
 
-            div { class: "hint text-center mt-3",
-                "India-first recharge and bill payments"
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    if let Some(api) = app.client() {
+                        if let Ok(profile) = api.my_profile().await {
+                            app.update_user(profile);
+                        }
+                    }
+                    refreshing.set(false);
+                    app.toast_msg("Profile refreshed");
+                });
             }
         }
     }
 }
 
 #[component]
-pub fn TpinPage() -> Element {
+pub fn TpinPage(required: bool) -> Element {
     let app = use_context::<App>();
     let user = app.user();
     let has_tpin = user.as_ref().map(|u| u.has_tpin).unwrap_or(false);
@@ -327,21 +341,50 @@ pub fn TpinPage() -> Element {
     let mut confirm_pin = use_signal(String::new);
     let mut busy = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
+    let mut refreshing = use_signal(|| false);
 
     let mismatch = !confirm_pin().is_empty() && new_pin() != confirm_pin();
     let can_save =
         new_pin().len() == 4 && new_pin() == confirm_pin() && (!has_tpin || old_pin().len() == 4);
+    let title = if has_tpin {
+        "Change TPIN"
+    } else if required {
+        "Set up TPIN"
+    } else {
+        "Create TPIN"
+    };
 
     rsx! {
-        {header(app, if has_tpin { "Change TPIN".to_string() } else { "Create TPIN".to_string() })}
+        if required {
+            div { class: "topbar",
+                div { class: "grow",
+                    h1 { "{title}" }
+                }
+                span { class: "pill amber", "Required" }
+            }
+        } else {
+            {header(app, title.to_string())}
+        }
 
-        div { class: "screen",
-            div { class: "card pad",
-                div { style: "display:flex;gap:11px;align-items:flex-start;",
-                    div { class: "list-icon emerald", Icon { name: "lock".to_string(), size: 20 } }
-                    div { class: "list-body",
-                        div { class: "list-title", "Keep it private" }
-                        div { class: "list-sub", "Your TPIN authorises wallet debits. Pay2Smart staff will never ask for it." }
+        div { class: "screen", "data-ptr": "tpin",
+            if required {
+                div { class: "card pad",
+                    div { style: "display:flex;gap:11px;align-items:flex-start;",
+                        div { class: "list-icon emerald", Icon { name: "lock".to_string(), size: 20 } }
+                        div { class: "list-body",
+                            div { class: "list-title", "Create your payment TPIN" }
+                            div { class: "list-sub", "Finish setting up your Pay2Smart account with a 4-digit TPIN. It authorises every wallet payment." }
+                        }
+                    }
+                }
+            } else {
+                div { class: "card pad",
+                    div { style: "display:flex;gap:11px;align-items:flex-start;",
+                        div { class: "list-icon emerald", Icon { name: "lock".to_string(), size: 20 } }
+                        div { class: "list-body",
+                            div { class: "list-title", "Keep it private" }
+                            div { class: "list-sub", "Your TPIN authorises wallet debits. Pay2Smart staff will never ask for it." }
+                        }
                     }
                 }
             }
@@ -428,8 +471,13 @@ pub fn TpinPage() -> Element {
                                         app.update_user(updated);
                                     }
                                     busy.set(false);
-                                    app.toast_msg("TPIN saved");
-                                    app.back();
+                                    if required {
+                                        app.toast_msg("TPIN set. Your account is ready.");
+                                        app.reset(Screen::Home);
+                                    } else {
+                                        app.toast_msg("TPIN saved");
+                                        app.back();
+                                    }
                                 }
                                 Err(err) => {
                                     error.set(Some(err.message));
@@ -444,6 +492,23 @@ pub fn TpinPage() -> Element {
 
             div { class: "hint text-center mt-4",
                 "Tip: avoid 1234 or 0000. You can change the TPIN anytime from Profile."
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    if let Some(api) = app.client() {
+                        if let Ok(profile) = api.my_profile().await {
+                            app.update_user(profile);
+                        }
+                    }
+                    refreshing.set(false);
+                    app.toast_msg("Updated");
+                });
             }
         }
     }

@@ -10,6 +10,7 @@ pub fn NotificationsPage() -> Element {
     let mut app = use_context::<App>();
     let api = app.client();
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
 
     let api_list = api.clone();
     let items = use_resource(move || {
@@ -39,7 +40,7 @@ pub fn NotificationsPage() -> Element {
     rsx! {
         {header(app, "Notifications".to_string())}
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "notifications",
             if list.is_empty() {
                 div { class: "notif-empty",
                     div { class: "notif-empty-mark", Icon { name: "bell".to_string(), size: 28 } }
@@ -105,6 +106,19 @@ pub fn NotificationsPage() -> Element {
                         }
                     }
                 }
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Notifications refreshed");
+                });
             }
         }
     }

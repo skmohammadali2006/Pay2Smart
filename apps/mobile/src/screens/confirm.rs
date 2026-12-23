@@ -17,6 +17,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
     let mut coupon_error = use_signal(|| None::<String>);
     let mut tpin = use_signal(String::new);
     let mut busy = use_signal(|| false);
+    let mut refreshing = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
 
     let key = use_hook(move || idempotency_key(&user_id));
@@ -48,7 +49,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
     rsx! {
         {header(app, "Confirm payment".to_string())}
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "confirm",
             div { class: "card pad",
                 div { style: "display:flex;gap:12px;align-items:center;",
                     div { class: "list-icon emerald",
@@ -350,6 +351,18 @@ pub fn ConfirmPage(draft: Draft) -> Element {
 
             div { class: "hint text-center mt-4",
                 "Payments are protected by your TPIN. Pay2Smart never stores your biller passwords."
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Payment details refreshed");
+                });
             }
         }
     }

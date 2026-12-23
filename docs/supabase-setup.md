@@ -97,6 +97,10 @@ The migrations must run **in filename order**:
 10. `20261220000100_sanitize_provider_failure_reason.sql` — replaces stored provider plan diagnostics (e.g. “No active MyJio plan”) with safe customer copy
 11. `20261221000100_catalogue_management.sql` — Coming soon flags and admin-only category deletion
 12. `20261222000100_zivpe_provider.sql` — ZivPe provider codes for operators and billers, Data Card and Postpaid catalogue rows, bill-fetch cache, routed-provider override RPC
+13. `20261223000100_zivpe_operator_amount_ranges.sql` — ZivPe operator amount-band mapping (e.g. Airtel low/high codes)
+14. `20261223000200_zivpe_ncmc_category.sql` — ZivPe NCMC category wiring
+15. `20261223000300_customer_phone.sql` — required customer phone, canonical +91 storage, normalization trigger and refreshed `admin_users` view
+16. `20261223000400_category_badges.sql` — free-text service tile badges and the Mobile recharge “Upto 4% Cashback” default
 
 They are idempotent (`if not exists`, `create or replace`) and safe to re-run on a fresh project.
 
@@ -416,7 +420,7 @@ Live routing is fixed in the edge functions:
 - **Robotik / LAPU** — Vi and Jio **mobile recharge only**.
 - **ZivPe** — every other category: Airtel/BSNL/MTNL mobile recharge, DTH, Data Card, Broadband, Postpaid, Electricity, Loan Repayment and any other service ZivPe later enables.
 
-1. Apply all migrations, including the latest `20261222000100_zivpe_provider.sql`. Never skip the latest migration files when live orders already exist.
+1. Apply all migrations, including the latest `20261223000400_category_badges.sql` (and `20261223000300_customer_phone.sql` for phone sign-in). Never skip the latest migration files when live orders already exist.
 2. Set both provider secrets in Supabase (never paste them into chat or commit them):
 
 ```bash

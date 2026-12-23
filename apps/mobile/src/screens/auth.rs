@@ -24,6 +24,7 @@ pub fn AuthPage() -> Element {
     let mut reset_open = use_signal(|| false);
     let mut reset_email = use_signal(String::new);
     let mut reset_busy = use_signal(|| false);
+    let mut refreshing = use_signal(|| false);
 
     let current = mode();
     let is_signup = current == "signup";
@@ -37,7 +38,7 @@ pub fn AuthPage() -> Element {
     let brand = settings.display_name();
 
     rsx! {
-        div { class: "auth-page",
+        div { class: "auth-page", "data-ptr": "auth",
             div { class: "auth-shell",
                 div { class: "auth-top",
                     div { class: "auth-logo",
@@ -367,6 +368,18 @@ pub fn AuthPage() -> Element {
                         "Privacy Policy"
                     }
                     "."
+                }
+            }
+
+            PullToRefresh {
+                on_refresh: move |_| {
+                    if refreshing() { return; }
+                    refreshing.set(true);
+                    spawn(async move {
+                        app.refresh_public_data().await;
+                        refreshing.set(false);
+                        app.toast_msg("Updated");
+                    });
                 }
             }
         }

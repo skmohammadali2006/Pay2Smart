@@ -59,6 +59,19 @@ const wallet = async (id) =>
 const cat = await one("select count(*)::int as n from categories");
 check("catalogue seeded", cat.n === 27, `categories=${cat.n}`);
 check("billers seeded", (await one("select count(*)::int n from billers")).n === 139);
+const badges = await one(
+  `select (select badge from categories where id='mobile') as mobile,
+          (select badge from categories where id='ev') as blank`
+);
+check("mobile recharge badge defaults to Upto 4% Cashback",
+  badges.mobile === "Upto 4% Cashback" && badges.blank === null);
+await db.query("update categories set badge = 'Flat ₹50 off' where id = 'ev'");
+check("category badge accepts custom text",
+  (await one("select badge from categories where id='ev'")).badge === "Flat ₹50 off");
+await db.query("update categories set badge = '' where id = 'ev'");
+check("category badge can be cleared",
+  (await one("select badge from categories where id='ev'")).badge === "");
+await db.query("update categories set badge = null where id = 'ev'");
 
 // ZivPe routing metadata: Jio stays on Robotik, Airtel/DTH/billers use ZivPe codes.
 const zivpeOps = await one(

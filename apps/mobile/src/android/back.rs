@@ -15,8 +15,8 @@ use crate::app::App;
 
 /// Number of screens on the app's own navigation stack.
 static BACK_DEPTH: AtomicUsize = AtomicUsize::new(1);
-/// True when the top screen is Home (or the auth screen), where Android should
-/// be allowed to close the activity.
+/// True when the top screen is Home, auth, or mandatory TPIN setup, where
+/// Android should be allowed to close the activity (never bypass setup).
 static BACK_AT_ROOT: AtomicBool = AtomicBool::new(true);
 static BACK_TX: OnceLock<Mutex<Option<UnboundedSender<()>>>> = OnceLock::new();
 

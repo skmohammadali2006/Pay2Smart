@@ -10,6 +10,7 @@ pub fn OrdersPage() -> Element {
     let api = app.client();
     let mut filter = use_signal(|| "all".to_string());
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
 
     let api_orders = api.clone();
     let orders = use_resource(move || {
@@ -47,14 +48,9 @@ pub fn OrdersPage() -> Element {
             div { class: "grow",
                 h1 { "Orders" }
             }
-            button {
-                class: "icon-btn",
-                onclick: move |_| generation += 1,
-                Icon { name: "refresh".to_string(), size: 18 }
-            }
         }
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "orders",
             div { class: "chips",
                 for (value, label) in [
                     ("all", "All"),
@@ -75,12 +71,7 @@ pub fn OrdersPage() -> Element {
                     Icon { name: "warning".to_string(), size: 16 }
                     span { "{error}" }
                 }
-                button {
-                    class: "btn outline mt-3",
-                    onclick: move |_| generation += 1,
-                    Icon { name: "refresh".to_string(), size: 16 }
-                    "Try again"
-                }
+                div { class: "hint text-center mt-2", "Pull down to try again." }
             } else if listed.is_none() {
                 div { class: "card pad mt-3",
                     div { class: "loading",
@@ -154,6 +145,19 @@ pub fn OrdersPage() -> Element {
                 }
             }
         }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Orders refreshed");
+                });
+            }
+        }
     }
 }
 
@@ -217,7 +221,7 @@ pub fn OrderDetailPage(order: Order) -> Element {
     rsx! {
         {header(app, format!("Order #{}", order.order_no))}
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "order-detail",
             div { class: "card pad",
                 div { style: "display:flex;align-items:center;gap:12px;",
                     div {
@@ -288,13 +292,6 @@ pub fn OrderDetailPage(order: Order) -> Element {
 
             div { class: "btn-row mt-4",
                 button {
-                    class: "btn outline",
-                    disabled: refreshing(),
-                    onclick: move |_| { generation += 1; },
-                    Icon { name: "refresh".to_string(), size: 16 }
-                    if refreshing() { "Checking…" } else { "Refresh status" }
-                }
-                button {
                     class: "btn primary",
                     onclick: move |_| app.nav(Screen::Support),
                     Icon { name: "headset".to_string(), size: 16 }
@@ -304,6 +301,13 @@ pub fn OrderDetailPage(order: Order) -> Element {
 
             div { class: "hint text-center mt-4",
                 "Refunds for failed bill payments are credited to your wallet automatically."
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                generation += 1;
             }
         }
     }

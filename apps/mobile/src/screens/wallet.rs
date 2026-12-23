@@ -102,21 +102,6 @@ pub fn WalletPage() -> Element {
             div { class: "grow",
                 h1 { "Wallet" }
             }
-            button {
-                class: if refreshing() { "icon-btn is-busy" } else { "icon-btn" },
-                disabled: refreshing(),
-                onclick: move |_| {
-                    if refreshing() { return; }
-                    refreshing.set(true);
-                    generation += 1;
-                    spawn(async move {
-                        app.refresh_home_data().await;
-                        refreshing.set(false);
-                        app.toast_msg("Wallet refreshed");
-                    });
-                },
-                Icon { name: "refresh".to_string(), size: 18 }
-            }
         }
 
         div { class: "screen", "data-ptr": "wallet",

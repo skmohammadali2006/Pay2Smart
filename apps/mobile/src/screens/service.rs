@@ -34,9 +34,10 @@ fn operator_logo(code: &str) -> Option<Asset> {
 pub fn ServicePage(category_id: String) -> Element {
     let app = use_context::<App>();
     let categories = app.categories.read().clone();
+    let mut refreshing = use_signal(|| false);
     match categories.iter().find(|c| c.id == category_id) {
         Some(category) if category.is_coming_soon => rsx! {
-            div { class: "screen",
+            div { class: "screen", "data-ptr": "service-soon",
                 div { class: "card pad mt-5",
                     div { class: "icon-wrap", Icon { name: "clock".to_string(), size: 24 } }
                     h3 { "Coming soon" }
@@ -48,6 +49,18 @@ pub fn ServicePage(category_id: String) -> Element {
                     }
                 }
             }
+
+            PullToRefresh {
+                on_refresh: move |_| {
+                    if refreshing() { return; }
+                    refreshing.set(true);
+                    spawn(async move {
+                        app.refresh_home_data().await;
+                        refreshing.set(false);
+                        app.toast_msg("Service refreshed");
+                    });
+                }
+            }
         },
         Some(category) if category.is_plan() => rsx! {
             PlanService { key: "{category.id}", category: category.clone() }
@@ -56,7 +69,7 @@ pub fn ServicePage(category_id: String) -> Element {
             BillerService { key: "{category.id}", category: category.clone() }
         },
         None => rsx! {
-            div { class: "screen",
+            div { class: "screen", "data-ptr": "service-unavailable",
                 div { class: "empty mt-5",
                     div { class: "icon-wrap", Icon { name: "warning".to_string(), size: 24 } }
                     h3 { "Service unavailable" }
@@ -66,6 +79,18 @@ pub fn ServicePage(category_id: String) -> Element {
                         onclick: move |_| app.back(),
                         "Go back"
                     }
+                }
+            }
+
+            PullToRefresh {
+                on_refresh: move |_| {
+                    if refreshing() { return; }
+                    refreshing.set(true);
+                    spawn(async move {
+                        app.refresh_home_data().await;
+                        refreshing.set(false);
+                        app.toast_msg("Catalogue refreshed");
+                    });
                 }
             }
         },
@@ -84,12 +109,15 @@ fn PlanService(category: Category) -> Element {
     let mut circle = use_signal(String::new);
     let mut custom_amount = use_signal(String::new);
     let mut error = use_signal(|| None::<String>);
+    let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
 
     let api_ops = api.clone();
     let cat_ops = cat_id.clone();
     let operators = use_resource(move || {
         let api = api_ops.clone();
         let cat = cat_ops.clone();
+        let _ = generation();
         async move {
             match api {
                 Some(api) => api.operators(&cat).await.unwrap_or_default(),
@@ -113,6 +141,7 @@ fn PlanService(category: Category) -> Element {
     let api_circles = api.clone();
     let circles = use_resource(move || {
         let api = api_circles.clone();
+        let _ = generation();
         async move {
             match api {
                 Some(api) => api.circles().await.unwrap_or_default(),
@@ -124,6 +153,7 @@ fn PlanService(category: Category) -> Element {
     let api_plans = api.clone();
     let plans = use_resource(move || {
         let api = api_plans.clone();
+        let _ = generation();
         let current = operator();
         let region = circle();
         async move {
@@ -186,7 +216,7 @@ fn PlanService(category: Category) -> Element {
     rsx! {
         {header(app, cat_name.clone())}
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "plan-service",
             div { class: "card pad",
                 div { class: "section-head", style: "margin:0 0 10px;",
                     h2 { "1. {account_label}" }
@@ -475,6 +505,19 @@ fn PlanService(category: Category) -> Element {
                 }
             }
         }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Plans refreshed");
+                });
+            }
+        }
     }
 }
 
@@ -506,11 +549,14 @@ fn BillerService(category: Category) -> Element {
     let mut bill = use_signal(|| None::<Bill>);
     let mut fetching = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
+    let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
 
     let api_billers = api.clone();
     let billers = use_resource(move || {
         let api = api_billers.clone();
         let cat = cat_id.clone();
+        let _ = generation();
         async move {
             match api {
                 Some(api) => api.billers(&cat).await.unwrap_or_default(),
@@ -562,7 +608,7 @@ fn BillerService(category: Category) -> Element {
     rsx! {
         {header(app, cat_name.clone())}
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "biller-service",
             if selected.is_none() {
                 div { class: "field",
                     div { style: "position:relative;",
@@ -796,6 +842,19 @@ fn BillerService(category: Category) -> Element {
 
             div { class: "hint mt-3",
                 "Payments are debited from your Pay2Smart wallet. Failed payments are refunded instantly."
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Providers refreshed");
+                });
             }
         }
     }

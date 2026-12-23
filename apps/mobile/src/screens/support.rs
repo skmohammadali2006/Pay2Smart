@@ -11,6 +11,7 @@ pub fn SupportPage() -> Element {
     let settings = app.settings.read().clone();
     let api = app.client();
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
     let mut subject = use_signal(String::new);
     let mut message = use_signal(String::new);
     let mut busy = use_signal(|| false);
@@ -40,14 +41,9 @@ pub fn SupportPage() -> Element {
             div { class: "grow",
                 h1 { "Support" }
             }
-            button {
-                class: "icon-btn",
-                onclick: move |_| generation += 1,
-                Icon { name: "refresh".to_string(), size: 18 }
-            }
         }
 
-        div { class: "screen",
+        div { class: "screen", "data-ptr": "support",
             div {
                 class: "card pad",
                 div { style: "display:flex;align-items:center;gap:12px;",
@@ -219,6 +215,19 @@ pub fn SupportPage() -> Element {
                 }
             }
         }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Support refreshed");
+                });
+            }
+        }
     }
 }
 
@@ -226,6 +235,7 @@ pub fn SupportPage() -> Element {
 pub fn TicketPage(id: String, subject: String) -> Element {
     let app = use_context::<App>();
     let mut generation = use_signal(|| 0u64);
+    let mut refreshing = use_signal(|| false);
     let mut reply = use_signal(String::new);
     let mut busy = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
@@ -253,7 +263,7 @@ pub fn TicketPage(id: String, subject: String) -> Element {
     rsx! {
         {header(app, subject.clone())}
 
-        div { class: "screen chat-screen",
+        div { class: "screen chat-screen", "data-ptr": "ticket",
             div { class: "chat-thread", "data-chat-thread": "1",
                 if list.is_empty() {
                     div { class: "chat-empty",
@@ -344,6 +354,19 @@ pub fn TicketPage(id: String, subject: String) -> Element {
                     },
                     "Close this ticket"
                 }
+            }
+        }
+
+        PullToRefresh {
+            on_refresh: move |_| {
+                if refreshing() { return; }
+                refreshing.set(true);
+                generation += 1;
+                spawn(async move {
+                    app.refresh_home_data().await;
+                    refreshing.set(false);
+                    app.toast_msg("Conversation refreshed");
+                });
             }
         }
     }

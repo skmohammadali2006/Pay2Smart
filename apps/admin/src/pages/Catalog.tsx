@@ -97,7 +97,12 @@ function CategoriesTab() {
       return;
     }
     setSaving(true);
-    const payload = { ...form, id: form.id.trim().toLowerCase(), updated_at: new Date().toISOString() };
+    const payload = {
+      ...form,
+      id: form.id.trim().toLowerCase(),
+      badge: form.badge?.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
     const exists = rows.some((r) => r.id === payload.id);
     const { error } = exists
       ? await supabase.from("categories").update(payload).eq("id", payload.id)
@@ -271,13 +276,13 @@ function CategoriesTab() {
             <Field label="Icon (lucide name)">
               <Input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="zap" />
             </Field>
-            <Field label="Badge">
-              <Select value={form.badge ?? ""} onChange={(e) => setForm({ ...form, badge: e.target.value || null })}>
-                <option value="">None</option>
-                <option value="Popular">Popular</option>
-                <option value="New">New</option>
-                <option value="Trending">Trending</option>
-              </Select>
+            <Field label="Badge" hint="Shown on the home service tile. Leave blank for no badge.">
+              <Input
+                value={form.badge ?? ""}
+                maxLength={40}
+                placeholder="e.g. Upto 4% Cashback"
+                onChange={(e) => setForm({ ...form, badge: e.target.value || null })}
+              />
             </Field>
             <Field label="Commission (%)" hint="Platform margin on the bill amount">
               <Input type="number" step="0.01" value={form.commission_bps / 100} onChange={(e) => setForm({ ...form, commission_bps: Math.round(Number(e.target.value) * 100) })} />
