@@ -116,12 +116,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ndk_dir="$ANDROID_HOME/ndk/27.2.12479018"
+          ndk_version="28.2.13676358"
+          ndk_dir="$ANDROID_HOME/ndk/$ndk_version"
           packages=(
             "platform-tools"
-            "platforms;android-35"
-            "build-tools;35.0.0"
-            "ndk;27.2.12479018"
+            "platforms;android-36"
+            "build-tools;36.0.0"
+            "ndk;$ndk_version"
           )
           for attempt in 1 2 3; do
             echo "Installing Android SDK packages (attempt ${attempt}/3)..."
@@ -139,11 +140,12 @@ jobs:
             sleep $((attempt * 10))
           done
           if [[ ! -f "$ndk_dir/source.properties" ]]; then
-            echo "NDK 27.2.12479018 was not installed correctly." >&2
+            echo "NDK $ndk_version was not installed correctly." >&2
             exit 1
           fi
           echo "NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk_dir" >> "$GITHUB_ENV"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -194,9 +196,32 @@ jobs:
           grep -Eq "^[[:space:]]*versionCode = ${VERSION_CODE}$" "$gradle"
           grep -Fq "versionName = \"${app_version}\"" "$gradle"
           grep -Fq "minSdk = 24" "$gradle"
-          grep -Fq "targetSdk = 35" "$gradle"
-          grep -Fq "compileSdk = 35" "$gradle"
-          echo "Generated Gradle metadata: in.pay2smart.app ${app_version} (${VERSION_CODE}), minSdk 24, target/compile SDK 35"
+          grep -Fq "targetSdk = 36" "$gradle"
+          grep -Fq "compileSdk = 36" "$gradle"
+          echo "Generated Gradle metadata: in.pay2smart.app ${app_version} (${VERSION_CODE}), minSdk 24, target/compile SDK 36"
+
+          # Confirm the generated project meets the Android 16 KB page-size requirements:
+          # Android Gradle Plugin 8.5.1+ and an installed NDK r28+.
+          project_dir="$(dirname "$(dirname "$gradle")")"
+          root_gradle="$project_dir/build.gradle.kts"
+          if [[ ! -f "$root_gradle" ]]; then
+            echo "Could not find generated root Gradle file at $root_gradle." >&2
+            exit 1
+          fi
+          agp_version="$(sed -nE 's/.*com\.android\.tools\.build:gradle:([0-9]+(\.[0-9]+)+).*/\1/p' "$root_gradle" | head -n 1)"
+          if [[ -z "$agp_version" ]]; then
+            echo "Could not determine the generated Android Gradle Plugin version." >&2
+            exit 1
+          fi
+          if [[ "$(printf '%s\n%s\n' '8.5.1' "$agp_version" | sort -V | head -n 1)" != '8.5.1' ]]; then
+            echo "Generated Android Gradle Plugin $agp_version is below the required 8.5.1." >&2
+            exit 1
+          fi
+          gradle_version="$(sed -nE 's/^distributionUrl=.*gradle-([0-9.]+)-.*/\1/p' "$project_dir/gradle/wrapper/gradle-wrapper.properties" | head -n 1)"
+          ndk_version="$(sed -nE 's/^Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' "$ANDROID_NDK_HOME/source.properties" | head -n 1)"
+          echo "Generated Android Gradle Plugin: $agp_version (requires >= 8.5.1); Gradle wrapper: ${gradle_version:-unknown}; NDK: ${ndk_version:-unknown}"
+          echo "agp_version=$agp_version" >> "$GITHUB_OUTPUT"
+          echo "gradle_version=$gradle_version" >> "$GITHUB_OUTPUT"
 
           mapfile -t apks < <(
             find apps/mobile/target/dx/pay2smart/release/android \
@@ -230,18 +255,20 @@ jobs:
           APP_VERSION: ${{ steps.unsigned.outputs.app_version }}
           UNSIGNED_APK: ${{ steps.unsigned.outputs.apk }}
           UNSIGNED_AAB: ${{ steps.unsigned.outputs.aab }}
+          AGP_VERSION: ${{ steps.unsigned.outputs.agp_version }}
+          GRADLE_VERSION: ${{ steps.unsigned.outputs.gradle_version }}
           KEYSTORE_BASE64: ${{ secrets.PAY2SMART_RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.PAY2SMART_RELEASE_KEY_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.PAY2SMART_RELEASE_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          bt="$ANDROID_HOME/build-tools/35.0.0"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
           work="$RUNNER_TEMP/pay2smart-release-signing"
           out="$GITHUB_WORKSPACE/release-artifacts"
           rm -rf "$work" "$out"
           mkdir -p "$work" "$out"
-          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$work/release.jks")
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$work/release.jks")
           chmod 600 "$work/release.jks"
           export PAY2SMART_STORE_PASSWORD="$RELEASE_STORE_PASSWORD"
           export PAY2SMART_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
@@ -314,10 +341,15 @@ jobs:
             -storepass:env PAY2SMART_STORE_PASSWORD \
             > "$out/pay2smart-upload-certificate.pem"
           cert_sha="$(keytool -list -v -keystore "$work/release.jks" -alias "$RELEASE_KEY_ALIAS" \
-            -storepass:env PAY2SMART_STORE_PASSWORD | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
+            -storepass:env PAY2SMART_STORE_PASSWORD 2>/dev/null | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
           apk_sha="$(sed -n 's/^.*certificate SHA-256 digest: //p' "$work/apksigner-verify.txt" | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
           if [[ -z "$cert_sha" || "$cert_sha" != "$apk_sha" ]]; then
             echo "APK signer certificate does not match the release keystore." >&2
+            exit 1
+          fi
+          aab_sha="$(keytool -printcert -jarfile "$aab_out" 2>/dev/null | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
+          if [[ -z "$aab_sha" || "$cert_sha" != "$aab_sha" ]]; then
+            echo "AAB signer certificate does not match the release keystore." >&2
             exit 1
           fi
 
@@ -327,6 +359,8 @@ jobs:
             echo ""
             echo "- Package: \`in.pay2smart.app\`"
             echo "- Version: \`${APP_VERSION}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- Toolchain: JDK 17, compile/target SDK 36, Build Tools 36.0.0, NDK 28.2.13676358, AGP \`${AGP_VERSION}\`, Gradle \`${GRADLE_VERSION}\`, Dioxus CLI 0.7.4"
+            echo "- 16 KB page-size checks: AGP >= 8.5.1, ELF LOAD segments aligned, APK native library uncompressed and \`zipalign -P 16\` clean"
             echo "- Upload certificate SHA-256: \`${cert_sha}\`"
             echo ""
             echo '```text'
@@ -346,15 +380,15 @@ jobs:
           AAB_NAME: ${{ steps.sign.outputs.aab }}
         run: |
           set -euo pipefail
-          bt="$ANDROID_HOME/build-tools/35.0.0"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
           out="$GITHUB_WORKSPACE/release-artifacts"
           apk="$out/$APK_NAME"
           aab="$out/$AAB_NAME"
 
           badging="$("$bt/aapt2" dump badging "$apk")"
-          grep -Eq "^package: name='in\.pay2smart\.app' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='35'" <<<"$badging"
+          grep -Eq "^package: name='in\.pay2smart\.app' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='36'" <<<"$badging"
           grep -Eq "^minSdkVersion:'24'" <<<"$badging"
-          grep -Eq "^targetSdkVersion:'35'" <<<"$badging"
+          grep -Eq "^targetSdkVersion:'36'" <<<"$badging"
           grep -Eq "^application-label:'Pay2Smart'" <<<"$badging"
           if grep -Eq '^application-debuggable' <<<"$badging"; then
             echo "Release APK is debuggable." >&2
@@ -377,6 +411,46 @@ jobs:
             exit 1
           fi
           grep -qx 'base/lib/arm64-v8a/libmain.so' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+
+          # Android 15+ 16 KB page-size requirement: the native ELF must have all
+          # LOAD segments aligned to at least 0x4000 (16 KB), from NDK r28 linking.
+          # The APK must also store the .so uncompressed so -P 16 alignment holds.
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          if [[ ! -x "$readelf" ]]; then
+            echo "NDK llvm-readelf not found at $readelf." >&2
+            exit 1
+          fi
+          check_elf_16k() {
+            local label="$1" file="$2" aligns align count=0
+            aligns="$("$readelf" -lW "$file" | awk '$1 == "LOAD" { print $NF }')"
+            if [[ -z "$aligns" ]]; then
+              echo "$label: no ELF LOAD segments found." >&2
+              exit 1
+            fi
+            while IFS= read -r align; do
+              if [[ ! "$align" =~ ^0x[0-9a-fA-F]+$ ]]; then
+                echo "$label: unexpected ELF LOAD alignment '$align'." >&2
+                exit 1
+              fi
+              if (( align < 0x4000 )); then
+                echo "$label: ELF LOAD alignment $align is below 16 KB (0x4000)." >&2
+                exit 1
+              fi
+              count=$((count + 1))
+            done <<<"$aligns"
+            echo "$label: $count ELF LOAD segments aligned to >= 16 KB ($(sort -u <<<"$aligns" | tr '\n' ' '))"
+          }
+          check_dir="$(mktemp -d)"
+          trap 'rm -rf "$check_dir"' EXIT
+          unzip -p "$apk" lib/arm64-v8a/libmain.so > "$check_dir/libmain-apk.so"
+          unzip -p "$aab" base/lib/arm64-v8a/libmain.so > "$check_dir/libmain-aab.so"
+          check_elf_16k "APK libmain.so" "$check_dir/libmain-apk.so"
+          check_elf_16k "AAB libmain.so" "$check_dir/libmain-aab.so"
+          if ! unzip -lv "$apk" 'lib/arm64-v8a/libmain.so' | grep -Eq 'Stored.*lib/arm64-v8a/libmain\.so$'; then
+            echo "APK stores libmain.so compressed; it must be uncompressed for 16 KB page alignment." >&2
+            exit 1
+          fi
+          echo "APK libmain.so is stored uncompressed and passed zipalign -P 16."
 
           if unzip -Z1 "$apk" | grep -Eq '(^|/)(\.env|key\.properties|[^/]*\.(jks|keystore))$'; then
             echo "Release APK contains forbidden build/signing files." >&2

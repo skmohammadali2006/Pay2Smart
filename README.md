@@ -142,7 +142,7 @@ The workflow installs Java, Android SDK/NDK, Rust and Dioxus CLI on GitHub's run
 
 ### Build signed release APK + Play Store AAB on GitHub Actions
 
-The production release workflow is `.github/workflows/android-release.yml` (**Build Signed Android Release**). It builds both artifacts, signs them with the upload keystore, and validates package id, version, SDK levels, label, `arm64-v8a`-only native code, and signatures.
+The production release workflow is `.github/workflows/android-release.yml` (**Build Signed Android Release**). It builds both artifacts with JDK 17, Android API 36, Build Tools 36.0.0, NDK 28.2.13676358 and Dioxus CLI 0.7.4; signs them with the upload keystore; and validates package id, version, SDK levels, label, `arm64-v8a`-only native code, generated AGP >= 8.5.1, 16 KB page-size ELF/APK/AAB alignment, and signatures.
 
 Add these repository secrets (the Supabase three fall back to existing legacy names):
 

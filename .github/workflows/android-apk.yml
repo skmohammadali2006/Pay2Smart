@@ -48,12 +48,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ndk_dir="$ANDROID_HOME/ndk/27.2.12479018"
+          ndk_version="28.2.13676358"
+          ndk_dir="$ANDROID_HOME/ndk/$ndk_version"
           packages=(
             "platform-tools"
-            "platforms;android-35"
-            "build-tools;35.0.0"
-            "ndk;27.2.12479018"
+            "platforms;android-36"
+            "build-tools;36.0.0"
+            "ndk;$ndk_version"
           )
           for attempt in 1 2 3; do
             echo "Installing Android SDK packages (attempt ${attempt}/3)..."
@@ -73,11 +74,12 @@ jobs:
             sleep $((attempt * 10))
           done
           if [[ ! -f "$ndk_dir/source.properties" ]]; then
-            echo "NDK 27.2.12479018 was not installed correctly." >&2
+            echo "NDK $ndk_version was not installed correctly." >&2
             exit 1
           fi
           echo "NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk_dir" >> "$GITHUB_ENV"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
