@@ -835,6 +835,7 @@ function PlansTab() {
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
   logo_text: "", provider_code: "", zivpe_code: "", zivpe_code_low: "",
+  zivpe_code_min_paise: null, zivpe_code_low_min_paise: null,
   zivpe_low_max_paise: null, is_active: true, is_coming_soon: false, sort_order: 0,
 };
 
@@ -878,6 +879,14 @@ function OperatorsTab() {
       provider_code: form.provider_code?.trim() || null,
       zivpe_code: form.zivpe_code?.trim() || null,
       zivpe_code_low: form.zivpe_code_low?.trim() || null,
+      zivpe_code_min_paise:
+        form.zivpe_code_min_paise && form.zivpe_code_min_paise > 0
+          ? form.zivpe_code_min_paise
+          : null,
+      zivpe_code_low_min_paise:
+        form.zivpe_code_low_min_paise && form.zivpe_code_low_min_paise > 0
+          ? form.zivpe_code_low_min_paise
+          : null,
       zivpe_low_max_paise:
         form.zivpe_low_max_paise && form.zivpe_low_max_paise > 0
           ? form.zivpe_low_max_paise
@@ -944,7 +953,7 @@ function OperatorsTab() {
     <>
       <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
         <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
-          Mobile and DTH operators are listed here. Vi and Jio mobile recharges still route through <strong>Robotik</strong> using their Robotik IDs. Their ZivPe IDs are stored as reference only and do not change the current route. Airtel uses ZivPe code 1 above ₹299 and code 2 up to ₹299. Jio&apos;s ZivPe reference codes are 3 above ₹249 and 4 up to ₹249. BSNL Special / Combo uses code 7; BSNL Talktime code 6 is marked Coming soon. DTH codes are 8–12. A code alone does not confirm a service is enabled in ZivPe. Keep an operator Coming soon until its routing and provider account are verified. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
+          Mobile and DTH recharge codes from the ZivPe CSV. Airtel code 2 is valid from ₹10 to ₹299, and code 1 starts at ₹349. Amounts from ₹300 to ₹348 are deliberately blocked because the CSV defines no code for that range. Jio codes 3 and 4 are stored for reference, but Jio mobile still routes through Robotik in the current configuration. Vi mobile also stays on Robotik. BSNL Special / Combo uses code 7; BSNL Talktime code 6 remains Coming soon until enabled and tested. DTH codes are Airtel 8, Dish 9, Sun Direct 10, Tata Play 11 and Videocon D2H 12. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={checkZivpeBalance}>ZivPe balance</Button>
@@ -982,7 +991,14 @@ function OperatorsTab() {
                           <span>{o.zivpe_code || o.zivpe_code_low}</span>
                           {o.zivpe_code_low && o.zivpe_low_max_paise ? (
                             <span className="block text-[10px] text-slate-400">
-                              ≤ ₹{(o.zivpe_low_max_paise / 100).toLocaleString("en-IN")}: {o.zivpe_code_low}
+                              {o.zivpe_code_low_min_paise
+                                ? `₹${(o.zivpe_code_low_min_paise / 100).toLocaleString("en-IN")}–₹${(o.zivpe_low_max_paise / 100).toLocaleString("en-IN")}`
+                                : `≤ ₹${(o.zivpe_low_max_paise / 100).toLocaleString("en-IN")}`}: {o.zivpe_code_low}
+                            </span>
+                          ) : null}
+                          {o.zivpe_code_min_paise ? (
+                            <span className="block text-[10px] text-slate-400">
+                              ≥ ₹{(o.zivpe_code_min_paise / 100).toLocaleString("en-IN")}: {o.zivpe_code}
                             </span>
                           ) : null}
                         </>
@@ -1038,10 +1054,21 @@ function OperatorsTab() {
             <Field label="ZivPe code" hint="provider_id from the ZivPe Operator Codes list / operators endpoint. Used for Airtel, BSNL, MTNL and DTH.">
               <Input value={form.zivpe_code ?? ""} onChange={(e) => setForm({ ...form, zivpe_code: e.target.value })} placeholder="1" />
             </Field>
-            <Field label="ZivPe low-amount code (optional)" hint="Separate ZivPe code used for smaller amounts, e.g. Airtel 2.">
+            <Field label="ZivPe low-amount code (optional)" hint="Separate ZivPe code used for a lower amount band, e.g. Airtel code 2.">
               <Input value={form.zivpe_code_low ?? ""} onChange={(e) => setForm({ ...form, zivpe_code_low: e.target.value })} placeholder="2" />
             </Field>
-            <Field label="Low-amount max (₹)" hint="Use the low-amount code when the recharge is up to this value, e.g. 299.">
+            <Field label="Low-amount minimum (₹)" hint="Minimum amount for the low code. Leave blank if not applicable.">
+              <Input
+                type="number"
+                value={form.zivpe_code_low_min_paise ? form.zivpe_code_low_min_paise / 100 : ""}
+                onChange={(e) => {
+                  const rupees = Number(e.target.value);
+                  setForm({ ...form, zivpe_code_low_min_paise: Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null });
+                }}
+                placeholder="10"
+              />
+            </Field>
+            <Field label="Low-amount maximum (₹)" hint="Maximum amount for the low code. Leave blank if not applicable.">
               <Input
                 type="number"
                 value={form.zivpe_low_max_paise ? form.zivpe_low_max_paise / 100 : ""}
@@ -1053,6 +1080,17 @@ function OperatorsTab() {
                   });
                 }}
                 placeholder="299"
+              />
+            </Field>
+            <Field label="Main ZivPe code minimum (₹)" hint="Minimum amount allowed for the main code. Airtel code 1 starts at ₹349.">
+              <Input
+                type="number"
+                value={form.zivpe_code_min_paise ? form.zivpe_code_min_paise / 100 : ""}
+                onChange={(e) => {
+                  const rupees = Number(e.target.value);
+                  setForm({ ...form, zivpe_code_min_paise: Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null });
+                }}
+                placeholder="349"
               />
             </Field>
             <Field label="Category">
