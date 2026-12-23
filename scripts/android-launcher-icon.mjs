@@ -86,19 +86,59 @@ for (const project of projects) {
   cpSync(sourceRes, res, { recursive: true, force: true });
   console.log(`Applied Pay2Smart launcher resources to ${project}`);
 
+  const gradleFile = join(project, "app", "build.gradle.kts");
+  let gradle = readFileSync(gradleFile, "utf8");
+  let gradleChanged = false;
   if (versionCode !== undefined) {
-    const gradleFile = join(project, "app", "build.gradle.kts");
-    const gradle = readFileSync(gradleFile, "utf8");
     if (!/versionCode = [0-9]+/.test(gradle)) {
       console.error(`Could not find versionCode in ${gradleFile}`);
       process.exit(1);
     }
-    writeFileSync(
-      gradleFile,
-      gradle.replace(/versionCode = [0-9]+/, `versionCode = ${versionCode}`),
-    );
+    gradle = gradle.replace(/versionCode = [0-9]+/, `versionCode = ${versionCode}`);
+    gradleChanged = true;
     console.log(`Set Android versionCode to ${versionCode}`);
   }
+
+  if (variant === "release") {
+    // Dioxus 0.7.4 hardcodes android:extractNativeLibs="true", which makes AGP
+    // compress and extract libmain.so. Android 15+ 16 KB page devices need the
+    // native library stored uncompressed and 16 KB-aligned in the APK.
+    if (/useLegacyPackaging\s*=\s*true/.test(gradle)) {
+      gradle = gradle.replace(/useLegacyPackaging\s*=\s*true/g, "useLegacyPackaging = false");
+    } else if (!/useLegacyPackaging\s*=\s*false/.test(gradle)) {
+      if (!/android\s*\{/.test(gradle)) {
+        console.error(`Could not find android {} block in ${gradleFile}`);
+        process.exit(1);
+      }
+      gradle = gradle.replace(
+        /android\s*\{/,
+        (match) =>
+          `${match}\n    packaging {\n        jniLibs {\n            useLegacyPackaging = false\n        }\n    }`,
+      );
+    }
+    gradleChanged = true;
+
+    const manifestFile = join(project, "app", "src", "main", "AndroidManifest.xml");
+    let manifest = readFileSync(manifestFile, "utf8");
+    if (/android:extractNativeLibs=["']true["']/.test(manifest)) {
+      manifest = manifest.replace(
+        /android:extractNativeLibs=["']true["']/,
+        'android:extractNativeLibs="false"',
+      );
+    } else if (!/android:extractNativeLibs=["']false["']/.test(manifest)) {
+      if (!/<application\b/.test(manifest)) {
+        console.error(`Could not find <application> in ${manifestFile}`);
+        process.exit(1);
+      }
+      manifest = manifest.replace(
+        /<application\b/,
+        '<application android:extractNativeLibs="false"',
+      );
+    }
+    writeFileSync(manifestFile, manifest);
+    console.log("Disabled extractNativeLibs and legacy JNI packaging for 16 KB page support");
+  }
+  if (gradleChanged) writeFileSync(gradleFile, gradle);
 
   // `dx build` just resolved every dependency, so an offline run reuses its
   // Gradle cache and avoids Maven Central rate limits on shared CI runners.

@@ -239,6 +239,8 @@ apps/mobile/target/dx/pay2smart/release/android/app/app/build/outputs/bundle/rel
 
 `versionName` comes from `version` in `apps/mobile/Cargo.toml`. Dioxus 0.7.4 hardcodes generated `versionCode = 1`, so the release script patches it from `ANDROID_VERSION_CODE`. `minSdk`, `targetSdk` and `compileSdk` are 24, 36 and 36 from `Dioxus.toml`, and only `arm64-v8a` Rust code is built. Dioxus 0.7.4 also generates Android Gradle Plugin 8.7.0 (above the 8.5.1 minimum for 16 KB packaging); confirm it in the generated project before release.
 
+Dioxus 0.7.4's template hardcodes `android:extractNativeLibs="true"` in the generated manifest, which causes AGP to compress `libmain.so` inside the APK. In release mode the launcher script patches the generated manifest to `android:extractNativeLibs="false"` and sets `packaging { jniLibs { useLegacyPackaging = false } }` so the native library is stored uncompressed and can be 16 KB page-aligned.
+
 The release profile in `Cargo.toml`:
 
 ```toml
