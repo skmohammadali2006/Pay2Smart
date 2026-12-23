@@ -129,16 +129,24 @@ function operatorProviderCode(
     provider_code: string | null;
     zivpe_code?: string | null;
     zivpe_code_low?: string | null;
+    zivpe_code_min_paise?: number | string | null;
+    zivpe_code_low_min_paise?: number | string | null;
     zivpe_low_max_paise?: number | string | null;
   } | null,
   amountPaise: number,
 ): string | undefined {
   if (!operator) return undefined;
   if (providerName === "robotik") return operator.provider_code?.trim() || undefined;
+
+  const lowMin = Number(operator.zivpe_code_low_min_paise ?? 0);
   const lowMax = Number(operator.zivpe_low_max_paise ?? 0);
   if (operator.zivpe_code_low && lowMax > 0 && amountPaise <= lowMax) {
+    if (lowMin > 0 && amountPaise < lowMin) return undefined;
     return operator.zivpe_code_low.trim() || undefined;
   }
+
+  const mainMin = Number(operator.zivpe_code_min_paise ?? 0);
+  if (mainMin > 0 && amountPaise < mainMin) return undefined;
   return operator.zivpe_code?.trim() || undefined;
 }
 
@@ -247,7 +255,7 @@ Deno.serve(async (req) => {
       const operatorCode = requiredString(body.operator_code, "operator_code", 1, 40);
       const { data } = await admin
         .from("operators")
-        .select("code,name,provider_code,zivpe_code,zivpe_code_low,zivpe_low_max_paise,category_id,is_active,is_coming_soon")
+        .select("code,name,provider_code,zivpe_code,zivpe_code_low,zivpe_code_min_paise,zivpe_code_low_min_paise,zivpe_low_max_paise,category_id,is_active,is_coming_soon")
         .eq("code", operatorCode)
         .eq("category_id", categoryId)
         .maybeSingle();
