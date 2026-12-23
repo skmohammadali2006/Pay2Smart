@@ -249,6 +249,8 @@ Deno.serve(async (req) => {
       provider_code: string | null;
       zivpe_code: string | null;
       zivpe_code_low: string | null;
+      zivpe_code_min_paise: number | string | null;
+      zivpe_code_low_min_paise: number | string | null;
       zivpe_low_max_paise: number | string | null;
     } | null = null;
     if (body.operator_code) {
