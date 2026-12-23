@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { BrandMark } from "./BrandMark";
 import { Avatar, cn } from "./ui";
 
 const NAV = [
@@ -150,14 +151,7 @@ export function Layout() {
       <aside className={cn("admin-sidebar", open && "is-open")} aria-label="Main navigation">
         <div className="admin-brand">
           <div className="admin-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64">
-              <g fill="currentColor">
-                <rect x="12" y="37" width="8" height="15" rx="3.5" />
-                <rect x="25" y="28" width="8" height="24" rx="3.5" />
-                <rect x="38" y="19" width="8" height="33" rx="3.5" />
-                <circle cx="46" cy="14" r="4" />
-              </g>
-            </svg>
+            <BrandMark />
           </div>
           <div className="admin-brand-copy">
             <span className="admin-brand-name">Pay2Smart</span>

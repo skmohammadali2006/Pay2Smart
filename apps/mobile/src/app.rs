@@ -429,12 +429,8 @@ pub fn Root() -> Element {
             div { class: "app splash-app",
                 div { class: "splash",
                     div { class: "splash-mark",
-                        svg { view_box: "0 0 64 64", width: "42", height: "42", style: "border-radius:12px;",
-                            rect { x: "0", y: "0", width: "64", height: "64", rx: "14", fill: "var(--ink)" }
-                            rect { x: "16", y: "37", width: "8", height: "15", rx: "3.5", fill: "var(--paper)" }
-                            rect { x: "28", y: "29", width: "8", height: "23", rx: "3.5", fill: "var(--paper)" }
-                            rect { x: "40", y: "21", width: "8", height: "31", rx: "3.5", fill: "var(--paper)" }
-                            circle { cx: "46", cy: "16", r: "3.6", fill: "var(--paper)" }
+                        svg { view_box: "0 0 486 298", width: "72", height: "44.1",
+                            path { d: "{LOGO_MARK_PATH}", fill: "var(--paper)", fill_rule: "evenodd" }
                         }
                     }
                     div { class: "splash-title", "Pay2Smart" }

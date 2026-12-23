@@ -38,11 +38,8 @@ pub fn AuthPage() -> Element {
             div { class: "auth-shell",
                 div { class: "auth-top",
                     div { class: "auth-logo",
-                        svg { view_box: "0 0 64 64", width: "24", height: "24",
-                            rect { x: "16", y: "37", width: "8", height: "15", rx: "3.5", fill: "currentColor" }
-                            rect { x: "28", y: "29", width: "8", height: "23", rx: "3.5", fill: "currentColor" }
-                            rect { x: "40", y: "21", width: "8", height: "31", rx: "3.5", fill: "currentColor" }
-                            circle { cx: "46", cy: "16", r: "3.6", fill: "currentColor" }
+                        svg { view_box: "0 0 486 298", width: "32", height: "19.6",
+                            path { d: "{LOGO_MARK_PATH}", fill: "currentColor", fill_rule: "evenodd" }
                         }
                     }
                     span { class: "auth-brand", "{brand}" }

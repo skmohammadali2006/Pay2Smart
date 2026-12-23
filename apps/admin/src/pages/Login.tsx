@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Zap } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { BrandMark } from "../components/BrandMark";
 import { Button, Input } from "../components/ui";
 
 export function LoginPage() {
@@ -33,15 +34,8 @@ export function LoginPage() {
         <div className="login-orb pointer-events-none absolute -right-24 top-10 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
         <div className="login-orb pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
-            <svg viewBox="0 0 64 64" className="h-7 w-7">
-              <g fill="#F5F4F0">
-                <rect x="16" y="37" width="8" height="15" rx="3.5" />
-                <rect x="28" y="29" width="8" height="23" rx="3.5" />
-                <rect x="40" y="21" width="8" height="31" rx="3.5" />
-                <circle cx="46" cy="16" r="3.6" />
-              </g>
-            </svg>
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#F5F4F0]">
+            <BrandMark className="h-[18px] w-[30px]" />
           </span>
           <div>
             <p className="text-lg font-extrabold tracking-tight">Pay2Smart</p>
@@ -82,14 +76,7 @@ export function LoginPage() {
         <div className="admin-login-card w-full max-w-[390px]">
           <div className="admin-login-mobile-brand mb-8 flex items-center gap-2 lg:hidden">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F33]">
-              <svg viewBox="0 0 64 64" className="h-5 w-5">
-                <g fill="#F5F4F0">
-                <rect x="16" y="37" width="8" height="15" rx="3.5" />
-                <rect x="28" y="29" width="8" height="23" rx="3.5" />
-                <rect x="40" y="21" width="8" height="31" rx="3.5" />
-                <circle cx="46" cy="16" r="3.6" />
-              </g>
-              </svg>
+              <BrandMark className="h-[15px] w-6" />
             </span>
             <span className="text-sm font-extrabold">Pay2Smart Admin</span>
           </div>
