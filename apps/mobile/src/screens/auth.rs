@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use crate::api::normalize_phone;
 use crate::app::{App, Screen};
 use crate::ui::*;
 
@@ -12,6 +13,7 @@ pub fn AuthPage() -> Element {
 
     let mut mode = use_signal(|| "login".to_string());
     let mut email = use_signal(String::new);
+    let mut phone = use_signal(String::new);
     let mut password = use_signal(String::new);
     let mut show_password = use_signal(|| false);
     let mut name = use_signal(String::new);
@@ -27,6 +29,7 @@ pub fn AuthPage() -> Element {
     let is_signup = current == "signup";
     let can_submit = configured
         && !busy()
+        && normalize_phone(&phone()).is_some()
         && email().trim().contains('@')
         && password().len() >= 6
         && (!is_signup || (name().trim().len() >= 2 && signup_enabled));
@@ -106,6 +109,32 @@ pub fn AuthPage() -> Element {
                 }
 
                 label { class: "field mt-3",
+                    span { class: "label",
+                        "Mobile number"
+                        span { class: "hint", "Required" }
+                    }
+                    div { class: "input-icon",
+                        Icon { name: "smartphone".to_string(), size: 17 }
+                        input {
+                            class: "input with-icon",
+                            r#type: "tel",
+                            inputmode: "tel",
+                            autocomplete: "tel",
+                            placeholder: "+91 98765 43210",
+                            value: "{phone}",
+                            disabled: busy(),
+                            oninput: move |e| {
+                                phone.set(e.value());
+                                error.set(None);
+                            },
+                        }
+                    }
+                    if !phone().trim().is_empty() && normalize_phone(&phone()).is_none() {
+                        div { class: "hint danger-text", "Enter a valid 10-digit Indian mobile number." }
+                    }
+                }
+
+                label { class: "field",
                     span { class: "label", "Email address" }
                     div { class: "input-icon",
                         Icon { name: "mail".to_string(), size: 17 }
@@ -250,6 +279,13 @@ pub fn AuthPage() -> Element {
                             return;
                         };
                         let email_value = email().trim().to_string();
+                        let phone_value = match normalize_phone(&phone()) {
+                            Some(value) => value,
+                            None => {
+                                error.set(Some("Enter a valid 10-digit Indian mobile number.".into()));
+                                return;
+                            }
+                        };
                         let password_value = password();
                         let name_value = name().trim().to_string();
                         let referral_value = referral().trim().to_string();
@@ -259,7 +295,13 @@ pub fn AuthPage() -> Element {
                         spawn(async move {
                             if is_signup {
                                 match api
-                                    .sign_up(&email_value, &password_value, &name_value, &referral_value)
+                                    .sign_up(
+                                        &email_value,
+                                        &password_value,
+                                        &phone_value,
+                                        &name_value,
+                                        &referral_value,
+                                    )
                                     .await
                                 {
                                     Ok(result) => {
@@ -282,7 +324,10 @@ pub fn AuthPage() -> Element {
                                     }
                                 }
                             } else {
-                                match api.sign_in(&email_value, &password_value).await {
+                                match api
+                                    .sign_in(&email_value, &password_value, &phone_value)
+                                    .await
+                                {
                                     Ok(auth) => {
                                         busy.set(false);
                                         app.set_authenticated(auth).await;

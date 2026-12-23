@@ -1,6 +1,7 @@
 use dioxus::document;
 use dioxus::prelude::*;
 
+use crate::api::normalize_phone;
 use crate::app::{App, Screen};
 use crate::ui::*;
 
@@ -74,6 +75,9 @@ pub fn ProfilePage() -> Element {
                     div { class: "list-body",
                         div { class: "list-title", style: "font-size:16px;", "{user.full_name}" }
                         div { class: "list-sub", "{email}" }
+                        if !user.phone.trim().is_empty() {
+                            div { class: "list-sub", "{user.phone}" }
+                        }
                         div { class: "mt-2",
                             span {
                                 class: if status == "active" { "pill" } else { "pill amber" },
@@ -100,17 +104,19 @@ pub fn ProfilePage() -> Element {
                         }
                     }
                     label { class: "field",
-                        span { class: "label",
-                            "Phone number"
-                            span { class: "hint", "Optional" }
-                        }
+                        span { class: "label", "Phone number" }
                         input {
                             class: "input",
+                            r#type: "tel",
                             inputmode: "tel",
-                            maxlength: "15",
+                            autocomplete: "tel",
+                            maxlength: "16",
                             placeholder: "+91 98765 43210",
                             value: "{phone}",
                             oninput: move |e| phone.set(e.value()),
+                        }
+                        if !phone().trim().is_empty() && normalize_phone(&phone()).is_none() {
+                            div { class: "hint danger-text", "Enter a valid 10-digit Indian mobile number." }
                         }
                     }
                     div { class: "field",
@@ -129,12 +135,20 @@ pub fn ProfilePage() -> Element {
                     }
                     button {
                         class: "btn primary",
-                        disabled: busy() || full_name().trim().len() < 2,
+                        disabled: busy()
+                            || full_name().trim().len() < 2
+                            || normalize_phone(&phone()).is_none(),
                         onclick: move |_| {
                             if busy() { return; }
                             let Some(api) = app.client() else { return };
                             let name = full_name().trim().to_string();
-                            let phone_value = phone().trim().to_string();
+                            let phone_value = match normalize_phone(&phone()) {
+                                Some(value) => value,
+                                None => {
+                                    error.set(Some("Enter a valid 10-digit Indian mobile number.".into()));
+                                    return;
+                                }
+                            };
                             let uid = uid.clone();
                             let base = user_for_edit.clone();
                             busy.set(true);

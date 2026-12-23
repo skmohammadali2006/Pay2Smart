@@ -57,7 +57,7 @@ const wallet = async (id) =>
 
 // ---------------------------------------------------------------------------
 const cat = await one("select count(*)::int as n from categories");
-check("catalogue seeded", cat.n === 26, `categories=${cat.n}`);
+check("catalogue seeded", cat.n === 27, `categories=${cat.n}`);
 check("billers seeded", (await one("select count(*)::int n from billers")).n === 139);
 
 // ZivPe routing metadata: Jio stays on Robotik, Airtel/DTH/billers use ZivPe codes.
@@ -100,6 +100,20 @@ const userAuth = await one(
 const user = await one("select id, referral_code from profiles where id=$1", [userAuth.id]);
 check("auth trigger creates profile", Boolean(user) && user.referral_code !== "");
 check("profile creates wallet", (await wallet(user.id)) === 0);
+check("auth trigger stores canonical phone",
+  (await one("select phone from profiles where id=$1", [user.id])).phone === "+919000000001");
+await db.query("update profiles set phone='98765 43210' where id=$1", [user.id]);
+check("profile update normalizes phone",
+  (await one("select phone from profiles where id=$1", [user.id])).phone === "+919876543210");
+let phoneClearRejected = false;
+try {
+  await db.query("update profiles set phone='' where id=$1", [user.id]);
+} catch (e) {
+  phoneClearRejected = /PHONE_REQUIRED/.test(e.message);
+}
+check("profile phone cannot be cleared", phoneClearRejected
+  && (await one("select phone from profiles where id=$1", [user.id])).phone === "+919876543210");
+await db.query("update profiles set phone='9000000001' where id=$1", [user.id]);
 check("legal pages seeded", (await one("select count(*)::int n from content_pages")).n >= 4);
 await asUser(user.id);
 

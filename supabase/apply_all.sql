@@ -1,6 +1,6 @@
 -- Pay2Smart — one-shot Supabase setup
 -- Paste this entire file into Supabase Dashboard → SQL Editor → New query → Run.
--- It applies the 12 migrations in order, then backfills profiles and
+-- It applies the 15 migrations in order, then backfills profiles and
 -- wallets for Auth users that were created before the trigger existed. Safe to
 -- re-run.
 --
@@ -3209,6 +3209,198 @@ end $$;
 
 revoke all on function public.set_recharge_provider(uuid, text) from public, anon, authenticated;
 grant execute on function public.set_recharge_provider(uuid, text) to service_role;
+
+
+-- ===========================================================================
+-- supabase/migrations/20261223000100_zivpe_operator_amount_ranges.sql
+-- ===========================================================================
+
+-- ZivPe recharge amount bands sourced from zivpe-operator-codes.csv.
+-- Airtel: code 2 applies from ₹10 to ₹299; code 1 starts at ₹349.
+-- Amounts from ₹300 to ₹348 are intentionally unsupported.
+-- Jio's ZivPe codes are reference-only while Jio continues to route through Robotik.
+
+alter table public.operators
+  add column if not exists zivpe_code_min_paise bigint,
+  add column if not exists zivpe_code_low_min_paise bigint;
+
+comment on column public.operators.zivpe_code_min_paise
+  is 'Minimum paise required before the main ZivPe recharge code can be used.';
+comment on column public.operators.zivpe_code_low_min_paise
+  is 'Minimum paise required before the low-amount ZivPe recharge code can be used.';
+
+update public.operators
+set zivpe_code = '1',
+    zivpe_code_low = '2',
+    zivpe_code_low_min_paise = 1000,
+    zivpe_low_max_paise = 29900,
+    zivpe_code_min_paise = 34900
+where code = 'airtel' and category_id = 'mobile';
+
+update public.operators
+set zivpe_code = '3',
+    zivpe_code_low = '4',
+    zivpe_code_low_min_paise = 1900,
+    zivpe_low_max_paise = 24900,
+    zivpe_code_min_paise = null
+where code = 'jio' and category_id = 'mobile';
+
+
+-- ===========================================================================
+-- supabase/migrations/20261223000200_zivpe_ncmc_category.sql
+-- ===========================================================================
+
+-- Give the ZivPe NCMC Recharge catalogue its own service category.
+-- These billers remain inactive until their bill_pay flow is verified.
+
+insert into public.categories
+  (id,name,group_name,kind,icon,badge,tagline,input_label,input_hint,input_type,commission_bps,sort_order,is_active,is_coming_soon)
+values
+  ('ncmc','NCMC recharge','Travel & gifts','biller','credit-card',null,
+   'Recharge supported National Common Mobility Cards','NCMC card number',
+   'Enter the card number linked to your mobility card','text',100,285,false,true)
+on conflict (id) do update set
+  name=excluded.name,
+  group_name=excluded.group_name,
+  kind=excluded.kind,
+  icon=excluded.icon,
+  input_label=excluded.input_label,
+  input_hint=excluded.input_hint,
+  is_active=false,
+  is_coming_soon=true;
+
+update public.billers
+set category_id='ncmc',
+    is_active=false,
+    is_coming_soon=true
+where provider_code between '2044' and '2051'
+  and name ilike '%NCMC%';
+
+-- Normalize two source labels that contained punctuation/HTML entity noise.
+update public.billers
+set name='Ficus Telecom Pvt Ltd',
+    short_name='Ficus Telecom'
+where provider_code='125' and category_id='broadband';
+
+update public.billers
+set name='The Kelipada Bldg No. 4, C & D Wing Co-Operative Housing Society Ltd.',
+    short_name='Kelipada Bldg No. 4'
+where provider_code='1734' and category_id='housing';
+
+
+-- ===========================================================================
+-- supabase/migrations/20261223000300_customer_phone.sql
+-- ===========================================================================
+
+-- Pay2Smart — customer mobile number
+--
+-- New signups and sign-ins require a 10-digit Indian mobile number in the app.
+-- Store it in one canonical format (+91XXXXXXXXXX) so search, notifications and
+-- the admin panel always match the same value. Existing profiles are
+-- backfilled from Auth metadata/phone where a usable number exists; legacy and
+-- staff Auth accounts without a number stay null until they add one.
+--
+-- The admin_users view already exposes phone next to email; it is refreshed
+-- here as well so the console can show both immediately.
+
+alter table public.profiles add column if not exists phone text;
+create index if not exists profiles_phone_idx on public.profiles (phone);
+
+-- Accepts 9876543210, 09876543210, 919876543210 or +91 98765 43210 and returns
+-- +919876543210. Returns null for anything that is not a valid Indian mobile.
+create or replace function public.normalize_phone(p_phone text)
+returns text
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_digits text;
+begin
+  v_digits := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+  if length(v_digits) = 12 and left(v_digits, 2) = '91' then
+    v_digits := substr(v_digits, 3);
+  elsif length(v_digits) = 11 and left(v_digits, 1) = '0' then
+    v_digits := substr(v_digits, 2);
+  end if;
+
+  if v_digits !~ '^[6-9][0-9]{9}$' then
+    return null;
+  end if;
+
+  return '+91' || v_digits;
+end;
+$$;
+
+revoke all on function public.normalize_phone(text) from public, anon;
+grant execute on function public.normalize_phone(text) to authenticated, service_role;
+
+-- Backfill valid numbers from Auth data and canonicalize existing ones.
+update public.profiles p
+set phone = coalesce(
+      public.normalize_phone(p.phone),
+      public.normalize_phone(u.raw_user_meta_data ->> 'phone'),
+      public.normalize_phone(u.phone)
+    ),
+    updated_at = now()
+from auth.users u
+where u.id = p.id
+  and p.phone is distinct from coalesce(
+    public.normalize_phone(p.phone),
+    public.normalize_phone(u.raw_user_meta_data ->> 'phone'),
+    public.normalize_phone(u.phone)
+  );
+
+-- Keep every stored phone canonical. A profile that already has a number
+-- cannot clear it; a non-empty invalid value is rejected on insert or update.
+-- Null stays allowed at the table level for legacy/staff Auth accounts.
+create or replace function public.normalize_profile_phone()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_phone text;
+begin
+  v_phone := public.normalize_phone(new.phone);
+  if v_phone is null then
+    if nullif(btrim(coalesce(new.phone, '')), '') is not null then
+      raise exception 'INVALID_PHONE' using errcode = '23514';
+    end if;
+    if tg_op = 'UPDATE' and old.phone is not null then
+      raise exception 'PHONE_REQUIRED' using errcode = '23514';
+    end if;
+    new.phone := null;
+  else
+    new.phone := v_phone;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.normalize_profile_phone() from public, anon;
+grant execute on function public.normalize_profile_phone() to authenticated, service_role;
+
+drop trigger if exists trg_profiles_normalize_phone on public.profiles;
+create trigger trg_profiles_normalize_phone
+  before insert or update of phone on public.profiles
+  for each row execute function public.normalize_profile_phone();
+
+-- Admin customer list: phone and email side by side.
+create or replace view public.admin_users
+with (security_invoker = true) as
+select p.id, p.phone, p.email, p.full_name, p.referral_code, p.status,
+       p.created_at, p.last_login_at,
+       coalesce(w.balance_paise, 0) as balance_paise,
+       (select count(*) from public.orders o where o.user_id = p.id) as orders_count,
+       (select coalesce(sum(o.amount_paise), 0) from public.orders o
+         where o.user_id = p.id and o.status = 'success') as lifetime_paise
+from public.profiles p
+left join public.wallets w on w.user_id = p.id;
+
+grant select on public.admin_users to authenticated;
+
+notify pgrst, 'reload schema';
 
 
 -- ===========================================================================

@@ -34,7 +34,7 @@ export function UsersPage() {
     if (status) query = query.eq("status", status);
     const term = q.trim().replaceAll(/[,()]/g, " ").trim();
     if (term) {
-      query = query.or(`phone.ilike.%${term}%,full_name.ilike.%${term}%,referral_code.ilike.%${term}%`);
+      query = query.or(`phone.ilike.%${term}%,email.ilike.%${term}%,full_name.ilike.%${term}%,referral_code.ilike.%${term}%`);
     }
     query
       .order("created_at", { ascending: false })
@@ -62,16 +62,16 @@ export function UsersPage() {
       <PageHeader
         eyebrow="Customers"
         title="People using Pay2Smart"
-        subtitle="Search by mobile number, name or referral code. Open a profile to adjust the wallet."
+        subtitle="Search by mobile number, email, name or referral code. Open a profile to adjust the wallet."
         action={
           <Button
             variant="outline"
             size="sm"
             icon={<Download size={14} />}
             onClick={() => {
-              const header = ["phone", "name", "balance_inr", "orders", "lifetime_inr", "status", "joined"];
+              const header = ["phone", "email", "name", "balance_inr", "orders", "lifetime_inr", "status", "joined"];
               const lines = rows.map((r) =>
-                [r.phone, JSON.stringify(r.full_name), (r.balance_paise / 100).toFixed(2), r.orders_count, (r.lifetime_paise / 100).toFixed(2), r.status, r.created_at].join(","),
+                [r.phone, r.email, JSON.stringify(r.full_name), (r.balance_paise / 100).toFixed(2), r.orders_count, (r.lifetime_paise / 100).toFixed(2), r.status, r.created_at].join(","),
               );
               const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv" });
               const a = document.createElement("a");
@@ -90,7 +90,7 @@ export function UsersPage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[240px] flex-1">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search mobile, name or referral code…" className="pl-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search mobile, email, name or referral code…" className="pl-9" />
           </div>
           <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} className="w-auto min-w-[140px]">
             <option value="">All statuses</option>
@@ -111,10 +111,11 @@ export function UsersPage() {
           <EmptyState icon={<Users size={20} />} title="No customers found" description="Customers appear after they create an account in the app." />
         ) : (
           <TableWrap>
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="w-full min-w-[940px] text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="px-5 py-3 font-semibold">Customer</th>
+                  <th className="px-3 py-3 font-semibold">Phone</th>
                   <th className="px-3 py-3 font-semibold">Referral</th>
                   <th className="px-3 py-3 text-right font-semibold">Wallet</th>
                   <th className="px-3 py-3 text-right font-semibold">Orders</th>
@@ -137,10 +138,11 @@ export function UsersPage() {
                         </span>
                         <div>
                           <p className="text-xs font-semibold text-slate-800">{u.full_name || "Unnamed customer"}</p>
-                          <p className="text-[11px] text-slate-500">{u.phone}</p>
+                          <p className="text-[11px] text-slate-500">{u.email || "No email"}</p>
                         </div>
                       </div>
                     </td>
+                    <td className="px-3 py-3 text-[11px] text-slate-600">{u.phone || "—"}</td>
                     <td className="px-3 py-3 font-mono text-[11px] text-slate-500">{u.referral_code}</td>
                     <td className="px-3 py-3 text-right text-xs font-bold text-slate-900">{inr(u.balance_paise)}</td>
                     <td className="px-3 py-3 text-right text-xs text-slate-600">{u.orders_count}</td>

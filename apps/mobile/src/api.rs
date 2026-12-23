@@ -48,6 +48,31 @@ impl std::fmt::Display for ApiError {
     }
 }
 
+/// Normalizes an Indian mobile number to `+91XXXXXXXXXX`.
+/// Accepts plain 10-digit input, a leading 0, or a 91 / +91 prefix.
+pub fn normalize_phone(input: &str) -> Option<String> {
+    let digits: String = input.chars().filter(|c| c.is_ascii_digit()).collect();
+    let ten = match digits.len() {
+        10 => digits.as_str(),
+        11 if digits.starts_with('0') => &digits[1..],
+        12 if digits.starts_with("91") => &digits[2..],
+        _ => return None,
+    };
+    if ten.len() == 10 && matches!(ten.as_bytes().first(), Some(b'6'..=b'9')) {
+        Some(format!("+91{ten}"))
+    } else {
+        None
+    }
+}
+
+fn invalid_phone() -> ApiError {
+    ApiError::new(
+        "Enter a valid 10-digit Indian mobile number.",
+        "INVALID_PHONE",
+        400,
+    )
+}
+
 #[derive(Clone)]
 pub struct Api {
     http: Client,
@@ -331,7 +356,13 @@ impl Api {
         }
     }
 
-    pub async fn sign_in(&self, email: &str, password: &str) -> Result<AuthResult, ApiError> {
+    pub async fn sign_in(
+        &self,
+        email: &str,
+        password: &str,
+        phone: &str,
+    ) -> Result<AuthResult, ApiError> {
+        let phone = normalize_phone(phone).ok_or_else(invalid_phone)?;
         let value = self
             .auth_post(
                 "token?grant_type=password",
@@ -353,17 +384,32 @@ impl Api {
             ));
         }
         self.set_token(Some(token.access_token.clone()));
-        let user = self.load_profile().await?;
+        let mut user = self.load_profile().await?;
+        if user.phone != phone {
+            self.set_my_phone(&user.id, &phone).await?;
+            user.phone = phone;
+        }
         Ok(self.session_from(token, user, false))
+    }
+
+    async fn set_my_phone(&self, user_id: &str, phone: &str) -> Result<(), ApiError> {
+        self.patch(
+            "profiles",
+            &format!("id=eq.{}", urlencode(user_id)),
+            json!({ "phone": phone }),
+        )
+        .await
     }
 
     pub async fn sign_up(
         &self,
         email: &str,
         password: &str,
+        phone: &str,
         full_name: &str,
         referral: &str,
     ) -> Result<SignupResult, ApiError> {
+        let phone = normalize_phone(phone).ok_or_else(invalid_phone)?;
         let value = self
             .auth_post(
                 "signup",
@@ -372,6 +418,7 @@ impl Api {
                     "password": password,
                     "data": {
                         "full_name": full_name.trim(),
+                        "phone": phone,
                         "referral_code": referral.trim().to_uppercase(),
                     }
                 }),
@@ -760,12 +807,13 @@ impl Api {
         full_name: &str,
         phone: &str,
     ) -> Result<(), ApiError> {
+        let phone = normalize_phone(phone).ok_or_else(invalid_phone)?;
         self.patch(
             "profiles",
             &format!("id=eq.{}", urlencode(user_id)),
             json!({
                 "full_name": full_name.trim(),
-                "phone": if phone.trim().is_empty() { Value::Null } else { Value::String(phone.trim().to_string()) },
+                "phone": phone,
             }),
         )
         .await
@@ -1152,5 +1200,38 @@ mod auth_error_tests {
         assert_eq!(error.status, 400);
         assert_eq!(error.code, "AUTH");
         assert!(error.message.contains("HTTP 400"));
+    }
+}
+
+#[cfg(test)]
+mod phone_tests {
+    use super::normalize_phone;
+
+    #[test]
+    fn normalizes_indian_mobile_formats() {
+        assert_eq!(
+            normalize_phone("9876543210").as_deref(),
+            Some("+919876543210")
+        );
+        assert_eq!(
+            normalize_phone("+91 98765 43210").as_deref(),
+            Some("+919876543210")
+        );
+        assert_eq!(
+            normalize_phone("09876543210").as_deref(),
+            Some("+919876543210")
+        );
+        assert_eq!(
+            normalize_phone("919876543210").as_deref(),
+            Some("+919876543210")
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_indian_mobile_numbers() {
+        assert_eq!(normalize_phone(""), None);
+        assert_eq!(normalize_phone("12345"), None);
+        assert_eq!(normalize_phone("1234567890"), None);
+        assert_eq!(normalize_phone("+1 415 555 2671"), None);
     }
 }
