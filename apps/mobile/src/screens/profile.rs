@@ -1,5 +1,4 @@
 use dioxus::document;
-use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::api::normalize_phone;
