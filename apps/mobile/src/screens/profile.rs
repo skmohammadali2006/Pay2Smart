@@ -1,4 +1,5 @@
 use dioxus::document;
+use dioxus::document;
 use dioxus::prelude::*;
 
 use crate::api::normalize_phone;
@@ -265,7 +266,6 @@ pub fn ProfilePage() -> Element {
                         ("faq", "Frequently asked questions", "search"),
                         ("refunds", "Refund policy", "refresh"),
                         ("terms", "Terms & Conditions", "receipt"),
-                        ("privacy", "Privacy Policy", "shield"),
                         ("contact", "Contact us", "phone"),
                     ] {
                         button {
@@ -277,6 +277,30 @@ pub fn ProfilePage() -> Element {
                             }
                             Icon { name: "chevron-right".to_string(), size: 16 }
                         }
+                    }
+                    button {
+                        class: "list-item",
+                        onclick: move |_| {
+                            document::eval("window.open('https://betapay.shop/privacy-policy', '_blank');");
+                        },
+                        div { class: "list-icon", Icon { name: "shield".to_string(), size: 18 } }
+                        div { class: "list-body",
+                            div { class: "list-title", "Privacy Policy" }
+                            div { class: "list-sub", "How BetaPay collects and uses your information" }
+                        }
+                        Icon { name: "external-link".to_string(), size: 16 }
+                    }
+                    button {
+                        class: "list-item",
+                        onclick: move |_| {
+                            document::eval("window.open('https://betapay.shop/delete-account', '_blank');");
+                        },
+                        div { class: "list-icon", Icon { name: "user-x".to_string(), size: 18 } }
+                        div { class: "list-body",
+                            div { class: "list-title", "Delete account" }
+                            div { class: "list-sub", "Request deletion of your BetaPay account and data" }
+                        }
+                        Icon { name: "external-link".to_string(), size: 16 }
                     }
                 }
             }
