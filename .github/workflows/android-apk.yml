@@ -2,6 +2,13 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/android-apk.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
 
 permissions:
   contents: read
