@@ -136,11 +136,11 @@ These values are baked into the binary. **Rebuild after changing them.** Only us
 Other app settings live in:
 
 - `apps/mobile/Cargo.toml` — version (`1.0.1`), release profile (size/LTO/strip).
-- `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2smart.app`, icon, min SDK 24, target/compile SDK 36, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
+- `apps/mobile/Dioxus.toml` — app name, bundle identifier `com.betapay.myapp`, icon, min SDK 24, target/compile SDK 36, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
 - `apps/mobile/assets/icon.png` — 512×512 app icon, plus `apps/mobile/assets/logo.svg` for the same mark.
 - `apps/mobile/src/fonts.rs` — Satoshi (Fontshare FFL, see `apps/mobile/assets/fonts/LICENSE-Fontshare.txt`) embedded as four static-weight data URIs (400/500/700/900). Data URIs are used instead of an asset URL because the Dioxus asset resolver serves unknown extensions as `text/html`; static faces are used instead of the variable file because some WebViews reject the `font-weight: 300 900` descriptor and silently fall back to Roboto.
 
-If you change the package id (`in.pay2smart.app`) do it **before** the first Play Store upload; it cannot be changed later.
+If you change the package id (`com.betapay.myapp`) do it **before** the first Play Store upload; it cannot be changed later.
 
 ---
 
@@ -209,7 +209,7 @@ Install it:
 adb install -r path/to/app-debug.apk
 ```
 
-The package id stays `in.pay2smart.app` for Play Store update continuity; the legacy package identifier is intentionally unchanged by the BetaPay rename. Builds from before the earlier package change used `in.pay2back.app`, so they can stay installed side by side until you uninstall the old app. Each CI run signs the debug APK with a fresh key, so uninstall a previous BetaPay debug build before installing a newer one (`adb uninstall in.pay2smart.app`).
+The package id is `com.betapay.myapp`, matching the package reserved in Google Play Console; it cannot be changed after the first release is uploaded. Builds from before the BetaPay rebrand used `in.pay2smart.app` and `in.pay2back.app`, so they install side by side with the Play package until uninstalled. Each CI run signs the debug APK with a fresh key, so uninstall a previous debug build before installing a newer one (`adb uninstall com.betapay.myapp`).
 
 ---
 
@@ -261,7 +261,7 @@ This produces a small, stripped binary. Do not disable LTO unless you are debugg
 - [ ] Legal pages are published.
 - [ ] `version` in `apps/mobile/Cargo.toml` and `ANDROID_VERSION_CODE` are bumped for the store (versionCode must always increase).
 - [ ] The APK/AAB is signed with the release keystore (next section).
-- [ ] `aapt2 dump badging` confirms package `in.pay2smart.app`, label `BetaPay`, minSdk 24, targetSdk 36, compileSdk 36, and no `application-debuggable`.
+- [ ] `aapt2 dump badging` confirms package `com.betapay.myapp`, label `BetaPay`, minSdk 24, targetSdk 36, compileSdk 36, and no `application-debuggable`.
 - [ ] Generated AGP is >= 8.5.1, the Rust `.so` has 16 KB-aligned ELF LOAD segments, and the APK `.so` is stored uncompressed and passes `zipalign -c -P 16 4`.
 
 ---
@@ -373,7 +373,7 @@ Upload the signed `.aab` to Play Console, not the APK. Play Console will re-sign
 `versionCode` must increase for every Play upload. Build it with `ANDROID_VERSION_CODE=<next>` as shown in section 6, and verify the generated module before uploading:
 
 ```bash
-GRADLE=$(grep -Rl 'applicationId = "in.pay2smart.app"' \
+GRADLE=$(grep -Rl 'applicationId = "com.betapay.myapp"' \
   apps/mobile/target/dx/pay2smart/release/android --include='build.gradle.kts' | head -n 1)
 # Example: .../release/android/app/app/build.gradle.kts
 grep -E 'applicationId|versionCode|versionName|minSdk|targetSdk|compileSdk' "$GRADLE"
@@ -405,7 +405,7 @@ The GitHub Actions release workflow performs all these checks automatically and 
 
 Release checklist for the signed bundle:
 
-- Package id is `in.pay2smart.app`, label is `BetaPay`.
+- Package id is `com.betapay.myapp`, label is `BetaPay`.
 - `versionName` matches `apps/mobile/Cargo.toml`; `versionCode` is the new `ANDROID_VERSION_CODE`.
 - `minSdk` is 24; `targetSdk` and `compileSdk` are 36.
 - Only `arm64-v8a` native code is packaged.
@@ -420,10 +420,10 @@ Release checklist for the signed bundle:
 
 ```bash
 adb install -r /tmp/betapay-release-signed.apk
-adb shell am start -n in.pay2smart.app/.MainActivity
+adb shell am start -n com.betapay.myapp/.MainActivity
 ```
 
-The activity name may differ in the generated project; `adb shell monkey -p in.pay2smart.app 1` launches it without knowing the activity.
+The activity name may differ in the generated project; `adb shell monkey -p com.betapay.myapp 1` launches it without knowing the activity.
 
 ### Smoke test on a real device
 
@@ -524,7 +524,7 @@ Pass a higher `version_code` for each new Play upload. The job:
 1. validates the production URL values and anon key role, without printing secrets;
 2. installs JDK 17, Android SDK platform 36, Build Tools 36.0.0, NDK 28.2.13676358, Rust and Dioxus CLI 0.7.4;
 3. builds the release Rust library, applies the BetaPay launcher resources, patches `versionCode`, and runs Gradle `assembleRelease` + `bundleRelease` with the generated Gradle project;
-4. inspects the generated project: asserts package `in.pay2smart.app`, version, minSdk 24, target/compile SDK 36, and AGP >= 8.5.1 (Dioxus 0.7.4 generates 8.7.0), and prints the Gradle wrapper version;
+4. inspects the generated project: asserts package `com.betapay.myapp`, version, minSdk 24, target/compile SDK 36, and AGP >= 8.5.1 (Dioxus 0.7.4 generates 8.7.0), and prints the Gradle wrapper version;
 5. signs the 16 KB-aligned APK with `apksigner` (v1/v2/v3, `zipalign -P 16`) and the AAB with `jarsigner`, then verifies both signatures and that both signer certificates match the upload keystore;
 6. validates APK badging (package, version, label `BetaPay`, minSdk 24, targetSdk 36, compileSdk 36, not debuggable), `arm64-v8a`-only native code, ELF LOAD segment alignment >= 16 KB in both APK and AAB, uncompressed Stored `.so` in the APK, `zipalign -c -P 16 4`, and absence of keystore/`.env` files;
 7. uploads artifact `betapay-android-release-vc<version_code>` containing the signed APK, signed AAB, upload certificate PEM, and `SHA256SUMS.txt` (retained 90 days).

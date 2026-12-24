@@ -3,7 +3,7 @@ package dev.dioxus.main
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 
-typealias BuildConfig = `in`.pay2smart.app.BuildConfig
+typealias BuildConfig = com.betapay.myapp.BuildConfig
 
 class MainActivity : WryActivity() {
     private external fun onBack(): Boolean

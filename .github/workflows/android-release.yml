@@ -184,7 +184,7 @@ jobs:
 
           gradle_files=()
           while IFS= read -r file; do gradle_files+=("$file"); done < <(
-            grep -Rl 'applicationId = "in.pay2smart.app"' \
+            grep -Rl 'applicationId = "com.betapay.myapp"' \
               apps/mobile/target/dx/pay2smart/release/android \
               --include='build.gradle.kts' || true
           )
@@ -198,7 +198,7 @@ jobs:
           grep -Fq "minSdk = 24" "$gradle"
           grep -Fq "targetSdk = 36" "$gradle"
           grep -Fq "compileSdk = 36" "$gradle"
-          echo "Generated Gradle metadata: in.pay2smart.app ${app_version} (${VERSION_CODE}), minSdk 24, target/compile SDK 36"
+          echo "Generated Gradle metadata: com.betapay.myapp ${app_version} (${VERSION_CODE}), minSdk 24, target/compile SDK 36"
 
           # Confirm the generated project meets the Android 16 KB page-size requirements:
           # Android Gradle Plugin 8.5.1+ and an installed NDK r28+.
@@ -357,7 +357,7 @@ jobs:
           {
             echo "## BetaPay Android release"
             echo ""
-            echo "- Package: \`in.pay2smart.app\`"
+            echo "- Package: \`com.betapay.myapp\`"
             echo "- Version: \`${APP_VERSION}\` (versionCode \`${VERSION_CODE}\`)"
             echo "- Toolchain: JDK 17, compile/target SDK 36, Build Tools 36.0.0, NDK 28.2.13676358, AGP \`${AGP_VERSION}\`, Gradle \`${GRADLE_VERSION}\`, Dioxus CLI 0.7.4"
             echo "- 16 KB page-size checks: AGP >= 8.5.1, ELF LOAD segments aligned, APK native library uncompressed and \`zipalign -P 16\` clean"
@@ -386,7 +386,7 @@ jobs:
           aab="$out/$AAB_NAME"
 
           badging="$("$bt/aapt2" dump badging "$apk")"
-          grep -Eq "^package: name='in\.pay2smart\.app' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='36'" <<<"$badging"
+          grep -Eq "^package: name='com\.betapay\.myapp' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='36'" <<<"$badging"
           grep -Eq "^minSdkVersion:'24'" <<<"$badging"
           grep -Eq "^targetSdkVersion:'36'" <<<"$badging"
           grep -Eq "^application-label:'BetaPay'" <<<"$badging"

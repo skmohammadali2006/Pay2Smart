@@ -6,7 +6,7 @@ asset_dir = "assets"
 android_main_activity = "android/MainActivity.kt"
 
 [bundle]
-identifier = "in.pay2smart.app"
+identifier = "com.betapay.myapp"
 publisher = "BetaPay"
 icon = ["assets/icon.png"]
 
