@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">BetaPay</title>
+  <desc id="desc">Recharges and bills, in one place.</desc>
+  <rect width="1200" height="630" fill="#f2f0e9"/>
+  <rect x="720" y="0" width="480" height="630" fill="#24231f"/>
+  <circle cx="988" cy="310" r="198" fill="#302f2a"/>
+  <circle cx="988" cy="310" r="145" fill="none" stroke="#66645d" stroke-width="2"/>
+  <g transform="translate(870 192)">
+    <rect width="236" height="236" rx="28" fill="#f7f5ef"/>
+    <text x="118" y="150" text-anchor="middle" font-family="Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-8" fill="#24231f">BP</text>
+  </g>
+  <g fill="#24231f" font-family="Arial, sans-serif">
+    <text x="88" y="118" font-size="30" font-weight="700" letter-spacing="1">BETAPAY</text>
+    <text x="88" y="275" font-size="74" font-weight="700" letter-spacing="-3">Recharges and</text>
+    <text x="88" y="360" font-size="74" font-weight="700" letter-spacing="-3">bills, in one place.</text>
+    <text x="90" y="444" font-size="25" fill="#65645e">Mobile • DTH • FASTag • Utility bills</text>
+    <text x="90" y="550" font-size="22" fill="#77766e">betapay.shop</text>
+  </g>
+  <text x="988" y="555" text-anchor="middle" fill="#f7f5ef" font-family="Arial, sans-serif" font-size="20" letter-spacing="3">BETAPAY</text>
+</svg>
