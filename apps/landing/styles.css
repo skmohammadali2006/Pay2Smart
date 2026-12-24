@@ -1,6 +1,49 @@
 /* Hallmark · shape: Split hero + product rows · theme: Coral · deal: manual · posture: restrained · genre: modern-minimal · v2.0.0 */
 /* critique: product UI is built from repository features; no supplied screenshots, customer claims, reviews, logos or invented metrics. */
-@import url("/tokens.css");
+:root {
+  --color-paper: oklch(97% 0.006 55);
+  --color-paper-2: oklch(94.5% 0.007 55);
+  --color-paper-3: oklch(91.5% 0.009 55);
+  --color-ink: oklch(21% 0.012 38);
+  --color-ink-2: oklch(29% 0.013 40);
+  --color-muted: oklch(47% 0.013 45);
+  --color-rule: oklch(87% 0.009 55);
+  --color-rule-2: oklch(81% 0.011 55);
+  --color-accent: oklch(74% 0.125 30);
+  --color-accent-ink: oklch(21% 0.012 38);
+  --color-accent-2: oklch(54% 0.165 29);
+  --color-focus: oklch(54% 0.17 30);
+  --color-cotton: oklch(98.8% 0.0045 80);
+  --color-desk: oklch(94.3% 0.008 64);
+  --color-print: oklch(23% 0.012 38);
+  --color-board: oklch(22% 0.011 40);
+  --color-board-type: oklch(96.5% 0.006 70);
+  --color-board-muted: oklch(83% 0.008 70);
+  --color-board-rule: oklch(100% 0.005 80 / 0.22);
+  --color-board-step-border: oklch(100% 0.005 80 / 0.3);
+  --color-paid: oklch(55.5% 0.15 33);
+  --font-display: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-card: 8px;
+  --radius-input: 6px;
+  --rule-hair: 1px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --container: 1180px;
+  --gutter: 28px;
+  --shadow-stock: 0 1px 0 oklch(30% 0.01 45 / 0.12), 5px 7px 16px oklch(30% 0.01 45 / 0.10);
+  --edge-stock: inset 0 1px 0 oklch(100% 0.005 80 / 0.9), inset 0 -1px 0 oklch(32% 0.03 50 / 0.07), 0 0 0 0.5px oklch(32% 0.03 50 / 0.16);
+  --dur-micro: 120ms;
+  --dur-short: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
 
 /* Self-hosted Satoshi, four static faces (variable-face descriptors fall back
    to the system font on some engines). */
