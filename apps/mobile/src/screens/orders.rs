@@ -185,7 +185,9 @@ pub fn OrderDetailPage(order: Order) -> Element {
             };
             refreshing.set(false);
             if let Ok(fresh) = result {
-                let settled = fresh.status == "success" || fresh.status == "failed" || fresh.status == "refunded";
+                let settled = fresh.status == "success"
+                    || fresh.status == "failed"
+                    || fresh.status == "refunded";
                 current.set(fresh);
                 if pending_before && settled {
                     app.refresh_home_data().await;

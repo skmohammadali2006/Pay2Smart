@@ -29,7 +29,7 @@ import {
 } from "../components/ui";
 
 const emptyBanner: Banner = {
-  id: "", title: "", subtitle: "", eyebrow: "Pay2Smart offer", image_url: null,
+  id: "", title: "", subtitle: "", eyebrow: "BetaPay offer", image_url: null,
   action_type: "none", action_value: null,
   bg_start: "#FF7A18", bg_end: "#D92D6B", text_color: "#FFFFFF", accent_color: "#FFE28A",
   sort_order: 0, is_active: true, is_coming_soon: false,
@@ -76,7 +76,7 @@ function onColor(hex: string): string {
 function bannerWithDefaults(banner: Banner): Banner {
   return {
     ...banner,
-    eyebrow: banner.eyebrow ?? "Pay2Smart offer",
+    eyebrow: banner.eyebrow ?? "BetaPay offer",
     bg_start: safeHex(banner.bg_start, "#FF7A18"),
     bg_end: safeHex(banner.bg_end, "#D92D6B"),
     text_color: safeHex(banner.text_color, "#FFFFFF"),
@@ -118,7 +118,7 @@ const emptyPage: ContentDoc = {
 const STANDARD_PAGES = [
   { slug: "privacy", title: "Privacy Policy" },
   { slug: "terms", title: "Terms & Conditions" },
-  { slug: "about", title: "About Pay2Smart" },
+  { slug: "about", title: "About BetaPay" },
   { slug: "refunds", title: "Refund Policy" },
   { slug: "contact", title: "Contact Us" },
   { slug: "faq", title: "Frequently Asked Questions" },
@@ -336,7 +336,7 @@ export function ContentPage() {
                       className="max-w-[70%] truncate rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest"
                       style={{ backgroundColor: accent, color: onColor(accent) }}
                     >
-                      {b.eyebrow || "Pay2Smart offer"}
+                      {b.eyebrow || "BetaPay offer"}
                     </span>
                     <span
                       className="grid h-7 w-7 place-items-center rounded-full text-xs font-bold"
@@ -443,7 +443,7 @@ export function ContentPage() {
                   className="max-w-[75%] truncate rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest"
                   style={{ backgroundColor: accent, color: onColor(accent) }}
                 >
-                  {form.eyebrow.trim() || "Pay2Smart offer"}
+                  {form.eyebrow.trim() || "BetaPay offer"}
                 </span>
                 <span
                   className="grid h-7 w-7 place-items-center rounded-full text-sm font-bold"
@@ -525,7 +525,7 @@ export function ContentPage() {
                 <Input
                   value={form.eyebrow}
                   maxLength={32}
-                  placeholder="Pay2Smart offer"
+                  placeholder="BetaPay offer"
                   onChange={(e) => setForm({ ...form, eyebrow: e.target.value })}
                 />
               </Field>
@@ -658,7 +658,7 @@ export function ContentPage() {
                 value={pageForm.body}
                 onChange={(e) => setPageForm({ ...pageForm, body: e.target.value })}
                 className="min-h-72 font-normal leading-relaxed"
-                placeholder={"Pay2Smart respects your privacy…\n\nWe collect only the information needed…"}
+                placeholder={"BetaPay respects your privacy…\n\nWe collect only the information needed…"}
               />
             </Field>
             <Toggle checked={pageForm.is_active} onChange={(v) => setPageForm({ ...pageForm, is_active: v })} label="Published in the app" />

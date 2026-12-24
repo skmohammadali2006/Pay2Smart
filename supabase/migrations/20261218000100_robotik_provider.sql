@@ -1,4 +1,4 @@
--- Pay2Smart — Robotik / LAPU recharge integration
+-- BetaPay — Robotik / LAPU recharge integration
 --
 -- Adds provider tracking fields to orders, per-operator Robotik codes, safe
 -- pending settlement (status check) RPCs and fixes coupon/cashback accounting:

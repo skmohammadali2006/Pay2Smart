@@ -276,7 +276,7 @@ pub fn AuthPage() -> Element {
                     onclick: move |_| {
                         if busy() { return; }
                         let Some(api) = app.client() else {
-                            error.set(Some("Pay2Smart is not configured.".into()));
+                            error.set(Some("BetaPay is not configured.".into()));
                             return;
                         };
                         let email_value = email().trim().to_string();

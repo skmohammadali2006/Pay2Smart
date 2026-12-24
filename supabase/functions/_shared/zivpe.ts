@@ -120,7 +120,7 @@ function isServiceUnavailable(raw: RawResponse): boolean {
  *   ZIVPE_ENABLED_CATEGORIES — optional comma list overriding the services
  *                              currently enabled on the token
  *
- * Amounts are always stored in paise inside Pay2Smart and converted to rupees
+ * Amounts are always stored in paise inside BetaPay and converted to rupees
  * only at this boundary. `api_order_id` is our order number; a pending order
  * is settled by check_status or the callback and is never resubmitted.
  */

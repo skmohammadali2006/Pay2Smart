@@ -33,9 +33,9 @@ async function bootstrapProfile(user: {
   user_metadata?: Record<string, unknown> | null;
 }): Promise<Customer | null> {
   const meta = user.user_metadata ?? {};
-  const name = String(meta.full_name ?? meta.name ?? "").trim() || "Pay2Smart user";
+  const name = String(meta.full_name ?? meta.name ?? "").trim() || "BetaPay user";
   const phone = String(user.phone ?? meta.phone ?? "").trim() || null;
-  const email = user.email?.trim() || `${user.id}@phone.pay2smart.in`;
+  const email = user.email?.trim() || `${user.id}@phone.betapay.in`;
   const referral = user.id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
   const { data, error } = await admin

@@ -1,4 +1,4 @@
--- Pay2Smart — business functions
+-- BetaPay — business functions
 -- SECURITY DEFINER functions are the only way money moves. They are owned by
 -- postgres and are not callable by app users unless explicitly granted.
 
@@ -81,7 +81,7 @@ begin
     new.id,
     coalesce(new.email, ''),
     v_phone,
-    left(coalesce(nullif(v_name, ''), 'Pay2Smart user'), 60),
+    left(coalesce(nullif(v_name, ''), 'BetaPay user'), 60),
     public.make_referral_code(new.id::text)
   )
   on conflict (id) do nothing;
@@ -105,7 +105,7 @@ begin
   end if;
 
   insert into public.notifications (user_id, title, body, action_type)
-  values (new.id, 'Welcome to Pay2Smart',
+  values (new.id, 'Welcome to BetaPay',
           'Your wallet is ready. Add money with UPI and pay any recharge or bill in seconds.',
           'wallet');
 
@@ -689,7 +689,7 @@ begin
 
   insert into public.notifications (user_id, title, body, action_type, action_value)
   values (v_topup.user_id, 'Money added to wallet',
-          format('₹%s was credited to your Pay2Smart wallet.',
+          format('₹%s was credited to your BetaPay wallet.',
                  to_char(v_topup.amount_paise / 100.0, 'FM999999990.00')),
           'wallet', null);
 

@@ -38,7 +38,7 @@ export function LoginPage() {
             <BrandMark className="h-[18px] w-[30px]" />
           </span>
           <div>
-            <p className="text-lg font-extrabold tracking-tight">Pay2Smart</p>
+            <p className="text-lg font-extrabold tracking-tight">BetaPay</p>
             <p className="text-[11px] font-medium text-slate-300">Operations console</p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export function LoginPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F33]">
               <BrandMark className="h-[15px] w-6" />
             </span>
-            <span className="text-sm font-extrabold">Pay2Smart Admin</span>
+            <span className="text-sm font-extrabold">BetaPay Admin</span>
           </div>
 
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Welcome back</h2>

@@ -1,11 +1,11 @@
--- Pay2Smart — customisable colourful home offer banners
+-- BetaPay — customisable colourful home offer banners
 --
 -- Adds editable copy and colour controls to public.banners. The mobile home
 -- carousel renders these fields directly, so staff can create a branded banner
 -- from Admin → Content → Banners without shipping an app update.
 
 alter table public.banners
-  add column if not exists eyebrow text not null default 'Pay2Smart offer',
+  add column if not exists eyebrow text not null default 'BetaPay offer',
   add column if not exists bg_start text not null default '#FF6A3D',
   add column if not exists bg_end text not null default '#D62976',
   add column if not exists text_color text not null default '#FFFFFF',

@@ -68,7 +68,7 @@ const NAV = [
 ];
 
 const PAGE_INFO: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Overview", subtitle: "A clear view of activity across Pay2Smart." },
+  "/": { title: "Overview", subtitle: "A clear view of activity across BetaPay." },
   "/orders": { title: "Orders", subtitle: "Track recharge requests, outcomes and customer receipts." },
   "/users": { title: "Customers", subtitle: "Customer accounts, wallet status and activity." },
   "/topups": { title: "Top-ups & UTR", subtitle: "Review payment proofs and manage wallet credits." },
@@ -132,7 +132,7 @@ export function Layout() {
 
   const role = staff?.role ?? "";
   const routeKey = location.pathname.startsWith("/users/") ? "/users" : location.pathname;
-  const page = PAGE_INFO[routeKey] ?? { title: "Pay2Smart", subtitle: "Operations workspace." };
+  const page = PAGE_INFO[routeKey] ?? { title: "BetaPay", subtitle: "Operations workspace." };
   const dateLabel = new Intl.DateTimeFormat("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -154,7 +154,7 @@ export function Layout() {
             <BrandMark />
           </div>
           <div className="admin-brand-copy">
-            <span className="admin-brand-name">Pay2Smart</span>
+            <span className="admin-brand-name">BetaPay</span>
             <span className="admin-brand-caption">Control centre</span>
           </div>
           <button
@@ -210,7 +210,7 @@ export function Layout() {
           <div className="admin-sidebar-status">
             <div>
               <strong>{maintenance ? "Maintenance enabled" : "Workspace ready"}</strong>
-              <small>{mode === "live" ? "Live provider mode" : mode === "demo" ? "Demo provider mode" : "Pay2Smart admin"}</small>
+              <small>{mode === "live" ? "Live provider mode" : mode === "demo" ? "Demo provider mode" : "BetaPay admin"}</small>
             </div>
           </div>
 
@@ -260,7 +260,7 @@ export function Layout() {
             </button>
             <div className="admin-heading-copy">
               <div className="admin-breadcrumb">
-                <span>Pay2Smart</span>
+                <span>BetaPay</span>
                 <ChevronRight size={13} />
                 <strong>{page.title}</strong>
               </div>
@@ -299,7 +299,7 @@ export function Layout() {
         </main>
 
         <footer className="admin-footer">
-          <span>Pay2Smart Admin</span>
+          <span>BetaPay Admin</span>
           <span>Secure operations workspace</span>
           <span className="admin-footer-spacer" />
           <span><CircleDollarSign size={13} /> INR. Paise ledger</span>

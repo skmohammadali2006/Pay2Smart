@@ -27,7 +27,7 @@ impl ApiError {
 
     pub fn offline() -> Self {
         Self::new(
-            "Could not reach Pay2Smart. Check your internet connection and try again.",
+            "Could not reach BetaPay. Check your internet connection and try again.",
             "NETWORK",
             0,
         )
@@ -35,7 +35,7 @@ impl ApiError {
 
     pub fn config() -> Self {
         Self::new(
-            "Pay2Smart is not configured yet. Set PAY2SMART_SUPABASE_URL and PAY2SMART_SUPABASE_ANON_KEY.",
+            "BetaPay is not configured yet. Set PAY2SMART_SUPABASE_URL and PAY2SMART_SUPABASE_ANON_KEY.",
             "NOT_CONFIGURED",
             0,
         )
@@ -240,7 +240,7 @@ impl Api {
         response
             .json::<T>()
             .await
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0))
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0))
     }
 
     async fn patch(&self, path: &str, query: &str, body: Value) -> Result<(), ApiError> {
@@ -276,11 +276,11 @@ impl Api {
         let text = response.text().await.unwrap_or_default();
         if text.trim().is_empty() {
             return serde_json::from_str::<T>("null").map_err(|_| {
-                ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0)
+                ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0)
             });
         }
         serde_json::from_str::<T>(&text)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0))
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0))
     }
 
     async fn function(&self, name: &str, body: Value) -> Result<Value, ApiError> {
@@ -299,7 +299,7 @@ impl Api {
         response
             .json::<Value>()
             .await
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0))
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0))
     }
 
     /* --------------------------------------------------------------------- */
@@ -328,7 +328,7 @@ impl Api {
             return Ok(Value::Null);
         }
         serde_json::from_str::<Value>(&text)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0))
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0))
     }
 
     async fn load_profile(&self) -> Result<User, ApiError> {
@@ -564,8 +564,11 @@ impl Api {
         match rows {
             Ok(rows) => Ok(rows),
             Err(_) => {
-                self.get("circles", "select=code,name,sort_order&is_active=eq.true&order=sort_order")
-                    .await
+                self.get(
+                    "circles",
+                    "select=code,name,sort_order&is_active=eq.true&order=sort_order",
+                )
+                .await
             }
         }
     }
@@ -723,13 +726,10 @@ impl Api {
     /// for other orders it returns the latest database row.
     pub async fn refresh_order(&self, id: &str) -> Result<Order, ApiError> {
         let value = self
-            .function(
-                "recharge",
-                json!({ "action": "status", "order_id": id }),
-            )
+            .function("recharge", json!({ "action": "status", "order_id": id }))
             .await?;
         let envelope: OrderEnvelope = serde_json::from_value(value)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected order.", "PARSE", 0))?;
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected order.", "PARSE", 0))?;
         envelope
             .order
             .ok_or_else(|| ApiError::new("Order not found.", "ORDER_NOT_FOUND", 404))
@@ -927,7 +927,7 @@ impl Api {
             )
             .await?;
         let envelope: OrderEnvelope = serde_json::from_value(value)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected order.", "PARSE", 0))?;
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected order.", "PARSE", 0))?;
         envelope
             .order
             .ok_or_else(|| ApiError::new("Order could not be created.", "ORDER_FAILED", 400))
@@ -941,7 +941,7 @@ impl Api {
             )
             .await?;
         serde_json::from_value(value)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected top-up.", "PARSE", 0))
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected top-up.", "PARSE", 0))
     }
 
     pub async fn topup_proof(
@@ -972,7 +972,7 @@ impl Api {
             )
             .await?;
         let envelope: BalanceEnvelope = serde_json::from_value(value)
-            .map_err(|_| ApiError::new("Pay2Smart returned an unexpected response.", "PARSE", 0))?;
+            .map_err(|_| ApiError::new("BetaPay returned an unexpected response.", "PARSE", 0))?;
         Ok(envelope.wallet_balance.unwrap_or(0))
     }
 }

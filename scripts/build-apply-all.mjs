@@ -17,7 +17,7 @@ if (files.length === 0) {
 }
 
 const parts = [
-  `-- Pay2Smart — one-shot Supabase setup
+  `-- BetaPay — one-shot Supabase setup
 -- Paste this entire file into Supabase Dashboard → SQL Editor → New query → Run.
 -- It applies the ${files.length} migrations in order, then backfills profiles and
 -- wallets for Auth users that were created before the trigger existed. Safe to
@@ -46,13 +46,13 @@ parts.push(`
 -- ===========================================================================
 
 insert into public.notifications (user_id, title, body, action_type)
-select p.id, 'Welcome to Pay2Smart',
+select p.id, 'Welcome to BetaPay',
        'Your wallet is ready. Add money with UPI and pay any recharge or bill in seconds.',
        'wallet'
 from public.profiles p
 where not exists (
   select 1 from public.notifications n
-  where n.user_id = p.id and n.title = 'Welcome to Pay2Smart'
+  where n.user_id = p.id and n.title = 'Welcome to BetaPay'
 );
 
 -- Ask PostgREST to pick up the new functions immediately.

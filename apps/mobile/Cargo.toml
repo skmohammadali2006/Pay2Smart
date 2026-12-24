@@ -1,9 +1,9 @@
 [package]
 name = "pay2smart"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT"
-description = "Pay2Smart — India-first mobile recharge and bill payments"
+description = "BetaPay — India-first mobile recharge and bill payments"
 
 [features]
 # The Dioxus CLI enables the right renderer for each platform:

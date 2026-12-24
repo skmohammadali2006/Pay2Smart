@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::models::StoredSession;
 
 const SESSION_KEY: &str = "pay2smart.session.v1";
-/// Sessions saved before the Pay2Smart rename stay usable after an update.
+/// Sessions saved before the BetaPay rename stay usable after an update.
 const LEGACY_SESSION_KEYS: [&str; 2] = ["pay2back.session.v1", "rechargepay.session.v1"];
 
 /// Persist the Supabase session payload in the WebView's local storage.

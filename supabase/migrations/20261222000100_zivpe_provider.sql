@@ -1,4 +1,4 @@
--- Pay2Smart — ZivPe provider for every service except Vi and Jio mobile recharge
+-- BetaPay — ZivPe provider for every service except Vi and Jio mobile recharge
 --
 -- Routing (live mode):
 --   * mobile recharge with operator jio or vi  -> Robotik / LAPU
@@ -8,7 +8,7 @@
 -- and bill_pay operator_code for bill services). Codes change over time, so
 -- they live in the catalogue tables and can be edited in Admin -> Services.
 --
--- ZivPe amounts are sent in rupees; Pay2Smart still stores integer paise.
+-- ZivPe amounts are sent in rupees; BetaPay still stores integer paise.
 -- `api_order_id` is always our order number, which makes retries safe: a
 -- pending order is only ever settled through check_status / callback.
 

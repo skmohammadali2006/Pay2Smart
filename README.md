@@ -1,6 +1,6 @@
-# Pay2Smart
+# BetaPay
 
-Pay2Smart is an India-first recharge and bill-payment product:
+BetaPay is an India-first recharge and bill-payment product:
 
 - **Mobile app** — a native Android app written in Rust with Dioxus 0.7 (no Flutter, no React Native, no WebView wrapper around a website). It talks to Supabase Auth and REST directly and to Supabase Edge Functions for money movement.
 - **Backend** — Supabase Postgres with row-level security, `SECURITY DEFINER` money functions, and Deno edge functions for recharges, top-ups, support and media uploads.
@@ -136,7 +136,7 @@ The repository includes a manual **Build Android APK** workflow at
    - `PAY2SMART_SUPABASE_ANON_KEY`
    - `PAY2SMART_FUNCTIONS_URL`
 3. Open **Actions → Build Android APK → Run workflow** and choose the `main` branch.
-4. When it completes, download the `pay2smart-android-test` artifact. It contains the APK for testing; it is not a Play Store release.
+4. When it completes, download the `betapay-android-test` artifact. It contains the APK for testing; it is not a Play Store release.
 
 The workflow installs Java, Android SDK/NDK, Rust and Dioxus CLI on GitHub's runner. It builds the Android app and retains the artifact for 14 days. The anon key is intended for client use; never add the Supabase service-role key as a workflow secret or app build value.
 
@@ -148,10 +148,10 @@ Add these repository secrets (the Supabase three fall back to existing legacy na
 
 - `PAY2SMART_RELEASE_KEYSTORE_BASE64` — single-line base64 of the upload keystore
 - `PAY2SMART_RELEASE_STORE_PASSWORD`
-- `PAY2SMART_RELEASE_KEY_ALIAS` — `pay2smart`
+- `PAY2SMART_RELEASE_KEY_ALIAS` — `pay2smart` (legacy alias kept for signing continuity)
 - `PAY2SMART_RELEASE_KEY_PASSWORD`
 
-Run **Actions → Build Signed Android Release → Run workflow**, entering the next `version_code`, then download artifact `pay2smart-android-release-vc<version_code>`. It contains the signed release APK (for installation/testing), the signed AAB (upload to Play Console), the upload certificate PEM, and `SHA256SUMS.txt`. Full setup and local signing commands are in [docs/android-build.md](docs/android-build.md#6-release-build).
+Run **Actions → Build Signed Android Release → Run workflow**, entering the next `version_code`, then download artifact `betapay-android-release-vc<version_code>`. It contains the signed release APK (for installation/testing), the signed AAB (upload to Play Console), the upload certificate PEM, and `SHA256SUMS.txt`. Full setup and local signing commands are in [docs/android-build.md](docs/android-build.md#6-release-build).
 
 ### 7. Deploy the admin
 

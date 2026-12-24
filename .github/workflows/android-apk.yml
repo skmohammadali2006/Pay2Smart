@@ -98,7 +98,7 @@ jobs:
         working-directory: apps/mobile
         run: dx build --platform android --target aarch64-linux-android
 
-      - name: Apply Pay2Smart launcher icon
+      - name: Apply BetaPay launcher icon
         run: node scripts/android-launcher-icon.mjs debug
 
       - name: Locate APK
@@ -118,7 +118,7 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: pay2smart-android-test
+          name: betapay-android-test
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14

@@ -261,7 +261,7 @@ pub fn ProfilePage() -> Element {
                         Icon { name: "chevron-right".to_string(), size: 16 }
                     }
                     for (slug, title, icon) in [
-                        ("about", "About Pay2Smart", "info"),
+                        ("about", "About BetaPay", "info"),
                         ("faq", "Frequently asked questions", "search"),
                         ("refunds", "Refund policy", "refresh"),
                         ("terms", "Terms & Conditions", "receipt"),
@@ -373,7 +373,7 @@ pub fn TpinPage(required: bool) -> Element {
                         div { class: "list-icon emerald", Icon { name: "lock".to_string(), size: 20 } }
                         div { class: "list-body",
                             div { class: "list-title", "Create your payment TPIN" }
-                            div { class: "list-sub", "Finish setting up your Pay2Smart account with a 4-digit TPIN. It authorises every wallet payment." }
+                            div { class: "list-sub", "Finish setting up your BetaPay account with a 4-digit TPIN. It authorises every wallet payment." }
                         }
                     }
                 }
@@ -383,7 +383,7 @@ pub fn TpinPage(required: bool) -> Element {
                         div { class: "list-icon emerald", Icon { name: "lock".to_string(), size: 20 } }
                         div { class: "list-body",
                             div { class: "list-title", "Keep it private" }
-                            div { class: "list-sub", "Your TPIN authorises wallet debits. Pay2Smart staff will never ask for it." }
+                            div { class: "list-sub", "Your TPIN authorises wallet debits. BetaPay staff will never ask for it." }
                         }
                     }
                 }

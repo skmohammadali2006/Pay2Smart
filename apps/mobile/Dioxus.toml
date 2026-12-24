@@ -1,5 +1,5 @@
 [application]
-name = "Pay2Smart"
+name = "BetaPay"
 default_platform = "web"
 out_dir = "dist"
 asset_dir = "assets"
@@ -7,7 +7,7 @@ android_main_activity = "android/MainActivity.kt"
 
 [bundle]
 identifier = "in.pay2smart.app"
-publisher = "Pay2Smart"
+publisher = "BetaPay"
 icon = ["assets/icon.png"]
 
 [android]
@@ -16,11 +16,11 @@ target_sdk = 36
 compile_sdk = 36
 
 [android.permissions]
-"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from Pay2Smart." }
+"android.permission.INTERNET" = { description = "Load recharges, bills and wallet balances from BetaPay." }
 "android.permission.ACCESS_NETWORK_STATE" = { description = "Show a clear message when the phone is offline." }
 
 [web.app]
-title = "Pay2Smart"
+title = "BetaPay"
 
 [web.resource]
 style = []

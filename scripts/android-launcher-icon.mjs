@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Dioxus CLI 0.7 generates its own green Android launcher icon and ignores
-// `[bundle] icon`. After `dx build`, overlay our Pay2Smart resources on the
+// `[bundle] icon`. After `dx build`, overlay our BetaPay resources on the
 // generated Gradle project and let Gradle package it again.
 //
 // Usage: node scripts/android-launcher-icon.mjs [debug|release]
@@ -84,7 +84,7 @@ for (const project of projects) {
     }
   }
   cpSync(sourceRes, res, { recursive: true, force: true });
-  console.log(`Applied Pay2Smart launcher resources to ${project}`);
+  console.log(`Applied BetaPay launcher resources to ${project}`);
 
   const gradleFile = join(project, "app", "build.gradle.kts");
   let gradle = readFileSync(gradleFile, "utf8");

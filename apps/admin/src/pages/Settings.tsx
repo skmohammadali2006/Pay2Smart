@@ -67,6 +67,8 @@ export function SettingsPage() {
         const text = {
           app_name: brandName(s.app_name),
           app_tagline: replaceBrand(s.app_tagline),
+          support_email: replaceBrand(s.support_email),
+          upi_vpa: replaceBrand(s.upi_vpa),
           upi_name: brandName(s.upi_name),
           upi_instructions: replaceBrand(s.upi_instructions),
           announcement: replaceBrand(s.announcement),
@@ -75,6 +77,8 @@ export function SettingsPage() {
         setLegacyBrand(
           hasLegacyBrand(s.app_name) ||
             hasLegacyBrand(s.app_tagline) ||
+            hasLegacyBrand(s.support_email) ||
+            hasLegacyBrand(s.upi_vpa) ||
             hasLegacyBrand(s.upi_name) ||
             hasLegacyBrand(s.upi_instructions) ||
             hasLegacyBrand(s.announcement) ||
@@ -86,8 +90,8 @@ export function SettingsPage() {
           signup_enabled: s.signup_enabled,
           support_whatsapp: s.support_whatsapp,
           support_phone: s.support_phone,
-          support_email: s.support_email,
-          upi_vpa: s.upi_vpa,
+          support_email: text.support_email,
+          upi_vpa: text.upi_vpa,
           upi_name: text.upi_name,
           upi_qr_url: s.upi_qr_url,
           upi_instructions: text.upi_instructions,
@@ -131,8 +135,8 @@ export function SettingsPage() {
         signup_enabled: f.signup_enabled,
         support_whatsapp: f.support_whatsapp.replace(/\D/g, ""),
         support_phone: f.support_phone.trim(),
-        support_email: f.support_email.trim(),
-        upi_vpa: f.upi_vpa.trim(),
+        support_email: replaceBrand(f.support_email).trim(),
+        upi_vpa: replaceBrand(f.upi_vpa).trim(),
         upi_name: brandName(f.upi_name),
         upi_qr_url: f.upi_qr_url.trim(),
         upi_instructions: replaceBrand(f.upi_instructions).trim(),
@@ -169,8 +173,8 @@ export function SettingsPage() {
       push({
         title: total ? "Old brand names fixed" : "Nothing to fix",
         description: total
-          ? `Updated ${total} stored ${total === 1 ? "record" : "records"} to Pay2Smart.`
-          : "Every stored name already says Pay2Smart.",
+          ? `Updated ${total} stored ${total === 1 ? "record" : "records"} to BetaPay.`
+          : "Every stored name already says BetaPay.",
       });
       setLegacyBrand(false);
       setUpdatedAt(new Date().toISOString());
@@ -232,8 +236,8 @@ export function SettingsPage() {
         <Card className="mb-4 flex items-start gap-3 border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           <Info size={16} className="mt-0.5 shrink-0 text-slate-500" />
           <p>
-            This row still contains the old <strong>Pay2Back</strong> name. The fields below already show{" "}
-            <strong>Pay2Smart</strong> — press <strong>Save changes</strong> to write it to the database.
+            This row still contains an old brand name. The fields below already show{" "}
+            <strong>BetaPay</strong> — press <strong>Save changes</strong> to write it to the database.
           </p>
         </Card>
       ) : null}
@@ -243,7 +247,7 @@ export function SettingsPage() {
           <CardHeader title="App identity & support" subtitle="Used across the app and WhatsApp help" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label="App name" hint="Shown on the splash, login and receipts">
-              <Input value={form.app_name} onChange={(e) => set("app_name", e.target.value)} placeholder="Pay2Smart" />
+              <Input value={form.app_name} onChange={(e) => set("app_name", e.target.value)} placeholder="BetaPay" />
             </Field>
             <Field label="Tagline" hint="Shown under the logo on the splash and login screens">
               <Input value={form.app_tagline} onChange={(e) => set("app_tagline", e.target.value)} placeholder="Every bill. One wallet." />
@@ -447,7 +451,7 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-semibold text-slate-800">Old brand text</p>
               <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                Rewrites “Pay2Back” and “RechargePay” in settings, content pages, offers and coupons. Sent
+                Rewrites “Pay2Smart”, “Pay2Back” and “RechargePay” in settings, content pages, offers and coupons. Sent
                 notifications keep the wording they were delivered with.
               </p>
             </div>

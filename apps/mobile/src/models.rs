@@ -126,7 +126,7 @@ pub struct PublicSettings {
 impl Default for PublicSettings {
     fn default() -> Self {
         Self {
-            app_name: "Pay2Smart".to_string(),
+            app_name: "BetaPay".to_string(),
             app_tagline: String::new(),
             support_whatsapp: String::new(),
             support_phone: String::new(),
@@ -152,20 +152,25 @@ impl Default for PublicSettings {
     }
 }
 
-/// Copy written before the Pay2Smart rename can still arrive from a database
+/// Copy written before the BetaPay rename can still arrive from a database
 /// row, a stored notification or an edge function that has not been redeployed
 /// yet. Render the current brand in every case.
 pub fn brand_copy(text: &str) -> String {
-    text.replace("RechargePay", "Pay2Smart")
-        .replace("rechargepay", "pay2smart")
-        .replace("Pay2Back", "Pay2Smart")
-        .replace("pay2back", "pay2smart")
+    text.replace("Pay2Smart", "BetaPay")
+        .replace("pay2smart", "betapay")
+        .replace("PAY2SMART", "BETAPAY")
+        .replace("RechargePay", "BetaPay")
+        .replace("rechargepay", "betapay")
+        .replace("RECHARGEPAY", "BETAPAY")
+        .replace("Pay2Back", "BetaPay")
+        .replace("pay2back", "betapay")
+        .replace("PAY2BACK", "BETAPAY")
 }
 
 impl PublicSettings {
     pub fn display_name(&self) -> String {
         if self.app_name.trim().is_empty() {
-            "Pay2Smart".to_string()
+            "BetaPay".to_string()
         } else {
             brand_copy(&self.app_name)
         }
@@ -178,7 +183,7 @@ impl PublicSettings {
         format!(
             "https://wa.me/{}?text={}",
             number,
-            urlencode("Hi Pay2Smart support, I need help with my account.")
+            urlencode("Hi BetaPay support, I need help with my account.")
         )
     }
 }
@@ -644,18 +649,25 @@ mod brand_tests {
     #[test]
     fn normalises_legacy_brand_copy() {
         assert_eq!(
+            brand_copy("Pay2Smart respects your privacy."),
+            "BetaPay respects your privacy."
+        );
+        assert_eq!(brand_copy("care@pay2smart.example"), "care@betapay.example");
+        assert_eq!(
             brand_copy("RechargePay respects your privacy."),
-            "Pay2Smart respects your privacy."
+            "BetaPay respects your privacy."
         );
         assert_eq!(
             brand_copy("care@rechargepay.example"),
-            "care@pay2smart.example"
+            "care@betapay.example"
         );
         assert_eq!(
             brand_copy("Pay2Back respects your privacy."),
-            "Pay2Smart respects your privacy."
+            "BetaPay respects your privacy."
         );
-        assert_eq!(brand_copy("pay2back.in"), "pay2smart.in");
+        assert_eq!(brand_copy("pay2back.in"), "betapay.in");
+        assert_eq!(brand_copy("pay2smart.shop"), "betapay.shop");
+        assert_eq!(brand_copy("PAY2SMART"), "BETAPAY");
         assert_eq!(brand_copy(""), "");
     }
 }

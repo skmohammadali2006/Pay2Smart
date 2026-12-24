@@ -1,4 +1,4 @@
-# Supabase setup — from zero to a working Pay2Smart backend
+# Supabase setup — from zero to a working BetaPay backend
 
 This guide assumes you have never created a Supabase project. It ends with:
 
@@ -18,9 +18,9 @@ Everything is done either in the **Supabase dashboard** or with the **Supabase C
 
 1. Open <https://supabase.com/dashboard> and sign in (GitHub is fine).
 2. Click **New project**.
-3. Choose your organisation. If you do not have one, create one with any name (for example `Pay2Smart`).
+3. Choose your organisation. If you do not have one, create one with any name (for example `BetaPay`).
 4. Fill in:
-   - **Name:** `pay2smart` (or `pay2smart-prod`)
+   - **Name:** `betapay` (or `betapay-prod`)
    - **Database password:** click **Generate a password** and save it in your password manager. You will need it for `supabase link` and `db push`.
    - **Region:** `Mumbai (ap-south-1)` for Indian customers. This matters for latency and for keeping data in India.
    - **Plan:** Free to start. Upgrade to Pro before you handle real money (daily backups, no project pause).
@@ -89,9 +89,9 @@ The migrations must run **in filename order**:
 2. `20261212000200_functions.sql` — money engine, auth trigger, RPCs, views
 3. `20261212000300_rls.sql` — grants, RLS policies
 4. `20261212000400_seed.sql` — catalogue, billers, legal pages, settings
-5. `20261213000100_rebrand_pay2smart.sql` — Pay2Smart rename
+5. `20261213000100_rebrand_pay2smart.sql` — historical Pay2Smart rebrand
 6. `20261214000100_repair_customer_profiles.sql` — profile/wallet repair
-7. `20261215000100_rebrand_pay2smart.sql` — second rebrand pass
+7. `20261215000100_rebrand_pay2smart.sql` — historical second rebrand pass
 8. `20261218000100_robotik_provider.sql` — Robotik order tracking, pending settlement RPCs, coupon/cashback fixes
 9. `20261219000100_banner_customization.sql` — editable offer banner colours, eyebrow and image
 10. `20261220000100_sanitize_provider_failure_reason.sql` — replaces stored provider plan diagnostics (e.g. “No active MyJio plan”) with safe customer copy
@@ -101,6 +101,8 @@ The migrations must run **in filename order**:
 14. `20261223000200_zivpe_ncmc_category.sql` — ZivPe NCMC category wiring
 15. `20261223000300_customer_phone.sql` — required customer phone, canonical +91 storage, normalization trigger and refreshed `admin_users` view
 16. `20261223000400_category_badges.sql` — free-text service tile badges and the Mobile recharge “Upto 4% Cashback” default
+17. `20261223112438_profiles_read_for_admin_users.sql` — allow active staff to read customer profiles for support and operations
+18. `20261224000100_rebrand_betapay.sql` — rewrite existing Pay2Smart copy/settings/defaults to BetaPay
 
 They are idempotent (`if not exists`, `create or replace`) and safe to re-run on a fresh project.
 
@@ -140,7 +142,7 @@ To run the files individually instead:
 2. Open the first file in this repository: `supabase/migrations/20261212000100_schema.sql`.
 3. Copy **all** of it, paste into the editor, click **Run** (or press `Ctrl/Cmd + Enter`).
 4. Wait for “Success. No rows returned”. Some statements return a notice; that is fine.
-5. Repeat with the other files **in order** (schema, functions, RLS, seed, rebrand/repair migrations, then `20261218000100_robotik_provider.sql`).
+5. Repeat with the other files **in order** (schema, functions, RLS, seed, all later migrations through `20261224000100_rebrand_betapay.sql`).
 6. If a statement errors, stop and fix it before continuing. Common causes are a typo introduced while copying, or running the files out of order.
 7. If an Auth user was created before the trigger existed, also run the backfill block at the end of `supabase/apply_all.sql` so that user gets a profile and wallet.
 
@@ -182,11 +184,11 @@ Open **Authentication → Providers → Email**.
 
 Open **Authentication → URL Configuration**.
 
-- **Site URL:** your admin website origin, e.g. `https://admin.pay2smart.in`. Until the admin is deployed use `http://localhost:5173`.
+- **Site URL:** your admin website origin, e.g. `https://admin.betapay.in`. Until the admin is deployed use `http://localhost:5173`.
 - **Redirect URLs:** add every origin that may receive an email link:
   - `http://localhost:5173`
-  - `https://admin.pay2smart.in`
-  - your preview deployment domain (e.g. `https://pay2smart-admin-git-main.vercel.app`)
+  - `https://admin.betapay.in`
+  - your preview deployment domain (e.g. `https://betapay-admin-git-main.vercel.app`)
 
 Password reset emails use these URLs. If a reset link says “redirect URL not allowed”, the origin is missing here.
 
@@ -252,8 +254,8 @@ supabase secrets set \
   R2_ACCOUNT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
   R2_ACCESS_KEY_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
   R2_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
-  R2_BUCKET=pay2smart-media \
-  R2_PUBLIC_BASE_URL=https://media.pay2smart.in
+  R2_BUCKET=betapay-media \
+  R2_PUBLIC_BASE_URL=https://media.betapay.in
 ```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by the platform. Do not paste the service-role key anywhere else.
@@ -344,7 +346,7 @@ pnpm install
 pnpm admin:dev
 ```
 
-Open <http://localhost:5173>, sign in with the staff email/password. If you see “This account is not a Pay2Smart staff member”, the `staff` insert failed or `is_active` is false. Re-run the query in 6.2.
+Open <http://localhost:5173>, sign in with the staff email/password. If you see “This account is not a BetaPay staff member”, the `staff` insert failed or `is_active` is false. Re-run the query in 6.2.
 
 ---
 

@@ -1,13 +1,13 @@
-# Design: Pay2Smart Admin
+# Design: BetaPay Admin
 
-The locked system for the Pay2Smart operations console. Every admin screen uses these tokens and patterns. Existing routes, copy, permissions, data calls and workflows remain the source of truth.
+The locked system for the BetaPay operations console. Every admin screen uses these tokens and patterns. Existing routes, copy, permissions, data calls and workflows remain the source of truth.
 
 ## System
 - Genre: modern-minimal
 - Shape of the first page: app screen, ledger-first operations workbench
 - Theme: Console, light-only
 - Axes: clean white surfaces / soft neutral canvas / charcoal typography / amber actions
-- Brand: Pay2Smart name and existing chart-mark retained
+- Brand: BetaPay name and existing chart-mark retained
 - Material: existing screens, Supabase-backed metrics, order and top-up records, support threads and settings. No figures or testimonials added.
 - Color mode: light only. The application sets `color-scheme: light` and does not respond to system dark-mode preferences.
 

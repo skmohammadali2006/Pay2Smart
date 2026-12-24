@@ -1,4 +1,4 @@
--- Pay2Smart — core schema
+-- BetaPay — core schema
 -- Money is stored as integer paise (1 rupee = 100 paise). Never use floats.
 -- Financial mutations happen only through SECURITY DEFINER functions declared in
 -- 20261212000200_functions.sql; clients never write wallet or order rows directly.
@@ -317,12 +317,12 @@ create table if not exists public.banners (
 -- ---------------------------------------------------------------------------
 create table if not exists public.app_settings (
   id                  integer primary key default 1 check (id = 1),
-  app_name            text not null default 'Pay2Smart',
+  app_name            text not null default 'BetaPay',
   support_whatsapp    text not null default '919999999999',
   support_phone       text not null default '+919999999999',
   support_email       text not null default 'care@example.com',
-  upi_vpa             text not null default 'pay2smart@upi',
-  upi_name            text not null default 'Pay2Smart',
+  upi_vpa             text not null default 'betapay@upi',
+  upi_name            text not null default 'BetaPay',
   upi_qr_url          text not null default '',
   upi_instructions    text not null default 'Pay the exact amount, then submit the UTR and a screenshot of the payment.',
   app_tagline         text not null default 'Every bill. One wallet.',

@@ -34,7 +34,11 @@ pub fn ConfirmPage(draft: Draft) -> Element {
     let payable = (draft.amount_paise - discount).max(0);
     // Coupons reduce the payable amount; automatic cashback is only granted
     // when no coupon is applied (server enforces the same rule).
-    let cashback = if applied.is_some() { 0 } else { fallback_cashback };
+    let cashback = if applied.is_some() {
+        0
+    } else {
+        fallback_cashback
+    };
     let balance = app.wallet();
     let short = balance < payable;
 
@@ -350,7 +354,7 @@ pub fn ConfirmPage(draft: Draft) -> Element {
             }
 
             div { class: "hint text-center mt-4",
-                "Payments are protected by your TPIN. Pay2Smart never stores your biller passwords."
+                "Payments are protected by your TPIN. BetaPay never stores your biller passwords."
             }
         }
 

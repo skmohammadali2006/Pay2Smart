@@ -1,4 +1,4 @@
--- Pay2Smart — repair accounts created before the signup trigger existed.
+-- BetaPay — repair accounts created before the signup trigger existed.
 --
 -- Safe to run on a live project: every statement is idempotent and only adds
 -- rows that are missing. It also restores the service-role grants that edge
@@ -8,12 +8,12 @@
 insert into public.profiles (id, email, phone, full_name, referral_code)
 select
   u.id,
-  coalesce(nullif(lower(btrim(u.email)), ''), u.id::text || '@phone.pay2smart.in'),
+  coalesce(nullif(lower(btrim(u.email)), ''), u.id::text || '@phone.betapay.in'),
   nullif(btrim(coalesce(u.raw_user_meta_data ->> 'phone', u.phone, '')), ''),
   left(
     coalesce(
       nullif(btrim(coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name', '')), ''),
-      'Pay2Smart user'
+      'BetaPay user'
     ),
     60
   ),
@@ -22,7 +22,7 @@ from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id)
   and not exists (
     select 1 from public.profiles p2
-    where lower(p2.email) = lower(coalesce(nullif(btrim(u.email), ''), u.id::text || '@phone.pay2smart.in'))
+    where lower(p2.email) = lower(coalesce(nullif(btrim(u.email), ''), u.id::text || '@phone.betapay.in'))
   );
 
 -- 2. Wallet for every profile (the trigger normally does this).

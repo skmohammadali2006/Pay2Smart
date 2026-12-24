@@ -65,6 +65,50 @@ const badges = await one(
 );
 check("mobile recharge badge defaults to Upto 4% Cashback",
   badges.mobile === "Upto 4% Cashback" && badges.blank === null);
+
+// BetaPay branding: defaults, seed copy, functions and legacy-row migration.
+const brand = await one(
+  `select app_name, upi_name, upi_vpa, support_email,
+          (select count(*)::int from content_pages
+            where title ~* '(pay2smart|pay2back|rechargepay)'
+               or body ~* '(pay2smart|pay2back|rechargepay)') as legacy_pages,
+          (select count(*)::int from banners
+            where title ~* '(pay2smart|pay2back|rechargepay)'
+               or subtitle ~* '(pay2smart|pay2back|rechargepay)'
+               or eyebrow ~* '(pay2smart|pay2back|rechargepay)') as legacy_banners,
+          (select count(*)::int from notifications
+            where title ~* '(pay2smart|pay2back|rechargepay)'
+               or body ~* '(pay2smart|pay2back|rechargepay)') as legacy_notifications
+   from app_settings where id = 1`
+);
+check("BetaPay settings defaults",
+  brand.app_name === "BetaPay" && brand.upi_name === "BetaPay"
+  && brand.upi_vpa === "betapay@upi" && brand.support_email === "care@betapay.example");
+check("BetaPay seed content has no old brand",
+  brand.legacy_pages === 0 && brand.legacy_banners === 0 && brand.legacy_notifications === 0);
+const functions = await one(
+  `select
+     (select prosrc like '%Welcome to BetaPay%' and prosrc not like '%Pay2Smart%'
+        from pg_proc where proname = 'handle_new_user' limit 1) as trigger_ok,
+     (select prosrc like '%credited to your BetaPay wallet%' and prosrc not like '%Pay2Smart%'
+        from pg_proc where proname = 'approve_topup' limit 1) as topup_ok,
+     (select column_default like '%BetaPay offer%'
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'banners' and column_name = 'eyebrow') as banner_default_ok`
+);
+check("BetaPay function and column defaults",
+  functions.trigger_ok === true && functions.topup_ok === true && functions.banner_default_ok === true);
+await db.query(
+  `insert into content_pages (slug, title, body)
+   values ('legacy_brand_test', 'About Pay2Smart', 'care@pay2smart.example')`
+);
+await db.exec(sql("20261224000100_rebrand_betapay.sql"));
+const migratedPage = await one(
+  "select title, body from content_pages where slug = 'legacy_brand_test'"
+);
+check("BetaPay migration rewrites legacy stored copy",
+  migratedPage.title === "About BetaPay" && migratedPage.body === "care@betapay.example");
+await db.query("delete from content_pages where slug = 'legacy_brand_test'");
 await db.query("update categories set badge = 'Flat ₹50 off' where id = 'ev'");
 check("category badge accepts custom text",
   (await one("select badge from categories where id='ev'")).badge === "Flat ₹50 off");
@@ -107,7 +151,7 @@ check("bill fetch cache table has RLS and no client grants",
 
 const userAuth = await one(
   `insert into auth.users (email, raw_user_meta_data)
-   values ('asha@pay2smart.test', '{"full_name":"Asha Verma","phone":"+919000000001","referral_code":"ASHA1234"}'::jsonb)
+   values ('asha@betapay.test', '{"full_name":"Asha Verma","phone":"+919000000001","referral_code":"ASHA1234"}'::jsonb)
    returning id`
 );
 const user = await one("select id, referral_code from profiles where id=$1", [userAuth.id]);
@@ -199,8 +243,8 @@ check("tpin verify", (await one("select verify_tpin($1,'1234') ok", [user.id])).
 check("wrong tpin rejected", (await one("select verify_tpin($1,'9999') ok", [user.id])).ok === false);
 
 // Top-up approval by staff
-const staffAuth = await one("insert into auth.users (email, raw_user_meta_data) values ('ops@pay2smart.test', '{\"full_name\":\"Ops\"}'::jsonb) returning id");
-await db.query("insert into staff (user_id,email,full_name,role) values ($1,'ops@pay2smart.test','Ops','ops')", [staffAuth.id]);
+const staffAuth = await one("insert into auth.users (email, raw_user_meta_data) values ('ops@betapay.test', '{\"full_name\":\"Ops\"}'::jsonb) returning id");
+await db.query("insert into staff (user_id,email,full_name,role) values ($1,'ops@betapay.test','Ops','ops')", [staffAuth.id]);
 const topup = await one(
   `insert into topups (user_id, amount_paise, method) values ($1, 100000, 'manual') returning id`,
   [user.id]
@@ -222,7 +266,7 @@ check("admin metrics", metrics.m.gmv_paise > 0 && Array.isArray(metrics.m.daily)
 
 // RLS: a customer can read only their own order, and cannot write wallets.
 const otherAuth = await one(
-  `insert into auth.users (email, raw_user_meta_data) values ('ravi@pay2smart.test', '{"full_name":"Ravi"}'::jsonb) returning id`
+  `insert into auth.users (email, raw_user_meta_data) values ('ravi@betapay.test', '{"full_name":"Ravi"}'::jsonb) returning id`
 );
 const other = await one("select id from profiles where id=$1", [otherAuth.id]);
 await db.query("insert into orders (user_id, category_id, account_ref, amount_paise, idempotency_key) values ($1,'mobile','9000000009',1000,'idem-other-1')", [other.id]);

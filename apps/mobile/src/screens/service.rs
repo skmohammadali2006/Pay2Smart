@@ -127,10 +127,11 @@ fn PlanService(category: Category) -> Element {
     });
 
     use_effect(move || {
-        let first = operators
-            .read()
-            .as_ref()
-            .and_then(|list: &Vec<Operator>| list.iter().find(|o| !o.is_coming_soon).map(|o| o.code.clone()));
+        let first = operators.read().as_ref().and_then(|list: &Vec<Operator>| {
+            list.iter()
+                .find(|o| !o.is_coming_soon)
+                .map(|o| o.code.clone())
+        });
         if operator.read().is_none() {
             if let Some(code) = first {
                 operator.set(Some(code));
@@ -841,7 +842,7 @@ fn BillerService(category: Category) -> Element {
             }
 
             div { class: "hint mt-3",
-                "Payments are debited from your Pay2Smart wallet. Failed payments are refunded instantly."
+                "Payments are debited from your BetaPay wallet. Failed payments are refunded instantly."
             }
         }
 

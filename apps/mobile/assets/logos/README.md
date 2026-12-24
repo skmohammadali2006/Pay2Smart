@@ -4,7 +4,7 @@ These files identify the mobile and DTH operators shown in the recharge picker.
 The logos and names are trademarks of their respective owners: Reliance Jio,
 Bharti Airtel, Vodafone Idea, BSNL, MTNL, Tata Play, Dish TV, Sun Direct and
 d2h. They are used only to identify the operator a customer is recharging;
-Pay2Smart is not affiliated with them.
+BetaPay is not affiliated with them.
 
 Mobile marks (Jio, Airtel, Vi) come from Wikimedia Commons, the BSNL mark from
 the public BSNL website and the MTNL emblem from the operator. Airtel Digital TV

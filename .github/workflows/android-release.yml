@@ -6,7 +6,7 @@ on:
       version_code:
         description: "Android versionCode (positive integer; increase for every Play upload)"
         required: true
-        default: "1"
+        default: "2"
         type: string
 
 permissions:
@@ -164,7 +164,7 @@ jobs:
         working-directory: apps/mobile
         run: dx build --platform android --target aarch64-linux-android --release
 
-      - name: Apply Pay2Smart launcher icon and package release APK + AAB
+      - name: Apply BetaPay launcher icon and package release APK + AAB
         env:
           ANDROID_VERSION_CODE: ${{ inputs.version_code }}
         run: node scripts/android-launcher-icon.mjs release
@@ -264,7 +264,7 @@ jobs:
         run: |
           set -euo pipefail
           bt="$ANDROID_HOME/build-tools/36.0.0"
-          work="$RUNNER_TEMP/pay2smart-release-signing"
+          work="$RUNNER_TEMP/betapay-release-signing"
           out="$GITHUB_WORKSPACE/release-artifacts"
           rm -rf "$work" "$out"
           mkdir -p "$work" "$out"
@@ -274,8 +274,8 @@ jobs:
           export PAY2SMART_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
           unset KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_PASSWORD
 
-          apk_name="pay2smart-${APP_VERSION}-vc${VERSION_CODE}-release.apk"
-          aab_name="pay2smart-${APP_VERSION}-vc${VERSION_CODE}-release.aab"
+          apk_name="betapay-${APP_VERSION}-vc${VERSION_CODE}-release.apk"
+          aab_name="betapay-${APP_VERSION}-vc${VERSION_CODE}-release.aab"
           apk_out="$out/$apk_name"
           aab_out="$out/$aab_name"
 
@@ -339,7 +339,7 @@ jobs:
             -keystore "$work/release.jks" \
             -alias "$RELEASE_KEY_ALIAS" \
             -storepass:env PAY2SMART_STORE_PASSWORD \
-            > "$out/pay2smart-upload-certificate.pem"
+            > "$out/betapay-upload-certificate.pem"
           cert_sha="$(keytool -list -v -keystore "$work/release.jks" -alias "$RELEASE_KEY_ALIAS" \
             -storepass:env PAY2SMART_STORE_PASSWORD 2>/dev/null | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
           apk_sha="$(sed -n 's/^.*certificate SHA-256 digest: //p' "$work/apksigner-verify.txt" | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
@@ -355,7 +355,7 @@ jobs:
 
           (cd "$out" && sha256sum *.apk *.aab *.pem > SHA256SUMS.txt)
           {
-            echo "## Pay2Smart Android release"
+            echo "## BetaPay Android release"
             echo ""
             echo "- Package: \`in.pay2smart.app\`"
             echo "- Version: \`${APP_VERSION}\` (versionCode \`${VERSION_CODE}\`)"
@@ -389,7 +389,7 @@ jobs:
           grep -Eq "^package: name='in\.pay2smart\.app' versionCode='${VERSION_CODE}' versionName='${APP_VERSION}'.*compileSdkVersion='36'" <<<"$badging"
           grep -Eq "^minSdkVersion:'24'" <<<"$badging"
           grep -Eq "^targetSdkVersion:'36'" <<<"$badging"
-          grep -Eq "^application-label:'Pay2Smart'" <<<"$badging"
+          grep -Eq "^application-label:'BetaPay'" <<<"$badging"
           if grep -Eq '^application-debuggable' <<<"$badging"; then
             echo "Release APK is debuggable." >&2
             exit 1
@@ -402,15 +402,15 @@ jobs:
           fi
           unzip -Z1 "$apk" | grep -qx 'lib/arm64-v8a/libmain.so'
 
-          unzip -Z1 "$aab" > "$RUNNER_TEMP/pay2smart-aab-entries.txt"
-          grep -qx 'base/manifest/AndroidManifest.xml' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
-          grep -Eq '^base/dex/classes[0-9]*\.dex$' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
-          aab_libs="$(awk -F/ '/^base\/lib\//{print $3}' "$RUNNER_TEMP/pay2smart-aab-entries.txt" | sort -u)"
+          unzip -Z1 "$aab" > "$RUNNER_TEMP/betapay-aab-entries.txt"
+          grep -qx 'base/manifest/AndroidManifest.xml' "$RUNNER_TEMP/betapay-aab-entries.txt"
+          grep -Eq '^base/dex/classes[0-9]*\.dex$' "$RUNNER_TEMP/betapay-aab-entries.txt"
+          aab_libs="$(awk -F/ '/^base\/lib\//{print $3}' "$RUNNER_TEMP/betapay-aab-entries.txt" | sort -u)"
           if [[ "$aab_libs" != "arm64-v8a" ]]; then
             echo "Unexpected AAB ABIs: ${aab_libs:-<none>}" >&2
             exit 1
           fi
-          grep -qx 'base/lib/arm64-v8a/libmain.so' "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+          grep -qx 'base/lib/arm64-v8a/libmain.so' "$RUNNER_TEMP/betapay-aab-entries.txt"
 
           # Android 15+ 16 KB page-size requirement: the native ELF must have all
           # LOAD segments aligned to at least 0x4000 (16 KB), from NDK r28 linking.
@@ -456,7 +456,7 @@ jobs:
             echo "Release APK contains forbidden build/signing files." >&2
             exit 1
           fi
-          if grep -Eq '(^|/)(\.env|key\.properties|[^/]*\.(jks|keystore))$' "$RUNNER_TEMP/pay2smart-aab-entries.txt"; then
+          if grep -Eq '(^|/)(\.env|key\.properties|[^/]*\.(jks|keystore))$' "$RUNNER_TEMP/betapay-aab-entries.txt"; then
             echo "Release AAB contains forbidden build/signing files." >&2
             exit 1
           fi
@@ -465,12 +465,12 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         shell: bash
-        run: rm -rf "$RUNNER_TEMP/pay2smart-release-signing" "$RUNNER_TEMP/pay2smart-aab-entries.txt"
+        run: rm -rf "$RUNNER_TEMP/betapay-release-signing" "$RUNNER_TEMP/betapay-aab-entries.txt"
 
       - name: Upload signed release APK and AAB
         uses: actions/upload-artifact@v4
         with:
-          name: pay2smart-android-release-vc${{ inputs.version_code }}
+          name: betapay-android-release-vc${{ inputs.version_code }}
           path: release-artifacts/
           if-no-files-found: error
           retention-days: 90

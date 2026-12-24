@@ -1,4 +1,4 @@
--- Pay2Smart — configurable service badges
+-- BetaPay — configurable service badges
 --
 -- Service tiles can carry any short badge configured from Admin → Catalogue,
 -- or no badge at all. Mobile recharge defaults to "Upto 4% Cashback". Empty

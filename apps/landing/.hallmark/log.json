@@ -5,17 +5,17 @@
     "theme": "coral",
     "deal": "manual",
     "genre": "modern-minimal",
-    "hero": "A direct six-word headline beside a built Pay2Smart service interface",
+    "hero": "A direct six-word headline beside a built BetaPay service interface",
     "nav": "wordmark, three section links and one action",
     "footer": "wordmark, product line and staff sign-in",
     "imagery": "product UI built in HTML from repository features; no photographs supplied or invented",
     "photos": [],
     "entry": "landing-page",
-    "fingerprint": "pay2smart-coral-product-interface",
+    "fingerprint": "betapay-coral-product-interface",
     "sections": ["hero", "service-index", "wallet-steps", "activity", "support", "questions", "footer"],
     "signature": "The actual service selector represented as a built product interface",
     "waived": ["Photographic material not supplied; the product interface is the more relevant software visual."],
     "answered": ["No fabricated metrics, reviews, customer names, partner logos or transaction amounts."],
-    "prompt": "Build the public Pay2Smart landing page for pay2smart.shop using Hallmark v2.0.0."
+    "prompt": "Build the public BetaPay landing page for betapay.shop using Hallmark v2.0.0."
   }
 ]

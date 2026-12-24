@@ -119,7 +119,7 @@ The generated Gradle project may expect all four targets; if a build complains t
 The Rust build script reads the **repository-root** `.env` at compile time:
 
 ```bash
-cd /path/to/pay2smart
+cd /path/to/betapay
 cp .env.example .env
 ```
 
@@ -135,7 +135,7 @@ These values are baked into the binary. **Rebuild after changing them.** Only us
 
 Other app settings live in:
 
-- `apps/mobile/Cargo.toml` — version (`1.0.0`), release profile (size/LTO/strip).
+- `apps/mobile/Cargo.toml` — version (`1.0.1`), release profile (size/LTO/strip).
 - `apps/mobile/Dioxus.toml` — app name, bundle identifier `in.pay2smart.app`, icon, min SDK 24, target/compile SDK 36, Android permissions (`INTERNET`, `ACCESS_NETWORK_STATE`).
 - `apps/mobile/assets/icon.png` — 512×512 app icon, plus `apps/mobile/assets/logo.svg` for the same mark.
 - `apps/mobile/src/fonts.rs` — Satoshi (Fontshare FFL, see `apps/mobile/assets/fonts/LICENSE-Fontshare.txt`) embedded as four static-weight data URIs (400/500/700/900). Data URIs are used instead of an asset URL because the Dioxus asset resolver serves unknown extensions as `text/html`; static faces are used instead of the variable file because some WebViews reject the `font-weight: 300 900` descriptor and silently fall back to Roboto.
@@ -184,7 +184,7 @@ If `dx serve` asks which device to use, pick the serial from `adb devices`.
 
 ```bash
 dx build --platform android
-# apply the Pay2Smart launcher icon (Dioxus generates its own default icon)
+# apply the BetaPay launcher icon (Dioxus generates its own default icon)
 cd ../.. && node scripts/android-launcher-icon.mjs debug
 ```
 
@@ -209,7 +209,7 @@ Install it:
 adb install -r path/to/app-debug.apk
 ```
 
-The package id is `in.pay2smart.app`. Builds made before the Pay2Smart rename used `in.pay2back.app`, so they stay installed side by side until you uninstall the old app. Each CI run signs the debug APK with a fresh key, so uninstall a previous Pay2Smart debug build before installing a newer one (`adb uninstall in.pay2smart.app`).
+The package id stays `in.pay2smart.app` for Play Store update continuity; the legacy package identifier is intentionally unchanged by the BetaPay rename. Builds from before the earlier package change used `in.pay2back.app`, so they can stay installed side by side until you uninstall the old app. Each CI run signs the debug APK with a fresh key, so uninstall a previous BetaPay debug build before installing a newer one (`adb uninstall in.pay2smart.app`).
 
 ---
 
@@ -224,7 +224,7 @@ cd apps/mobile
 dx build --platform android --target aarch64-linux-android --release
 cd ../..
 
-# Applies Pay2Smart launcher resources, patches versionCode, and runs
+# Applies BetaPay launcher resources, patches versionCode, and runs
 # Gradle assembleRelease + bundleRelease. Use a new positive integer for
 # every Play Store upload.
 ANDROID_VERSION_CODE=1 node scripts/android-launcher-icon.mjs release
@@ -261,7 +261,7 @@ This produces a small, stripped binary. Do not disable LTO unless you are debugg
 - [ ] Legal pages are published.
 - [ ] `version` in `apps/mobile/Cargo.toml` and `ANDROID_VERSION_CODE` are bumped for the store (versionCode must always increase).
 - [ ] The APK/AAB is signed with the release keystore (next section).
-- [ ] `aapt2 dump badging` confirms package `in.pay2smart.app`, label `Pay2Smart`, minSdk 24, targetSdk 36, compileSdk 36, and no `application-debuggable`.
+- [ ] `aapt2 dump badging` confirms package `in.pay2smart.app`, label `BetaPay`, minSdk 24, targetSdk 36, compileSdk 36, and no `application-debuggable`.
 - [ ] Generated AGP is >= 8.5.1, the Rust `.so` has 16 KB-aligned ELF LOAD segments, and the APK `.so` is stored uncompressed and passes `zipalign -c -P 16 4`.
 
 ---
@@ -286,7 +286,7 @@ keytool -genkeypair -v \
   -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10000 \
   -storepass:env PAY2SMART_STORE_PASSWORD \
   -keypass:env PAY2SMART_KEY_PASSWORD \
-  -dname "CN=Pay2Smart, OU=Mobile, O=Pay2Smart, L=Mumbai, ST=Maharashtra, C=IN"
+  -dname "CN=BetaPay, OU=Mobile, O=BetaPay, L=Mumbai, ST=Maharashtra, C=IN"
 
 unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
 chmod 600 ~/keys/pay2smart-release.jks
@@ -310,7 +310,7 @@ export PAY2SMART_STORE_PASSWORD='CHANGE_ME_STORE_PASSWORD'
 export PAY2SMART_KEY_PASSWORD='CHANGE_ME_KEY_PASSWORD'
 
 # 2. align for 16 KB pages
-"$BT/zipalign" -P 16 -f 4 "$APK" /tmp/pay2smart-aligned.apk
+"$BT/zipalign" -P 16 -f 4 "$APK" /tmp/betapay-aligned.apk
 
 # 3. sign (v1 + v2 + v3)
 "$BT/apksigner" sign \
@@ -322,13 +322,13 @@ export PAY2SMART_KEY_PASSWORD='CHANGE_ME_KEY_PASSWORD'
   --v2-signing-enabled true \
   --v3-signing-enabled true \
   --v4-signing-enabled false \
-  --out /tmp/pay2smart-release-signed.apk \
-  /tmp/pay2smart-aligned.apk
+  --out /tmp/betapay-release-signed.apk \
+  /tmp/betapay-aligned.apk
 
 # 4. verify (minSdk 24 verifies with v2/v3; check v1 separately)
-"$BT/apksigner" verify --verbose --print-certs /tmp/pay2smart-release-signed.apk
-"$BT/apksigner" verify --min-sdk-version 21 --verbose /tmp/pay2smart-release-signed.apk
-"$BT/zipalign" -c -P 16 4 /tmp/pay2smart-release-signed.apk
+"$BT/apksigner" verify --verbose --print-certs /tmp/betapay-release-signed.apk
+"$BT/apksigner" verify --min-sdk-version 21 --verbose /tmp/betapay-release-signed.apk
+"$BT/zipalign" -c -P 16 4 /tmp/betapay-release-signed.apk
 
 unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
 ```
@@ -356,10 +356,10 @@ jarsigner \
   -storepass:env PAY2SMART_STORE_PASSWORD \
   -keypass:env PAY2SMART_KEY_PASSWORD \
   -sigalg SHA256withRSA -digestalg SHA-256 \
-  -signedjar /tmp/pay2smart-release.aab \
+  -signedjar /tmp/betapay-release.aab \
   "$AAB" pay2smart
 
-jarsigner -verify /tmp/pay2smart-release.aab
+jarsigner -verify /tmp/betapay-release.aab
 
 unset PAY2SMART_STORE_PASSWORD PAY2SMART_KEY_PASSWORD
 ```
@@ -379,7 +379,7 @@ GRADLE=$(grep -Rl 'applicationId = "in.pay2smart.app"' \
 grep -E 'applicationId|versionCode|versionName|minSdk|targetSdk|compileSdk' "$GRADLE"
 grep -E 'com.android.tools.build:gradle' "$(dirname "$(dirname "$GRADLE")")/build.gradle.kts"
 
-"$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging /tmp/pay2smart-release-signed.apk \
+"$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging /tmp/betapay-release-signed.apk \
   | grep -E "^(package:|minSdkVersion:|targetSdkVersion:|application-label:)"
 ```
 
@@ -392,20 +392,20 @@ READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readel
 
 # 1. Verify every ELF LOAD segment is aligned to at least 0x4000 (16 KB).
 #    Check both the APK's and AAB's lib/arm64-v8a/libmain.so.
-unzip -lv /tmp/pay2smart-release-signed.apk 'lib/arm64-v8a/libmain.so'  # must say Stored
-unzip -p /tmp/pay2smart-release-signed.apk lib/arm64-v8a/libmain.so > /tmp/pay2smart-lib.so
-"$READELF" -lW /tmp/pay2smart-lib.so | awk '$1 == "LOAD" { print $NF }'
+unzip -lv /tmp/betapay-release-signed.apk 'lib/arm64-v8a/libmain.so'  # must say Stored
+unzip -p /tmp/betapay-release-signed.apk lib/arm64-v8a/libmain.so > /tmp/betapay-lib.so
+"$READELF" -lW /tmp/betapay-lib.so | awk '$1 == "LOAD" { print $NF }'
 # Each alignment must be >= 0x4000.
 
 # 2. Verify the signed APK is still 16 KB-aligned.
-"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 /tmp/pay2smart-release-signed.apk
+"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 /tmp/betapay-release-signed.apk
 ```
 
 The GitHub Actions release workflow performs all these checks automatically and fails the build if AGP < 8.5.1, any ELF LOAD segment is below 16 KB, the APK `.so` is compressed, or `zipalign` fails.
 
 Release checklist for the signed bundle:
 
-- Package id is `in.pay2smart.app`, label is `Pay2Smart`.
+- Package id is `in.pay2smart.app`, label is `BetaPay`.
 - `versionName` matches `apps/mobile/Cargo.toml`; `versionCode` is the new `ANDROID_VERSION_CODE`.
 - `minSdk` is 24; `targetSdk` and `compileSdk` are 36.
 - Only `arm64-v8a` native code is packaged.
@@ -419,7 +419,7 @@ Release checklist for the signed bundle:
 ## 8. Install and test on a phone
 
 ```bash
-adb install -r /tmp/pay2smart-release-signed.apk
+adb install -r /tmp/betapay-release-signed.apk
 adb shell am start -n in.pay2smart.app/.MainActivity
 ```
 
@@ -441,7 +441,7 @@ The activity name may differ in the generated project; `adb shell monkey -p in.p
 ### Network checks
 
 ```bash
-adb logcat | grep -i "pay2smart\|rust\|dioxus"
+adb logcat | grep -i "pay2smart\|betapay\|rust\|dioxus"
 ```
 
 If every request fails, confirm the phone has internet and the build’s `.env` URL is the real project. A `401` on Auth means the anon key is wrong; a `404` on functions means `PAY2SMART_FUNCTIONS_URL` is wrong.
@@ -504,7 +504,7 @@ Then sign the outputs as described in section 7.
 | `PAY2SMART_FUNCTIONS_URL` | Production functions URL (`https://<project>.supabase.co/functions/v1`) |
 | `PAY2SMART_RELEASE_KEYSTORE_BASE64` | Single-line base64 of `pay2smart-release.jks` |
 | `PAY2SMART_RELEASE_STORE_PASSWORD` | Keystore password |
-| `PAY2SMART_RELEASE_KEY_ALIAS` | `pay2smart` |
+| `PAY2SMART_RELEASE_KEY_ALIAS` | `pay2smart` (legacy alias kept for signing continuity) |
 | `PAY2SMART_RELEASE_KEY_PASSWORD` | Key password |
 
 Encode the keystore without newlines when setting the secret:
@@ -516,23 +516,23 @@ base64 < ~/keys/pay2smart-release.jks | tr -d '\n\r' | gh secret set PAY2SMART_R
 Run it from GitHub **Actions → Build Signed Android Release → Run workflow**, or:
 
 ```bash
-gh workflow run android-release.yml -f version_code=1
+gh workflow run android-release.yml -f version_code=2
 ```
 
 Pass a higher `version_code` for each new Play upload. The job:
 
 1. validates the production URL values and anon key role, without printing secrets;
 2. installs JDK 17, Android SDK platform 36, Build Tools 36.0.0, NDK 28.2.13676358, Rust and Dioxus CLI 0.7.4;
-3. builds the release Rust library, applies the Pay2Smart launcher resources, patches `versionCode`, and runs Gradle `assembleRelease` + `bundleRelease` with the generated Gradle project;
+3. builds the release Rust library, applies the BetaPay launcher resources, patches `versionCode`, and runs Gradle `assembleRelease` + `bundleRelease` with the generated Gradle project;
 4. inspects the generated project: asserts package `in.pay2smart.app`, version, minSdk 24, target/compile SDK 36, and AGP >= 8.5.1 (Dioxus 0.7.4 generates 8.7.0), and prints the Gradle wrapper version;
 5. signs the 16 KB-aligned APK with `apksigner` (v1/v2/v3, `zipalign -P 16`) and the AAB with `jarsigner`, then verifies both signatures and that both signer certificates match the upload keystore;
-6. validates APK badging (package, version, label `Pay2Smart`, minSdk 24, targetSdk 36, compileSdk 36, not debuggable), `arm64-v8a`-only native code, ELF LOAD segment alignment >= 16 KB in both APK and AAB, uncompressed Stored `.so` in the APK, `zipalign -c -P 16 4`, and absence of keystore/`.env` files;
-7. uploads artifact `pay2smart-android-release-vc<version_code>` containing the signed APK, signed AAB, upload certificate PEM, and `SHA256SUMS.txt` (retained 90 days).
+6. validates APK badging (package, version, label `BetaPay`, minSdk 24, targetSdk 36, compileSdk 36, not debuggable), `arm64-v8a`-only native code, ELF LOAD segment alignment >= 16 KB in both APK and AAB, uncompressed Stored `.so` in the APK, `zipalign -c -P 16 4`, and absence of keystore/`.env` files;
+7. uploads artifact `betapay-android-release-vc<version_code>` containing the signed APK, signed AAB, upload certificate PEM, and `SHA256SUMS.txt` (retained 90 days).
 
 The workflow decodes the keystore only into `$RUNNER_TEMP` and deletes it in an `always()` cleanup step. The APK, AAB, and public certificate are the only release files uploaded. Download the artifact zip from the workflow run page, or with:
 
 ```bash
-gh run download <run-id> -n pay2smart-android-release-vc<version_code> -D release-artifacts
+gh run download <run-id> -n betapay-android-release-vc<version_code> -D release-artifacts
 ```
 
 The test APK workflow `.github/workflows/android-apk.yml` uses the same Android 36 / NDK r28 toolchain.

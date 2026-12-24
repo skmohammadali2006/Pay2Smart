@@ -1,6 +1,6 @@
-# Pay2Smart public landing page
+# BetaPay public landing page
 
-Static public website for `pay2smart.shop`. This is a separate Vercel project rooted at `apps/landing` in the `RechargePay` repository.
+Static public website for `betapay.shop`. This is a separate Vercel project rooted at `apps/landing` in the `BetaPay` repository.
 
 ## Build and deployment
 
@@ -8,7 +8,7 @@ The page uses static HTML and CSS, so it has no build step and no runtime depend
 
 ## Product content
 
-Page content is based on the current Pay2Smart repository: mobile recharge, DTH, FASTag, supported utility and biller categories, UPI wallet top-ups with UTR and screenshot submission, wallet/order history and in-app support tickets. The site does not display fabricated user counts, transaction values, reviews or partner logos.
+Page content is based on the current BetaPay repository: mobile recharge, DTH, FASTag, supported utility and biller categories, UPI wallet top-ups with UTR and screenshot submission, wallet/order history and in-app support tickets. The site does not display fabricated user counts, transaction values, reviews or partner logos.
 
 ## Design system
 

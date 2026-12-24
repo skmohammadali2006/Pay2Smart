@@ -1,4 +1,4 @@
-project_id = "pay2smart"
+project_id = "betapay"
 
 [api]
 enabled = true

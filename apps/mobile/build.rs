@@ -34,7 +34,7 @@ fn main() {
     let _ = dotenvy::from_path(&root_env);
 
     // Accept the Pay2Back and RechargePay names so an existing .env or GitHub
-    // secret keeps working after the Pay2Smart rename.
+    // secret keeps working after the BetaPay rename.
     for (current, previous, legacy) in KEYS {
         let value = std::env::var(current)
             .or_else(|_| std::env::var(previous))

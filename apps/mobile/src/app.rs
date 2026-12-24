@@ -473,7 +473,7 @@ pub fn Root() -> Element {
                             path { d: "{LOGO_MARK_PATH}", fill: "var(--paper)", fill_rule: "evenodd" }
                         }
                     }
-                    div { class: "splash-title", "Pay2Smart" }
+                    div { class: "splash-title", "BetaPay" }
                     if !splash_tagline.is_empty() {
                         div { class: "splash-sub", "{splash_tagline}" }
                     }

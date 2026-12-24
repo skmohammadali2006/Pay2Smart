@@ -1,4 +1,4 @@
--- Pay2Smart — customer mobile number
+-- BetaPay — customer mobile number
 --
 -- New signups and sign-ins require a 10-digit Indian mobile number in the app.
 -- Store it in one canonical format (+91XXXXXXXXXX) so search, notifications and

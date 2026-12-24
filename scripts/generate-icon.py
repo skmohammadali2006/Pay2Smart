@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the Pay2Smart launcher icons without external image libraries.
+"""Generate the BetaPay launcher icons without external image libraries.
 
-Draws the Pay2Smart ink rounded square with the circular rupee mark and its
+Draws the BetaPay ink rounded square with the circular rupee mark and its
 speed lines, supersampled 4x for smooth edges. Writes the 512px bundle icon
 plus the five Android legacy mipmaps. Run: python3 scripts/generate-icon.py
 """

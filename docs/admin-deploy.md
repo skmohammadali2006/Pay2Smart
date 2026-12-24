@@ -41,7 +41,7 @@ pnpm admin:dev
 # http://localhost:5173
 ```
 
-Sign in with the staff account from the Supabase guide. If the app loads but says “not a Pay2Smart staff member”, the `public.staff` row is missing or inactive.
+Sign in with the staff account from the Supabase guide. If the app loads but says “not a BetaPay staff member”, the `public.staff` row is missing or inactive.
 
 ### Production build locally
 
@@ -87,7 +87,7 @@ Rules:
 If the build cannot find `pnpm`, set:
 
 - **Install Command:** `cd ../.. && pnpm install --frozen-lockfile`
-- **Build Command:** `cd ../.. && pnpm --filter pay2smart-admin build`
+- **Build Command:** `cd ../.. && pnpm --filter betapay-admin build`
 
 (The “Include source files outside of the Root Directory” setting must be enabled for a monorepo.)
 
@@ -111,7 +111,7 @@ If the build cannot find `pnpm`, set:
 
 Netlify copies it into `dist/`, giving SPA deep-link support.
 
-For a monorepo install, set the build command to `cd ../.. && pnpm install && pnpm --filter pay2smart-admin build` if Netlify’s automatic workspace detection fails.
+For a monorepo install, set the build command to `cd ../.. && pnpm install && pnpm --filter betapay-admin build` if Netlify’s automatic workspace detection fails.
 
 ---
 
@@ -137,9 +137,9 @@ Cloudflare Pages also gives you a free `*.pages.dev` domain. Add a custom domain
 Password reset links and email confirmation links must be allowed to return to your admin origin.
 
 1. Open **Supabase → Authentication → URL Configuration**.
-2. Set **Site URL** to the production admin origin, e.g. `https://admin.pay2smart.in`.
+2. Set **Site URL** to the production admin origin, e.g. `https://admin.betapay.in`.
 3. Add to **Redirect URLs**:
-   - `https://admin.pay2smart.in`
+   - `https://admin.betapay.in`
    - every preview domain you use (Vercel preview URLs change per deployment; add the stable branch alias or a wildcard where the provider supports it)
    - `http://localhost:5173` for local development
 4. Save.
@@ -184,7 +184,7 @@ If a reset link opens a page saying the redirect is not allowed, the origin is m
 | Blank page after deploy, console 404 on assets | Output directory is wrong; set it to `dist` |
 | Deep link 404 on refresh | `vercel.json` / `_redirects` missing, or the host is not using it |
 | `Invalid API key` | `VITE_SUPABASE_ANON_KEY` is wrong or belongs to another project; redeploy after fixing |
-| “This account is not a Pay2Smart staff member” | Insert/activate the `public.staff` row |
+| “This account is not a BetaPay staff member” | Insert/activate the `public.staff` row |
 | “Account not found. Please sign in again.” on top-up or recharge | redeploy `recharge topup support media`; the live functions are older than the schema |
 | Every table is empty | RLS is working; the signed-in user is not staff |
 | QR/banner upload fails with 404 | Edge function `media` is not deployed, or `VITE_FUNCTIONS_URL` is wrong |
