@@ -105,6 +105,7 @@ export type Operator = {
   color: string;
   logo_text: string;
   provider_code?: string | null;
+  robotik_lapu_id?: string | null;
   zivpe_code?: string | null;
   zivpe_code_low?: string | null;
   zivpe_code_min_paise?: number | null;
