@@ -294,7 +294,7 @@ const providerRoute = await one(
      (select robotik_lapu_id from operators where code='airtel' and category_id='mobile') as airtel_lapu_id`
 );
 check("Airtel and Jio Robotik mappings plus optional LAPU field",
-  providerRoute.jio_provider === "16" && providerRoute.airtel_provider === "1"
+  providerRoute.jio_provider === "3" && providerRoute.airtel_provider === "1"
   && providerRoute.airtel_lapu_id === null);
 
 await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
