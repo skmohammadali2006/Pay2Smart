@@ -57,7 +57,7 @@ export function UserDetailPage() {
     const [u, l, o] = await Promise.all([
       supabase.from("admin_users").select("*").eq("id", id).maybeSingle(),
       supabase.from("admin_wallet_ledger").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(25),
-      supabase.from("admin_orders").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(15),
+      supabase.from("admin_orders").select("*").eq("user_id", id).neq("status", "failed").order("created_at", { ascending: false }).limit(15),
     ]);
     setLoading(false);
     if (u.error) {
