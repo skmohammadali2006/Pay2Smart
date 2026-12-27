@@ -400,7 +400,7 @@ export function SettingsPage() {
             <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900">
               <Wallet size={15} className="mt-0.5 shrink-0" />
               <p>
-                The mode here is read by the mobile app and edge functions. Live mode routes Vi and Jio mobile recharge
+                The mode here is read by the mobile app and edge functions. Live mode routes Airtel, Vi and Jio mobile recharge
                 to Robotik and every other recharge or bill to ZivPe. Add{" "}
                 <code className="rounded bg-white px-1">ROBOTIK_API_TOKEN</code> and{" "}
                 <code className="rounded bg-white px-1">ZIVPE_API_TOKEN</code> as function secrets (optionally{" "}
