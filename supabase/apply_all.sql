@@ -2372,7 +2372,7 @@ update public.operators
    set provider_code = '1'
  where code = 'airtel' and category_id = 'mobile' and provider_code is null;
 update public.operators
-   set provider_code = '16'
+   set provider_code = '3'
  where code = 'jio' and category_id = 'mobile' and provider_code is null;
 
 -- Live mode now names the Robotik adapter on new orders.
