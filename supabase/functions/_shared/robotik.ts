@@ -27,7 +27,7 @@ export type BalanceResult = {
   message?: string;
 };
 
-// Robotik is routed only for Vi and Jio mobile recharge. Every other service
+// Robotik is routed for Airtel, Vi and Jio mobile recharge. Every other service
 // goes through ZivPe (see provider.ts).
 const LIVE_CATEGORIES = new Set(["mobile"]);
 const GENERIC_FAILURE =
@@ -224,7 +224,7 @@ export class RobotikProvider implements BillerProvider {
 
   async fetchBill(_input: BillRequest): Promise<BillDetails> {
     throw new ApiError(
-      "Bill fetch is not available for Robotik. Only Vi and Jio mobile recharge use Robotik.",
+      "Bill fetch is not available for Robotik. Only Airtel, Vi and Jio mobile recharge use Robotik.",
       422,
       "BILL_FETCH_UNSUPPORTED",
     );
