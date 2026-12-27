@@ -109,6 +109,7 @@ try {
       categoryName: "Mobile",
       operatorCode: "jio",
       operatorProviderCode: "16",
+      lapuId: "lapu-12",
       accountRef: "93332309632",
       amountPaise: 1000,
       orderNo: "11",
@@ -116,6 +117,7 @@ try {
 
     assert.equal(new URL(seenUrl).pathname, "/api/recharge");
     assert.match(seenBody, /(?:^|&)operator_id=16(?:&|$)/);
+    assert.match(seenBody, /(?:^|&)lapu_id=lapu-12(?:&|$)/);
     assert.equal(outcome.status, "failed");
     assert.equal(outcome.failureReason, OPERATOR_UNAVAILABLE_FAILURE);
     assert.match(outcome.technicalMessage ?? "", /No active MyJio plan/);
