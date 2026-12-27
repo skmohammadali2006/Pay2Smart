@@ -3657,5 +3657,19 @@ where not exists (
   where n.user_id = p.id and n.title = 'Welcome to BetaPay'
 );
 
+-- Airtel, Jio and Vi prepaid mobile recharge route through Robotik.
+update public.operators
+   set provider_code = '1',
+       zivpe_code = null,
+       zivpe_code_low = null,
+       zivpe_code_min_paise = null,
+       zivpe_code_low_min_paise = null,
+       zivpe_low_max_paise = null
+ where code = 'airtel' and category_id = 'mobile';
+
+alter table public.operators add column if not exists robotik_lapu_id text;
+comment on column public.operators.robotik_lapu_id is
+  'Optional Robotik LAPU ID selected for recharge. Sent to /api/recharge as lapu_id only when configured.';
+
 -- Ask PostgREST to pick up the new functions immediately.
 notify pgrst, 'reload schema';
