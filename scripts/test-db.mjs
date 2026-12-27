@@ -122,7 +122,7 @@ const zivpeOps = await one(
   `select
      (select provider_code from operators where code='jio' and category_id='mobile') as jio_robotik,
      (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_robotik,
-     (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe,
+     (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_provider,
      (select zivpe_code_low from operators where code='airtel' and category_id='mobile') as airtel_low,
      (select zivpe_low_max_paise from operators where code='airtel' and category_id='mobile') as airtel_max,
      (select zivpe_code from operators where code='bsnl' and category_id='mobile') as bsnl_zivpe,
@@ -292,8 +292,8 @@ const providerRoute = await one(
      (select provider_code from operators where code='jio' and category_id='mobile') as jio_provider,
      (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe`
 );
-check("Robotik is only mapped for Jio and ZivPe holds Airtel",
-  providerRoute.jio_provider === "16" && providerRoute.airtel_zivpe === "1");
+check("Robotik is mapped for Airtel and Jio",
+  providerRoute.jio_provider === "16" && providerRoute.airtel_provider === "1");
 
 await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
 const beforeProvider = await wallet(user.id);
