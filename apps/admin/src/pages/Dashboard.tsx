@@ -10,7 +10,6 @@ type Metrics = {
   gmv_paise: number;
   orders: number;
   success_orders: number;
-  failed_orders: number;
   success_rate: number;
   revenue_paise: number;
   cashback_paise: number;
@@ -304,7 +303,6 @@ export function DashboardPage() {
               <dl className="admin-metric-ledger">
                 <div className="admin-metric-row"><dt>Orders</dt><dd>{metrics?.orders ?? 0}</dd></div>
                 <div className="admin-metric-row"><dt>Successful orders</dt><dd>{metrics?.success_orders ?? 0}</dd></div>
-                <div className="admin-metric-row"><dt>Failed or refunded</dt><dd>{metrics?.failed_orders ?? 0}</dd></div>
                 <div className="admin-metric-row"><dt>Success rate</dt><dd>{metrics?.success_rate ?? 0}%</dd></div>
                 <div className="admin-metric-row"><dt>New customers</dt><dd>{metrics?.new_users ?? 0}</dd></div>
               </dl>
