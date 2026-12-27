@@ -27,6 +27,8 @@ export type PaymentRequest = {
   billerCode?: string;
   operatorCode?: string;
   operatorProviderCode?: string;
+  /** Optional Robotik LAPU selected in the admin catalogue. */
+  lapuId?: string;
   billerProviderCode?: string;
   customerName?: string;
   customerMobile?: string;
