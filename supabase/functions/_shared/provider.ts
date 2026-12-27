@@ -141,8 +141,8 @@ export type ProviderContext = {
 export type RoutedProviderName = "demo" | "robotik" | "zivpe";
 
 /**
- * Robotik/LAPU is kept only for Vi and Jio mobile recharge. Every other live
- * recharge and bill service goes through ZivPe.
+ * Robotik/LAPU handles Airtel, Vi and Jio mobile prepaid recharge. Other live
+ * recharge and bill services go through ZivPe.
  */
 export function isRobotikRoute(categoryId: string, operatorCode?: string | null): boolean {
   if ((categoryId ?? "").toLowerCase() !== "mobile") return false;
