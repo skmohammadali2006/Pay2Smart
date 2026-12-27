@@ -147,7 +147,7 @@ export type RoutedProviderName = "demo" | "robotik" | "zivpe";
 export function isRobotikRoute(categoryId: string, operatorCode?: string | null): boolean {
   if ((categoryId ?? "").toLowerCase() !== "mobile") return false;
   const operator = (operatorCode ?? "").trim().toLowerCase();
-  return operator === "jio" || operator === "vi";
+  return operator === "airtel" || operator === "jio" || operator === "vi";
 }
 
 export function routedProviderName(mode: string, ctx?: ProviderContext): RoutedProviderName {
