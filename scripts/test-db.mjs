@@ -117,21 +117,22 @@ check("category badge can be cleared",
   (await one("select badge from categories where id='ev'")).badge === "");
 await db.query("update categories set badge = null where id = 'ev'");
 
-// ZivPe routing metadata: Jio stays on Robotik, Airtel/DTH/billers use ZivPe codes.
+// Robotik Airtel/Jio/Vi codes and ZivPe BSNL/DTH codes.
 const zivpeOps = await one(
   `select
      (select provider_code from operators where code='jio' and category_id='mobile') as jio_robotik,
      (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_robotik,
-     (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_provider,
+     (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe,
      (select zivpe_code_low from operators where code='airtel' and category_id='mobile') as airtel_low,
      (select zivpe_low_max_paise from operators where code='airtel' and category_id='mobile') as airtel_max,
+     (select provider_code from operators where code='vi' and category_id='mobile') as vi_robotik,
      (select zivpe_code from operators where code='bsnl' and category_id='mobile') as bsnl_zivpe,
      (select zivpe_code from operators where code='tata_play' and category_id='dth') as tatasky_zivpe`
 );
-check("ZivPe mobile/DTH operator codes seeded",
-  zivpeOps.jio_robotik === "16" && zivpeOps.airtel_robotik === null
-  && zivpeOps.airtel_zivpe === "1" && zivpeOps.airtel_low === "2"
-  && Number(zivpeOps.airtel_max) === 29900
+check("Robotik mobile and ZivPe BSNL/DTH operator codes seeded",
+  zivpeOps.jio_robotik === "3" && zivpeOps.airtel_robotik === "1"
+  && zivpeOps.airtel_zivpe === null && zivpeOps.airtel_low === null
+  && zivpeOps.airtel_max == null && zivpeOps.vi_robotik === "4"
   && zivpeOps.bsnl_zivpe === "7" && zivpeOps.tatasky_zivpe === "11");
 const zivpeBillers = await db.query(
   `select code, provider_code from billers
