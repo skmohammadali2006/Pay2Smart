@@ -215,7 +215,7 @@ There are six functions. They all verify the caller’s Supabase token **inside*
 
 | Function | Purpose |
 | --- | --- |
-| `recharge` | Create orders, verify TPIN, debit wallet, call ZivPe (every service) or Robotik (Vi/Jio mobile only) in live mode, fetch bills, settle/refund, and requery pending orders (`action: "status"`) |
+| `recharge` | Create orders, verify TPIN, debit wallet, call ZivPe (every service) or Robotik (Airtel/Vi/Jio mobile) in live mode, fetch bills, settle/refund, and requery pending orders (`action: "status"`) |
 | `provider` | Staff-only: requery a pending Robotik or ZivPe order and check Robotik LAPU / ZivPe wallet balances |
 | `provider-callback` | Public ZivPe callback endpoint. Looks up the order by `request_order_id`, re-confirms with ZivPe `check_status`, settles idempotently and always replies HTTP 200 |
 | `topup` | Create UPI top-up requests, accept UTR + screenshot proof, status |
@@ -271,7 +271,7 @@ Optional secrets:
 | `ZIVPE_ENABLED_CATEGORIES` | `mobile,dth,datacard,broadband,postpaid,electricity,loan` | Optional comma list of ZivPe-enabled category IDs. Widen it only after ZivPe support enables those services on the token |
 | `ZIVPE_TIMEOUT_MS` | `30000` recharges / `90000` bills | Optional override (5–120 seconds) |
 | `ZIVPE_BILL_TIMEOUT_MS` | `90000` | Optional bill-fetch timeout (5–120 seconds) |
-| `ROBOTIK_API_TOKEN` | empty | **Required for live Vi and Jio mobile recharge.** Robotik (robo.pers.in) API token; set only in Supabase secrets, never in the app or admin |
+| `ROBOTIK_API_TOKEN` | empty | **Required for live Airtel, Vi and Jio mobile recharge.** Robotik (robo.pers.in) API token; set only in Supabase secrets, never in the app or admin |
 | `ROBOTIK_BASE_URL` | `https://robo.pers.in` | Optional Robotik base URL |
 | `ROBOTIK_TIMEOUT_MS` | `30000` | Optional Robotik request timeout (5–60 seconds) |
 | `DEMO_FAIL_ACCOUNT_SUFFIX` | `0000` | Demo mode: accounts ending in this fail so refunds can be tested |
@@ -410,7 +410,7 @@ If the screenshot upload fails, fix Cloudflare R2 first ([docs/cloudflare-r2-set
 
 1. Home → Mobile → enter a 10-digit number → choose an operator and circle → pick a plan.
 2. Confirm: enter the TPIN. A coupon reduces the amount debited from your wallet immediately; site-wide cashback is credited only after success and does not reduce the upfront debit.
-3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode the full recharge/bill value (before coupon discount) is sent to ZivPe, except Vi and Jio mobile recharge which go to Robotik. A `pending` response keeps the order `processing`; never resubmit it with a new order ID. Refresh status in the app, wait for the ZivPe callback, or requery from Admin → Orders; pending orders are settled only by status check/callback (throttled to one check per 30 seconds for ZivPe and 90 seconds for Robotik).
+3. In demo mode the payment succeeds instantly and the wallet is debited. In live mode the full recharge/bill value (before coupon discount) is sent to ZivPe, except Airtel, Vi and Jio mobile recharge which go to Robotik. A `pending` response keeps the order `processing`; never resubmit it with a new order ID. Refresh status in the app, wait for the ZivPe callback, or requery from Admin → Orders; pending orders are settled only by status check/callback (throttled to one check per 30 seconds for ZivPe and 90 seconds for Robotik).
 4. To test a refund, use a demo account ending in `0000` (e.g. `9000000000`) or set `DEMO_FORCE_FAIL=1`. The order fails and the wallet is refunded in full; the ledger shows a `refund` entry.
 
 ---
@@ -438,7 +438,7 @@ supabase secrets set ZIVPE_API_TOKEN=your-zivpe-token ROBOTIK_API_TOKEN=your-rob
 
    The handler is public (verify JWT off), looks up the order by `request_order_id` (our `order_no`), ignores duplicates and re-confirms the final status with ZivPe `check_status` before settling. It always replies HTTP 200.
 5. **ZivPe enabled services:** the current token has only 7 of 26 services enabled (Mobile Recharge, DTH, Data Card, Broadband, Postpaid, Electricity, Loan Repayment). Other categories are rejected before any wallet debit with a clear “not available right now” message; calls to ZivPe for a disabled service return HTTP 403 `SERVICE_NOT_ALLOWED`. Ask ZivPe support to activate more services, then update `ZIVPE_ENABLED_CATEGORIES` (and biller/operator codes) as needed.
-6. **Operator mapping:** Admin → Services & plans → Operators. Jio mobile keeps Robotik ID `16`; Vi mobile needs its Robotik ID from the Robotik docs and an active operator plan in the Robotik/LAPU portal. Airtel and BSNL use ZivPe codes (Airtel `2` for ₹10–299 and `1` for ₹349+, BSNL `7`). DTH uses ZivPe codes `8`–`12`. Codes live in `operators.zivpe_code`, `zivpe_code_low` and `zivpe_low_max_paise`. If Robotik returns “No active MyJio plan”, buy or renew that operator plan in the Robotik portal; the customer is auto-refunded with safe copy and no raw diagnostics are stored on the receipt.
+6. **Operator mapping:** Admin → Services & plans → Operators. Jio mobile keeps Robotik ID `16`; Vi mobile needs its Robotik ID from the Robotik docs and an active operator plan in the Robotik/LAPU portal. Airtel mobile uses Robotik operator ID `1`; Jio uses `16`; Vi requires its confirmed Robotik operator ID. BSNL uses ZivPe code `7`. DTH uses ZivPe codes `8`–`12`. Codes live in `operators.zivpe_code`, `zivpe_code_low` and `zivpe_low_max_paise`. If Robotik returns “No active MyJio plan”, buy or renew that operator plan in the Robotik portal; the customer is auto-refunded with safe copy and no raw diagnostics are stored on the receipt.
 7. **Biller mapping:** Admin → Services & plans → Billers. Each biller needs a ZivPe `operator_code` (`billers.provider_code`) from the ZivPe Operator Codes list / `bill_operators`. Seeded examples include Electricity (`510`, `550`, `507`…), Broadband (`40`, `30`, `153`), Loan Repayment (`1184`, `849`…) and the new Postpaid/Data Card rows. A blank code rejects live payments for that biller before debit. Bill fetch stores the fetched customer name server-side in `bill_fetch_cache` so `bill_pay` receives `customer_name` without trusting the app.
 8. Redeploy all changed functions:
 
