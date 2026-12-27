@@ -465,7 +465,7 @@ Deno.serve(async (req) => {
       }
 
       // Record the routed provider before the provider is claimed. Robotik is
-      // only used for Vi/Jio mobile recharge; every other service uses ZivPe.
+      // used for Airtel/Vi/Jio mobile recharge; every other service uses ZivPe.
       if (!alreadySubmitted) {
         const routed = await setOrderProvider(orderId, provider.name);
         if (!routed.ok && routed.error) {
