@@ -389,7 +389,7 @@ export function SettingsPage() {
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                     {mode === "demo"
                       ? "Every payment succeeds instantly. Accounts ending 0000 fail so refunds can be tested."
-                      : "Uses ZivPe for every service and Robotik (LAPU) only for Vi and Jio mobile recharge."}
+                      : "Uses Robotik (LAPU) for Airtel, Vi and Jio mobile prepaid recharge. Other live services use ZivPe."}
                   </p>
                 </button>
               ))}
