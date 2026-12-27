@@ -167,20 +167,21 @@ try {
     assert.equal(outcome.status, "failed");
   });
 
-  await testAsync("routing sends only Vi and Jio mobile to Robotik and everything else to ZivPe", async () => {
+  await testAsync("routing sends Airtel, Vi and Jio mobile to Robotik and everything else to ZivPe", async () => {
     assert.equal(isRobotikRoute("mobile", "jio"), true);
     assert.equal(isRobotikRoute("mobile", "vi"), true);
-    assert.equal(isRobotikRoute("mobile", "airtel"), false);
+    assert.equal(isRobotikRoute("mobile", "airtel"), true);
     assert.equal(isRobotikRoute("dth", "jio"), false);
     assert.equal(routedProviderName("live", { categoryId: "mobile", operatorCode: "jio" }), "robotik");
     assert.equal(routedProviderName("live", { categoryId: "mobile", operatorCode: "vi" }), "robotik");
-    assert.equal(routedProviderName("live", { categoryId: "mobile", operatorCode: "airtel" }), "zivpe");
+    assert.equal(routedProviderName("live", { categoryId: "mobile", operatorCode: "airtel" }), "robotik");
     assert.equal(routedProviderName("live", { categoryId: "mobile", operatorCode: "bsnl" }), "zivpe");
     assert.equal(routedProviderName("live", { categoryId: "dth", operatorCode: "tata_play" }), "zivpe");
     assert.equal(routedProviderName("live", { categoryId: "electricity" }), "zivpe");
     assert.equal(routedProviderName("demo", { categoryId: "mobile", operatorCode: "jio" }), "demo");
     assert.equal(getProvider("live", { categoryId: "mobile", operatorCode: "jio" }).name, "robotik");
     assert.equal(getProvider("live", { categoryId: "mobile", operatorCode: "vi" }).name, "robotik");
+    assert.equal(getProvider("live", { categoryId: "mobile", operatorCode: "airtel" }).name, "robotik");
     assert.equal(getProvider("live", { categoryId: "mobile", operatorCode: "airtel" }).name, "zivpe");
     assert.equal(getProvider("live", { categoryId: "electricity" }).name, "zivpe");
     assert.equal(getProviderForOrder("zivpe")?.name, "zivpe");
