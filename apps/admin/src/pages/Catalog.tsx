@@ -1128,9 +1128,9 @@ function OperatorsTab() {
         }
         description={
           balanceKind === "zivpe"
-            ? "Shared ZivPe wallet for every service except Vi and Jio mobile recharge"
+            ? "Shared ZivPe wallet for services not routed through Robotik, including DTH and bill payments"
             : balanceFor?.provider_code
-            ? `Robotik operator ID ${balanceFor.provider_code} · wallet balance only, not operator plan status`
+            ? `Robotik operator ID ${balanceFor.provider_code} · Airtel, Jio and Vi mobile recharge · wallet balance only, not operator plan status`
             : ""
         }
         footer={<Button variant="outline" onClick={closeBalance}>Close</Button>}
