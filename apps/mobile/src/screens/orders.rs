@@ -34,9 +34,10 @@ pub fn OrdersPage() -> Element {
     let current = filter();
     let visible: Vec<Order> = all
         .iter()
+        .filter(|o| o.status != "failed")
         .filter(|o| match current.as_str() {
             "success" => o.status == "success",
-            "failed" => o.status == "failed" || o.status == "refunded",
+            "refunded" => o.status == "refunded",
             "processing" => o.status == "processing" || o.status == "created",
             _ => true,
         })
@@ -56,7 +57,7 @@ pub fn OrdersPage() -> Element {
                     ("all", "All"),
                     ("success", "Successful"),
                     ("processing", "Processing"),
-                    ("failed", "Refunded"),
+                    ("refunded", "Refunded"),
                 ] {
                     button {
                         class: if current == value { "chip active" } else { "chip" },
