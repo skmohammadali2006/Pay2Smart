@@ -958,7 +958,7 @@ function OperatorsTab() {
     <>
       <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
         <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
-          Airtel, Jio and Vi mobile recharges route through Robotik/LAPU. Airtel uses Robotik operator ID 1, Jio uses ID 16, and Vi requires its confirmed Robotik ID. BSNL mobile and DTH use ZivPe codes. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active. DTH codes are Airtel 8, Dish 9, Sun Direct 10, Tata Play 11 and Videocon D2H 12. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
+          Airtel, Jio and Vi mobile prepaid recharges route through Robotik/LAPU. Airtel uses Robotik operator ID 1, Jio uses ID 16, and Vi uses ID 4. BSNL mobile and DTH recharge use ZivPe codes. A provider code does not guarantee operator plan availability. The Robotik balance check shows wallet balance only, not the status of each operator plan. DTH ZivPe codes: Airtel 8, Dish 9, Sun Direct 10, Tata Play 11, Videocon D2H 12.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={checkZivpeBalance}>ZivPe balance</Button>
