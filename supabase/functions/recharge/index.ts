@@ -247,6 +247,7 @@ Deno.serve(async (req) => {
       code: string;
       name: string;
       provider_code: string | null;
+      robotik_lapu_id?: string | null;
       zivpe_code: string | null;
       zivpe_code_low: string | null;
       zivpe_code_min_paise: number | string | null;
@@ -257,7 +258,7 @@ Deno.serve(async (req) => {
       const operatorCode = requiredString(body.operator_code, "operator_code", 1, 40);
       const { data } = await admin
         .from("operators")
-        .select("code,name,provider_code,zivpe_code,zivpe_code_low,zivpe_code_min_paise,zivpe_code_low_min_paise,zivpe_low_max_paise,category_id,is_active,is_coming_soon")
+        .select("code,name,provider_code,robotik_lapu_id,zivpe_code,zivpe_code_low,zivpe_code_min_paise,zivpe_code_low_min_paise,zivpe_low_max_paise,category_id,is_active,is_coming_soon")
         .eq("code", operatorCode)
         .eq("category_id", categoryId)
         .maybeSingle();
@@ -539,6 +540,7 @@ Deno.serve(async (req) => {
           billerProviderCode: biller?.provider_code ?? undefined,
           operatorCode: operator?.code,
           operatorProviderCode: operatorProviderCode(provider.name, operator, grossAmount),
+          lapuId: provider.name === "robotik" ? operator?.robotik_lapu_id?.trim() || undefined : undefined,
           customerName,
           accountRef,
           amountPaise: grossAmount,
