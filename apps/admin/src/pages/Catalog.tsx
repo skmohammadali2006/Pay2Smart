@@ -1076,7 +1076,7 @@ function OperatorsTab() {
         {form ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
-            <Field label="Robotik operator ID" hint="Used for Airtel, Jio and Vi mobile recharge. Airtel ID 1 and Jio ID 16 are seeded. Requires an active operator plan in the Robotik/LAPU portal.">
+            <Field label="Robotik operator ID" hint="Used for Airtel, Jio and Vi mobile recharge. Airtel ID 1, Jio ID 3 and Vi ID 4 are the IDs verified in production transaction history. Requires an active operator plan in the Robotik/LAPU portal.">
               <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="16" />
             </Field>
             <Field label="Robotik LAPU ID (optional)" hint="Select the LAPU used for this operator from the Balance window. Leave blank to let Robotik choose automatically.">
