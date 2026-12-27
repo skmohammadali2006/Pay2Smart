@@ -35,7 +35,7 @@ import {
 } from "../components/ui";
 
 const PAGE_SIZE = 25;
-const STATUS_TABS = ["all", "success", "processing", "failed", "refunded"] as const;
+const STATUS_TABS = ["all", "success", "processing", "refunded"] as const;
 
 export function OrdersPage() {
   const [params, setParams] = useSearchParams();
@@ -81,7 +81,7 @@ export function OrdersPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    let query = supabase.from("admin_orders").select("*", { count: "exact" });
+    let query = supabase.from("admin_orders").select("*", { count: "exact" }).neq("status", "failed");
     if (status !== "all") query = query.eq("status", status);
     if (category) query = query.eq("category_id", category);
     const term = q.trim().replaceAll(/[,()]/g, " ").trim();
