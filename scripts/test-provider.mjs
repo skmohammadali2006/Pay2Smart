@@ -108,7 +108,7 @@ try {
       categoryId: "mobile",
       categoryName: "Mobile",
       operatorCode: "jio",
-      operatorProviderCode: "16",
+      operatorProviderCode: "3",
       lapuId: "lapu-12",
       accountRef: "93332309632",
       amountPaise: 1000,
@@ -116,7 +116,7 @@ try {
     });
 
     assert.equal(new URL(seenUrl).pathname, "/api/recharge");
-    assert.match(seenBody, /(?:^|&)operator_id=16(?:&|$)/);
+    assert.match(seenBody, /(?:^|&)operator_id=3(?:&|$)/);
     assert.match(seenBody, /(?:^|&)lapu_id=lapu-12(?:&|$)/);
     assert.equal(outcome.status, "failed");
     assert.equal(outcome.failureReason, OPERATOR_UNAVAILABLE_FAILURE);
@@ -158,7 +158,7 @@ try {
       categoryId: "mobile",
       categoryName: "Mobile",
       operatorCode: "jio",
-      operatorProviderCode: "16",
+      operatorProviderCode: "3",
       accountRef: "93332309632",
       amountPaise: 1000,
       orderNo: "12",
