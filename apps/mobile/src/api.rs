@@ -698,7 +698,7 @@ impl Api {
         self.get(
             "orders",
             &format!(
-                "select=id,order_no,category_id,operator_code,biller_id,account_ref,amount_paise,cashback_paise,status,provider_ref,failure_reason,created_at,meta&order=created_at.desc&limit={limit}"
+                "select=id,order_no,category_id,operator_code,biller_id,account_ref,amount_paise,cashback_paise,status,provider_ref,failure_reason,created_at,meta&status=neq.failed&order=created_at.desc&limit={limit}"
             ),
         )
         .await
