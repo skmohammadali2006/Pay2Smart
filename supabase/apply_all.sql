@@ -2365,6 +2365,8 @@ create index if not exists orders_provider_pending_idx
 -- confirmed from the Robotik documentation are seeded; staff fill the rest in
 -- Admin → Services & plans → Operators.
 alter table public.operators add column if not exists provider_code text;
+alter table public.operators add column if not exists robotik_lapu_id text;
+
 
 update public.operators
    set provider_code = '1'
