@@ -958,7 +958,7 @@ function OperatorsTab() {
     <>
       <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
         <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
-          Mobile and DTH recharge codes from the ZivPe CSV. Airtel code 2 is valid from ₹10 to ₹299, and code 1 starts at ₹349. Amounts from ₹300 to ₹348 are deliberately blocked because the CSV defines no code for that range. Jio codes 3 and 4 are stored for reference, but Jio mobile still routes through Robotik in the current configuration. Vi mobile also stays on Robotik. BSNL Special / Combo uses code 7; BSNL Talktime code 6 remains Coming soon until enabled and tested. DTH codes are Airtel 8, Dish 9, Sun Direct 10, Tata Play 11 and Videocon D2H 12. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
+          Airtel, Jio and Vi mobile recharges route through Robotik/LAPU. Airtel uses Robotik operator ID 1, Jio uses ID 16, and Vi requires its confirmed Robotik ID. BSNL mobile and DTH use ZivPe codes. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active. DTH codes are Airtel 8, Dish 9, Sun Direct 10, Tata Play 11 and Videocon D2H 12. A provider code alone does not prove live service availability. Robotik balance verifies the LAPU wallet only and does not confirm the operator plan is active.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={checkZivpeBalance}>ZivPe balance</Button>
@@ -1053,10 +1053,10 @@ function OperatorsTab() {
         {form ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Code"><Input value={form.code} disabled={rows.some((r) => r.code === form.code)} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
-            <Field label="Robotik operator ID" hint="Used only for Vi and Jio mobile recharge (e.g. 16 for Jio). Requires an active operator plan in the Robotik/LAPU portal.">
+            <Field label="Robotik operator ID" hint="Used for Airtel, Jio and Vi mobile recharge. Airtel ID 1 and Jio ID 16 are seeded. Requires an active operator plan in the Robotik/LAPU portal.">
               <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="16" />
             </Field>
-            <Field label="ZivPe code" hint="provider_id from the ZivPe Operator Codes list / operators endpoint. Used for Airtel, BSNL, MTNL and DTH.">
+            <Field label="ZivPe code" hint="provider_id from the ZivPe Operator Codes list / operators endpoint. Used for BSNL, MTNL and DTH. Airtel mobile uses Robotik.">
               <Input value={form.zivpe_code ?? ""} onChange={(e) => setForm({ ...form, zivpe_code: e.target.value })} placeholder="1" />
             </Field>
             <Field label="ZivPe low-amount code (optional)" hint="Separate ZivPe code used for a lower amount band, e.g. Airtel code 2.">
