@@ -839,7 +839,7 @@ function PlansTab() {
 /* -------------------------------------------------------------------------- */
 const emptyOperator: Operator = {
   code: "", category_id: "mobile", name: "", short_name: "", color: "#0F172A",
-  logo_text: "", provider_code: "", zivpe_code: "", zivpe_code_low: "",
+  logo_text: "", provider_code: "", robotik_lapu_id: "", zivpe_code: "", zivpe_code_low: "",
   zivpe_code_min_paise: null, zivpe_code_low_min_paise: null,
   zivpe_low_max_paise: null, is_active: true, is_coming_soon: false, sort_order: 0,
 };
@@ -882,6 +882,7 @@ function OperatorsTab() {
       ...form,
       code: form.code.trim().toLowerCase(),
       provider_code: form.provider_code?.trim() || null,
+      robotik_lapu_id: form.robotik_lapu_id?.trim() || null,
       zivpe_code: form.zivpe_code?.trim() || null,
       zivpe_code_low: form.zivpe_code_low?.trim() || null,
       zivpe_code_min_paise:
@@ -928,6 +929,28 @@ function OperatorsTab() {
     } finally {
       setBalanceLoading(false);
     }
+  }
+
+  async function selectRechargeLapu(lapuId: string | number) {
+    if (!balanceFor) return;
+    const selectedId = String(lapuId).trim();
+    if (!selectedId) return;
+    const { error } = await supabase
+      .from("operators")
+      .update({ robotik_lapu_id: selectedId })
+      .eq("code", balanceFor.code)
+      .eq("category_id", balanceFor.category_id);
+    if (error) {
+      push({ title: "Could not save LAPU selection", description: error.message, tone: "error" });
+      return;
+    }
+    setRows((current) => current.map((row) =>
+      row.code === balanceFor.code && row.category_id === balanceFor.category_id
+        ? { ...row, robotik_lapu_id: selectedId }
+        : row,
+    ));
+    setBalanceFor({ ...balanceFor, robotik_lapu_id: selectedId });
+    push({ title: "LAPU selected for recharge", description: `LAPU ID ${selectedId} will be sent with new Robotik recharges.` });
   }
 
   async function checkZivpeBalance() {
@@ -1056,6 +1079,9 @@ function OperatorsTab() {
             <Field label="Robotik operator ID" hint="Used for Airtel, Jio and Vi mobile recharge. Airtel ID 1 and Jio ID 16 are seeded. Requires an active operator plan in the Robotik/LAPU portal.">
               <Input value={form.provider_code ?? ""} onChange={(e) => setForm({ ...form, provider_code: e.target.value })} placeholder="16" />
             </Field>
+            <Field label="Robotik LAPU ID (optional)" hint="Select the LAPU used for this operator from the Balance window. Leave blank to let Robotik choose automatically.">
+              <Input value={form.robotik_lapu_id ?? ""} onChange={(e) => setForm({ ...form, robotik_lapu_id: e.target.value })} placeholder="LAPU ID from Balance" />
+            </Field>
             <Field label="ZivPe code" hint="provider_id from the ZivPe Operator Codes list / operators endpoint. Used for BSNL, MTNL and DTH. Airtel mobile uses Robotik.">
               <Input value={form.zivpe_code ?? ""} onChange={(e) => setForm({ ...form, zivpe_code: e.target.value })} placeholder="1" />
             </Field>
@@ -1176,6 +1202,7 @@ function OperatorsTab() {
                       <th className="px-3 py-2 font-semibold">LAPU</th>
                       <th className="px-3 py-2 font-semibold">Status</th>
                       <th className="px-3 py-2 text-right font-semibold">Balance</th>
+                      <th className="px-3 py-2 text-right font-semibold">Recharge LAPU</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1188,6 +1215,16 @@ function OperatorsTab() {
                         <td className="px-3 py-2 text-slate-600">{b.error || b.status || "—"}</td>
                         <td className="px-3 py-2 text-right font-semibold text-slate-900">
                           {typeof b.balance === "number" ? `₹${b.balance.toLocaleString("en-IN")}` : "—"}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            size="sm"
+                            variant={balanceFor?.robotik_lapu_id === String(b.lapu_id) ? "primary" : "outline"}
+                            disabled={b.lapu_id == null}
+                            onClick={() => b.lapu_id != null && selectRechargeLapu(b.lapu_id)}
+                          >
+                            {balanceFor?.robotik_lapu_id === String(b.lapu_id) ? "Selected" : "Use for recharge"}
+                          </Button>
                         </td>
                       </tr>
                     ))}
