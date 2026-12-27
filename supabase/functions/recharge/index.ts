@@ -585,6 +585,9 @@ Deno.serve(async (req) => {
 
       await auditOutcome("order.provider_submit", orderId, orderNo, outcome, {
         provider: provider.name,
+        operator_code: operator?.code ?? null,
+        provider_operator_id: operatorProviderCode(provider.name, operator, grossAmount) ?? null,
+        robotik_lapu_id: provider.name === "robotik" ? operator?.robotik_lapu_id ?? null : null,
       });
       const recorded = await recordOutcome(orderId, orderNo, outcome, provider.name);
       if (recorded && typeof recorded.wallet_balance === "number") {
