@@ -247,6 +247,7 @@ export class RobotikProvider implements BillerProvider {
         mobile_no: input.accountRef,
         amount: rupeesString(input.amountPaise),
         operator_id: input.operatorProviderCode,
+        ...(input.lapuId ? { lapu_id: input.lapuId } : {}),
         order_id: input.orderNo,
       },
       timeout,
