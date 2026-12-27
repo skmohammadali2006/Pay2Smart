@@ -290,10 +290,12 @@ await db.query("reset role");
 const providerRoute = await one(
   `select
      (select provider_code from operators where code='jio' and category_id='mobile') as jio_provider,
-     (select zivpe_code from operators where code='airtel' and category_id='mobile') as airtel_zivpe`
+     (select provider_code from operators where code='airtel' and category_id='mobile') as airtel_provider,
+     (select robotik_lapu_id from operators where code='airtel' and category_id='mobile') as airtel_lapu_id`
 );
-check("Robotik is mapped for Airtel and Jio",
-  providerRoute.jio_provider === "16" && providerRoute.airtel_provider === "1");
+check("Airtel and Jio Robotik mappings plus optional LAPU field",
+  providerRoute.jio_provider === "16" && providerRoute.airtel_provider === "1"
+  && providerRoute.airtel_lapu_id === null);
 
 await db.query("update app_settings set cashback_percent_bps = 0 where id = 1");
 const beforeProvider = await wallet(user.id);
