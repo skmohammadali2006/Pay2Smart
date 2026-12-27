@@ -171,7 +171,11 @@ pub fn ResultPage(order: Order) -> Element {
             }
 
             div { class: "hint text-center mt-4",
-                "Order #{order.order_no} · receipt saved in the app"
+                if success || pending {
+                    "Order #{order.order_no} · receipt saved in the app"
+                } else {
+                    "The failed attempt is excluded from order history. Your refund remains in your wallet."
+                }
             }
         }
 
