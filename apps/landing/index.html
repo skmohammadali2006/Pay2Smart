@@ -34,15 +34,30 @@
       "@type": "Organization",
       "@id": "https://betapay.shop/#organization",
       "name": "BetaPay",
+      "alternateName": "BetaPay",
       "url": "https://betapay.shop/",
-      "logo": "https://betapay.shop/favicon.svg",
-      "description": "BetaPay is an India-focused digital service for mobile recharge, DTH, FASTag and supported bill payments.",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://betapay.shop/brand-logo.svg",
+        "contentUrl": "https://betapay.shop/brand-logo.svg",
+        "width": 512,
+        "height": 512,
+        "caption": "BetaPay logo"
+      },
+      "description": "BetaPay is an India-focused Android app for mobile recharge, DTH, FASTag and selected bill payments.",
       "email": "mdsumirbrand@gmail.com",
+      "areaServed": {
+        "@type": "Country",
+        "name": "India"
+      },
       "contactPoint": {
         "@type": "ContactPoint",
         "contactType": "customer support",
         "email": "mdsumirbrand@gmail.com",
-        "url": "https://betapay.shop/contact"
+        "url": "https://betapay.shop/contact",
+        "availableLanguage": [
+          "English"
+        ]
       }
     },
     {
@@ -50,7 +65,9 @@
       "@id": "https://betapay.shop/#website",
       "url": "https://betapay.shop/",
       "name": "BetaPay",
-      "publisher": { "@id": "https://betapay.shop/#organization" },
+      "publisher": {
+        "@id": "https://betapay.shop/#organization"
+      },
       "inLanguage": "en-IN"
     },
     {
@@ -59,8 +76,21 @@
       "url": "https://betapay.shop/",
       "name": "BetaPay | Mobile Recharge, Bills and Wallet Payments",
       "description": "Make mobile recharges and bill payments with BetaPay. Track UPI wallet top-ups, recharge orders and payment status in one app.",
-      "isPartOf": { "@id": "https://betapay.shop/#website" },
-      "about": { "@id": "https://betapay.shop/#organization" },
+      "isPartOf": {
+        "@id": "https://betapay.shop/#website"
+      },
+      "about": {
+        "@id": "https://betapay.shop/#organization"
+      },
+      "publisher": {
+        "@id": "https://betapay.shop/#organization"
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://betapay.shop/brand-logo.svg",
+        "width": 512,
+        "height": 512
+      },
       "inLanguage": "en-IN",
       "dateModified": "2026-12-30"
     }
@@ -78,7 +108,7 @@
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="#top" aria-label="BetaPay home">
-          <img class="brand-logo" src="/favicon.svg" alt="" width="40" height="40" />
+          <img class="brand-logo" src="/favicon.svg" alt="BetaPay logo" width="40" height="40" />
           <span>BetaPay</span>
         </a>
         <nav class="main-nav" aria-label="Main navigation">
@@ -95,7 +125,7 @@
         <div class="container hero-grid">
           <div class="hero-copy">
             <h1>Recharges and bills, in one place.</h1>
-            <p class="hero-intro">Manage mobile, TV and everyday utility payments from BetaPay.</p>
+            <p class="hero-intro">Manage mobile, TV and utility payments with BetaPay.</p>
             <div class="hero-actions">
               <a class="button button-dark" href="#services">Explore services</a>
               <a class="text-link" href="#wallet">How your wallet works</a>
@@ -107,7 +137,7 @@
             <div class="product-sheet">
               <div class="app-topline">
                 <span class="app-brand">
-                  <img class="mini-mark-image" src="/favicon.svg" alt="" width="26" height="26" />
+                  <img class="mini-mark-image" src="/favicon.svg" alt="BetaPay app icon" width="26" height="26" />
                   BetaPay
                 </span>
                 <span class="app-menu" aria-hidden="true">
@@ -176,13 +206,13 @@
         <div class="container">
           <div class="section-heading split-heading">
             <h2>Cover the payments in your routine.</h2>
-            <p>Choose a category, enter the account details and follow the payment from your app.</p>
+            <p>Choose a service. Enter your details. Then track the payment in the app.</p>
           </div>
           <div class="service-list">
-            <div class="service-row"><span class="service-name">Mobile recharge</span><span class="service-description">Recharge supported mobile operators and plans.</span><span class="row-index">01</span></div>
-            <div class="service-row"><span class="service-name">DTH and FASTag</span><span class="service-description">Manage television and toll-tag recharges.</span><span class="row-index">02</span></div>
+            <div class="service-row"><span class="service-name">Mobile recharge</span><span class="service-description">Recharge prepaid mobile numbers on supported networks.</span><span class="row-index">01</span></div>
+            <div class="service-row"><span class="service-name">DTH and FASTag</span><span class="service-description">Recharge supported DTH services and FASTag accounts.</span><span class="row-index">02</span></div>
             <div class="service-row"><span class="service-name">Home utilities</span><span class="service-description">Pay supported electricity, water and gas bills.</span><span class="row-index">03</span></div>
-            <div class="service-row"><span class="service-name">More billers</span><span class="service-description">Access broadband, credit card and other supported bill categories.</span><span class="row-index">04</span></div>
+            <div class="service-row"><span class="service-name">More billers</span><span class="service-description">Pay supported broadband, credit card and other bills.</span><span class="row-index">04</span></div>
           </div>
         </div>
       </section>
@@ -190,22 +220,22 @@
       <section class="wallet-section" id="wallet">
         <div class="container wallet-layout">
           <div class="wallet-copy">
-            <h2>Add money with a clear record.</h2>
-            <p>Pay through UPI, submit the transfer reference and proof, then follow the top-up status in your wallet.</p>
-            <p class="fine-print">Wallet credits are applied after the submitted payment is checked.</p>
+            <h2>Add money and track each top-up.</h2>
+            <p>Pay with UPI. Submit the UTR and payment screenshot. We check the transfer before crediting your wallet.</p>
+            <p class="fine-print">We credit your wallet after we check the payment.</p>
           </div>
           <ol class="wallet-steps">
             <li>
               <span class="step-number">1</span>
-              <div><h3>Choose an amount</h3><p>Start a top-up from the wallet and review the UPI payment details.</p></div>
+              <div><h3>Choose an amount</h3><p>Choose an amount and review the UPI details in your wallet.</p></div>
             </li>
             <li>
               <span class="step-number">2</span>
-              <div><h3>Pay and submit proof</h3><p>Complete the UPI transfer, then enter the UTR and upload the payment screenshot.</p></div>
+              <div><h3>Pay and submit proof</h3><p>Make the UPI payment. Then enter the UTR and upload the screenshot.</p></div>
             </li>
             <li>
               <span class="step-number">3</span>
-              <div><h3>Follow the status</h3><p>Track the request in your wallet while the payment is reviewed.</p></div>
+              <div><h3>Follow the status</h3><p>Check the top-up status in your wallet.</p></div>
             </li>
           </ol>
         </div>
@@ -215,7 +245,7 @@
         <div class="container records-layout">
           <div class="records-heading">
             <h2>Keep your payment activity together.</h2>
-            <p>Find wallet activity, top-up requests and recharge orders from the app.</p>
+            <p>Check wallet activity, top-up requests and recharge orders in the app.</p>
           </div>
           <div class="records-sheet">
             <div class="records-top"><strong>Activity</strong><span>Wallet and orders</span></div>
@@ -230,7 +260,7 @@
         <div class="container support-layout">
           <div>
             <h2>Need help with a payment?</h2>
-            <p>Raise a support ticket in the app and keep the conversation with your account activity.</p>
+            <p>Create a support ticket in the app. Your messages stay with your account activity.</p>
           </div>
           <a class="button button-paper" href="#top">Back to the top</a>
         </div>
@@ -242,15 +272,15 @@
           <div class="questions-list">
             <details>
               <summary>Which services can I use?</summary>
-              <p>The app includes mobile, DTH, FASTag and supported utility and biller categories. Availability depends on the operator or biller.</p>
+              <p>BetaPay supports mobile recharge, DTH, FASTag and selected bill payments. Available services depend on the operator or biller.</p>
             </details>
             <details>
               <summary>How do wallet top-ups work?</summary>
-              <p>Pay using the UPI details shown in the app. Submit the UTR and payment screenshot so the transfer can be checked before the wallet is credited.</p>
+              <p>Use the UPI details shown in the app. Submit the UTR and payment screenshot. We check the transfer before adding money to your wallet.</p>
             </details>
             <details>
               <summary>Where can I check a recharge?</summary>
-              <p>Open the orders area in the app to review the order details and its current status.</p>
+              <p>Open Orders in the app to check the details and status.</p>
             </details>
           </div>
         </div>
@@ -259,8 +289,8 @@
       <section class="section about-summary" aria-labelledby="about-betapay-title">
         <div class="container">
           <h2 id="about-betapay-title">A simple place for everyday payments.</h2>
-          <p>BetaPay brings supported mobile recharges, DTH, FASTag and utility payments into one Android app. You can review your orders and wallet activity in the app.</p>
-          <p>For wallet top-ups, pay using the UPI details shown in the app. Submit the transaction reference and payment proof. The wallet is credited after the transfer is checked.</p>
+          <p>BetaPay is an Android app for mobile recharge, DTH, FASTag and selected bill payments. You can also check your wallet and orders.</p>
+          <p>To add money, pay with the UPI details in the app. Submit the UTR and payment screenshot. We check the transfer before crediting your wallet.</p>
           <p>Read more about <a href="/about">BetaPay</a>, contact the support team, or review the <a href="/terms">Terms and Conditions</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
         </div>
       </section>
@@ -269,7 +299,7 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <a class="brand footer-brand" href="#top">
-          <img class="brand-logo" src="/favicon.svg" alt="" width="40" height="40" />
+          <img class="brand-logo" src="/favicon.svg" alt="BetaPay logo" width="40" height="40" />
           <span>BetaPay</span>
         </a>
         <p>Recharge and bill payments, in one app.</p>
