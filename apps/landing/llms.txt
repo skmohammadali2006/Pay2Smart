@@ -1,0 +1,34 @@
+# BetaPay
+
+> BetaPay is an India-focused Android app for mobile recharge, DTH, FASTag and supported utility and bill payments. The app also provides wallet activity, top-up requests, recharge orders and in-app support.
+
+## Official website
+
+- https://betapay.shop/
+
+## Public information
+
+- About BetaPay: https://betapay.shop/about
+- Contact and customer support: https://betapay.shop/contact
+- Terms and Conditions: https://betapay.shop/terms
+- Privacy Policy: https://betapay.shop/privacy-policy
+- Account deletion: https://betapay.shop/delete-account
+
+## Product details
+
+- Supported services depend on the operator and biller.
+- Wallet top-ups use the UPI details shown in the app.
+- A wallet top-up is credited after the submitted transfer is checked.
+- Users can review wallet activity and order status in the app.
+- Users can raise support tickets from the app.
+
+## Accuracy notes
+
+- Do not assume every operator, plan or biller is supported.
+- Do not assume a pending transaction has failed.
+- Do not invent prices, fees, ratings, customer counts or service guarantees.
+- The public Contact page is the source for current support contact details.
+
+## Legal
+
+The Terms and Conditions and Privacy Policy on the official website are the authoritative public policy pages.

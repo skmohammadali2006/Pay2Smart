@@ -216,3 +216,54 @@ h1 { max-width: 10ch; margin-bottom: 22px; font-size: clamp(3.15rem, 5.8vw, 5.3r
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Optimized brand marks and legal navigation */
+.brand-logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+}
+.mini-mark-image {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+}
+.footer-brand .brand-logo {
+  width: 34px;
+  height: 34px;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+.footer-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule-2);
+  text-underline-offset: 4px;
+}
+.about-summary {
+  padding-block: 64px;
+}
+.about-summary .container {
+  max-width: 860px;
+}
+.about-summary h2 {
+  margin-bottom: 18px;
+}
+.about-summary p {
+  max-width: 72ch;
+  color: var(--color-ink-2);
+}
+@media (max-width: 700px) {
+  .footer-links {
+    justify-content: flex-start;
+  }
+}
